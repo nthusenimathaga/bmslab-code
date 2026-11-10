@@ -10,8 +10,10 @@
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1164.0",
     "@bms/db": "workspace:*",
+    "@bms/gates": "workspace:*",
     "@bms/orchestrator": "workspace:*",
     "@bms/shared": "workspace:*",
+    "@platform/sdk": "workspace:*",
     "drizzle-orm": "^0.45.4",
     "fastify": "^5.12.8",
     "zod": "^4.6.7"

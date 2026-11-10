@@ -1,0 +1,712 @@
+/*
+ * Feedback and navigation: how an app talks back and how people move around it.
+ * Class names and values follow the Feedback design board.
+ *
+ * The board leaves line height at the browser's own on one-line parts (a menu row, a tab, a toast, a title),
+ * so those say `line-height: normal` here to keep the board's heights under the kit's 1.5.
+ */
+
+/* Alert. The tinted tones are the board's own values: the tokens hold one shade per status, not a tint. */
+.k-alert {
+  display: flex;
+  gap: 10px;
+  padding: 12px 14px;
+  border: 1px solid var(--k-border);
+  border-radius: var(--k-radius);
+  background: var(--k-bg);
+  font-size: 13px;
+  line-height: 1.5;
+}
+.k-alert--info {
+  background: #eff6ff;
+  border-color: #bfdbfe;
+  color: #1e3a8a;
+}
+.k-alert--success {
+  background: #f0fdf4;
+  border-color: #bbf7d0;
+  color: #14532d;
+}
+.k-alert--warning {
+  background: #fffbeb;
+  border-color: #fde68a;
+  color: #78350f;
+}
+.k-alert--danger {
+  background: #fef2f2;
+  border-color: #fecaca;
+  color: #7f1d1d;
+}
+.k-alert-body {
+  flex: 1;
+  min-width: 0;
+}
+.k-alert-title {
+  display: block;
+  font-weight: 600;
+}
+/* The action and the dismiss button are not drawn on the board; they take the alert's own colour. */
+.k-alert-action {
+  display: block;
+  width: fit-content;
+  margin-top: 6px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.k-alert .k-alert-action {
+  color: inherit;
+}
+.k-alert-close {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  margin: -2px -4px 0 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--k-radius-sm);
+  background: transparent;
+  color: inherit;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+/* Toast. The light text and the icon colours are the board's own: no token is made for a dark surface. */
+.k-toast {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  max-width: 360px;
+  padding: 12px 12px 12px 14px;
+  border-radius: var(--k-radius);
+  background: var(--k-text);
+  color: #fafafa;
+  font-size: 13px;
+  line-height: normal;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.18);
+}
+.k-toast button {
+  border: 0;
+  background: transparent;
+  color: #fafafa;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  padding: 4px 6px;
+}
+.k-toast-message {
+  flex: 1;
+  min-width: 0;
+}
+.k-toast--success > .k-ico {
+  color: #4ade80;
+}
+.k-toast--warning > .k-ico {
+  color: #fbbf24;
+}
+.k-toast--danger > .k-ico {
+  color: #f87171;
+}
+.k-toast--info > .k-ico {
+  color: #60a5fa;
+}
+.k-toast .k-toast-close {
+  display: flex;
+  padding: 4px;
+}
+/* The kit's focus ring is the accent colour, which would not show on the dark toast. */
+.k-toast :focus-visible {
+  outline-color: #fafafa;
+}
+
+/*
+ * Where toasts appear: along the bottom of the screen, newest lowest. A layout with a bar across the
+ * bottom can lift them clear of it by setting --k-toast-offset to the bar's height.
+ */
+.k-toasts {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: var(--k-toast-offset, 0px);
+  z-index: 60;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 16px 16px calc(16px + env(safe-area-inset-bottom, 0px));
+  /* The strip spans the screen, so only the toasts themselves take clicks. */
+  pointer-events: none;
+}
+.k-toasts .k-toast {
+  pointer-events: auto;
+}
+
+/* Consent banner */
+.k-consent {
+  width: 100%;
+  padding: 14px 16px;
+  border: 1px solid var(--k-border);
+  border-radius: var(--k-radius-lg);
+  background: var(--k-bg);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.1);
+}
+.k-consent--fixed {
+  position: fixed;
+  left: 16px;
+  right: 16px;
+  bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+  z-index: 50;
+  width: auto;
+  max-width: 480px;
+  margin: 0 auto;
+}
+.k-consent-title {
+  margin: 0;
+  font-weight: 600;
+  line-height: normal;
+}
+.k-consent-text {
+  margin: 4px 0 12px;
+  font-size: 13px;
+  color: var(--k-muted);
+  line-height: 1.5;
+}
+.k-consent-text a {
+  color: var(--k-text);
+}
+.k-consent-actions {
+  display: flex;
+  gap: 8px;
+}
+
+/*
+ * Dialog and sheet are native <dialog> elements opened as modals: the browser keeps focus inside,
+ * closes on Escape and draws them above everything, while they stay inside .kit and keep its colours.
+ * The dimmed background is the board's value; a ::backdrop cannot read the tokens in every browser.
+ */
+.k-modal::backdrop,
+.k-sheet::backdrop {
+  background: rgba(24, 24, 27, 0.42);
+}
+.k-modal {
+  width: calc(100% - 32px);
+  max-width: 380px;
+  max-height: calc(100dvh - 32px);
+  padding: 0;
+  border: 1px solid var(--k-border);
+  border-radius: var(--k-radius-lg);
+  background: var(--k-bg);
+  color: var(--k-text);
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.18);
+  flex-direction: column;
+  overflow: hidden;
+}
+/* Only while open: a closed <dialog> must keep the browser's display: none. */
+.k-modal[open],
+.k-sheet[open] {
+  display: flex;
+}
+.k-modal--md {
+  max-width: 520px;
+}
+.k-modal--lg {
+  max-width: 720px;
+}
+.k-modal-head {
+  flex: none;
+  display: flex;
+  align-items: flex-start;
+  padding: 18px 20px 0;
+}
+.k-modal-heading {
+  flex: 1;
+  min-width: 0;
+}
+.k-modal-title {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+  line-height: normal;
+}
+.k-modal-desc {
+  margin: 6px 0 0;
+  font-size: 13px;
+  color: var(--k-muted);
+  line-height: 1.5;
+}
+.k-btn.k-modal-close {
+  width: 32px;
+  height: 32px;
+  margin: -6px -8px 0 0;
+}
+.k-modal-body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-height: 0;
+  padding: 14px 20px;
+  overflow-y: auto;
+}
+.k-modal-body:last-child {
+  padding-bottom: 20px;
+}
+.k-modal-foot {
+  flex: none;
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 0 20px 18px;
+}
+
+/* Confirm dialog */
+.k-confirm-body {
+  min-height: 0;
+  padding: 20px;
+  overflow-y: auto;
+}
+.k-confirm-icon {
+  width: 36px;
+  height: 36px;
+  border-radius: var(--k-radius-full);
+  background: var(--k-surface);
+  color: var(--k-muted);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.k-confirm-icon--danger {
+  background: #fef2f2;
+  color: var(--k-danger);
+}
+.k-confirm-icon + .k-modal-title {
+  margin-top: 14px;
+}
+
+/*
+ * Sheet: a panel from the side of the screen. The board draws it 72% wide; the limits keep that
+ * usable on a phone and on a desktop.
+ */
+.k-sheet {
+  position: fixed;
+  inset: 0 0 0 auto;
+  width: 72%;
+  min-width: min(320px, 100%);
+  max-width: 420px;
+  height: 100%;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-left: 1px solid var(--k-border);
+  background: var(--k-bg);
+  color: var(--k-text);
+  flex-direction: column;
+}
+.k-sheet--left {
+  inset: 0 auto 0 0;
+  border-left: 0;
+  border-right: 1px solid var(--k-border);
+}
+.k-sheet-head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  padding: 16px;
+  border-bottom: 1px solid var(--k-border);
+}
+.k-sheet-title {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: normal;
+}
+/* The negative margin keeps the header at the height of its title. */
+.k-btn.k-sheet-close {
+  margin: -6px -8px -6px 0;
+}
+.k-sheet-body {
+  flex: 1;
+  min-height: 0;
+  padding: 16px;
+  overflow-y: auto;
+}
+.k-sheet-foot {
+  flex: none;
+  display: flex;
+  gap: 8px;
+  padding: 14px 16px;
+  border-top: 1px solid var(--k-border);
+}
+
+/* Dropdown menu */
+.k-menu-wrap {
+  display: inline-flex;
+}
+.k-menu {
+  width: 220px;
+  border: 1px solid var(--k-border);
+  border-radius: var(--k-radius);
+  background: var(--k-bg);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.1);
+  padding: 4px;
+}
+/*
+ * The component places the menu on the screen itself, from this corner, so a scrolling table or a
+ * card with clipped edges cannot cut it off.
+ */
+.k-menu-wrap > .k-menu {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 40;
+  max-width: calc(100vw - 16px);
+  max-height: calc(100dvh - 16px);
+  overflow-y: auto;
+}
+.k-menu-wrap > .k-menu:focus-visible {
+  outline: none;
+}
+.k-opt {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  font: inherit;
+  font-size: 13px;
+  line-height: normal;
+  color: var(--k-text);
+  cursor: pointer;
+  text-align: left;
+}
+.k-opt:hover:not([disabled]),
+.k-opt:focus-visible {
+  background: var(--k-surface);
+}
+/* Drawn inside the row, so the menu's edge does not cut the ring. */
+.k-opt:focus-visible {
+  outline-offset: -2px;
+}
+.k-opt kbd {
+  margin-left: auto;
+  font: inherit;
+  font-size: 11px;
+  color: var(--k-muted);
+}
+.k-opt--danger {
+  color: var(--k-danger);
+}
+.k-opt[disabled] {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.k-menu-sep {
+  height: 1px;
+  background: var(--k-border);
+  margin: 4px 0;
+}
+
+/* Tabs. The selected tab is marked by its ARIA state: aria-selected on a button, aria-current on a link. */
+.k-tabs {
+  display: flex;
+  gap: 20px;
+  border-bottom: 1px solid var(--k-border);
+}
+.k-tab {
+  padding: 0 0 10px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
+  background: none;
+  font: inherit;
+  font-size: 14px;
+  line-height: normal;
+  color: var(--k-muted);
+  cursor: pointer;
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  white-space: nowrap;
+}
+a.k-tab {
+  color: var(--k-muted);
+  text-decoration: none;
+}
+.k-tab[aria-selected='true'],
+.k-tab[aria-current='page'] {
+  color: var(--k-text);
+  border-bottom-color: var(--k-primary);
+  font-weight: 500;
+}
+.k-count {
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: var(--k-radius-full);
+  background: var(--k-surface);
+  border: 1px solid var(--k-border);
+  font-size: 11px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--k-muted);
+}
+
+/* Segmented control. The track is the board's grey: a shade darker than --k-surface, with no token of its own. */
+.k-seg {
+  display: inline-flex;
+  padding: 3px;
+  border-radius: calc(var(--k-radius) + 2px);
+  background: #f0f0f2;
+  gap: 2px;
+}
+.k-seg button {
+  height: 30px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: var(--k-radius);
+  background: transparent;
+  font: inherit;
+  font-size: 13px;
+  color: var(--k-muted);
+  cursor: pointer;
+}
+.k-seg button[aria-checked='true'] {
+  background: var(--k-bg);
+  color: var(--k-text);
+  font-weight: 500;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
+}
+
+/* Breadcrumbs */
+.k-crumbs ol {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 13px;
+  line-height: normal;
+  color: var(--k-muted);
+}
+.k-crumbs li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.k-crumbs a {
+  color: var(--k-muted);
+  text-decoration: none;
+}
+.k-crumbs a:hover {
+  color: var(--k-text);
+}
+.k-crumbs [aria-current='page'] {
+  color: var(--k-text);
+  font-weight: 500;
+}
+
+/* Pagination */
+.k-pagination {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.k-pagination-note {
+  font-size: 13px;
+  color: var(--k-muted);
+}
+/* The margin keeps the buttons on the right when there is no note beside them. */
+.k-pages {
+  display: flex;
+  gap: 2px;
+  margin-left: auto;
+}
+.k-page {
+  min-width: 32px;
+  height: 32px;
+  padding: 0 8px;
+  border: 1px solid transparent;
+  border-radius: var(--k-radius);
+  background: transparent;
+  font: inherit;
+  font-size: 13px;
+  color: var(--k-text);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.k-page[aria-current='page'] {
+  border-color: var(--k-border);
+  background: var(--k-bg);
+  font-weight: 600;
+}
+.k-page:hover:not([disabled], [aria-current='page']) {
+  background: var(--k-surface);
+}
+.k-page[disabled] {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+/* The "…" where pages are left out. */
+.k-page--gap {
+  color: var(--k-muted);
+  cursor: default;
+}
+
+/* Stepper */
+.k-steps {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.k-step {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  line-height: normal;
+  color: var(--k-muted);
+}
+/* Every step but the last holds the line to the next one, and the lines share the spare width. */
+.k-step:not(:last-child) {
+  flex: 1 1 auto;
+}
+.k-step--current {
+  color: var(--k-text);
+  font-weight: 500;
+}
+.k-stepn {
+  width: 24px;
+  height: 24px;
+  border: 1px solid var(--k-border);
+  border-radius: var(--k-radius-full);
+  background: var(--k-bg);
+  color: var(--k-muted);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  font-weight: 600;
+  flex: none;
+}
+.k-step--done .k-stepn,
+.k-step--current .k-stepn {
+  border: 0;
+  background: var(--k-primary);
+  color: var(--k-primary-fg);
+}
+.k-step-desc {
+  display: block;
+  margin-top: 2px;
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--k-muted);
+}
+.k-line {
+  flex: 1;
+  height: 1px;
+  background: var(--k-border);
+  min-width: 16px;
+}
+
+/* Empty and error states */
+.k-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding: 36px 20px;
+  text-align: center;
+}
+.k-state-icon {
+  width: 44px;
+  height: 44px;
+  border: 1px solid var(--k-border);
+  border-radius: var(--k-radius-full);
+  background: var(--k-surface);
+  color: var(--k-muted);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.k-state-icon--danger {
+  border: 0;
+  background: #fef2f2;
+  color: var(--k-danger);
+}
+.k-state-title {
+  margin: 4px 0 0;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: normal;
+}
+.k-state-text {
+  margin: 0;
+  max-width: 260px;
+  font-size: 13px;
+  color: var(--k-muted);
+  line-height: 1.5;
+}
+.k-state-action {
+  margin-top: 4px;
+}
+
+/* Movement is not drawn on the board. It is short, and left out for anyone who asks for less motion. */
+@keyframes k-fade-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes k-rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+@keyframes k-slide-in-right {
+  from {
+    transform: translateX(100%);
+  }
+}
+@keyframes k-slide-in-left {
+  from {
+    transform: translateX(-100%);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .k-modal[open]::backdrop,
+  .k-sheet[open]::backdrop {
+    animation: k-fade-in 0.16s ease-out;
+  }
+  .k-modal[open],
+  .k-toast {
+    animation: k-rise-in 0.16s ease-out;
+  }
+  .k-sheet[open] {
+    animation: k-slide-in-right 0.2s ease-out;
+  }
+  .k-sheet--left[open] {
+    animation-name: k-slide-in-left;
+  }
+}

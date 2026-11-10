@@ -1,0 +1,14 @@
+{
+  "name": "@app/server",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@app/schema": "workspace:*",
+    "@app/shared": "workspace:*",
+    "@app/ui": "workspace:*",
+    "@platform/sdk": "workspace:*",
+    "drizzle-orm": "^0.45.4",
+    "fastify": "^5.12.8",
+    "zod": "^4.6.7"
+  }
+}

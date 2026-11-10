@@ -1,0 +1,623 @@
+/*
+ * Layouts: the app shell and the parts that fill its columns. Values follow the Layouts design board.
+ *
+ * The phone look is the base. The four desktop shells are added from 768 pixels up, and every
+ * desktop rule steps aside for .k-shell--phone, a class that keeps the phone look at any width
+ * (for a preview inside a narrow frame).
+ */
+
+/* Shell: a top bar, the page, and the bottom tabs */
+.k-shell {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  /* The second height allows for a phone's address bar; browsers that do not know it keep the first. */
+  height: 100vh;
+  height: 100dvh;
+  background: var(--k-bg);
+}
+
+/* Skip link: off screen until the keyboard reaches it. */
+a.k-shell-skip {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  z-index: 40;
+  padding: 8px 12px;
+  border-radius: var(--k-radius);
+  background: var(--k-primary);
+  color: var(--k-primary-fg);
+  font-size: 13px;
+  font-weight: 500;
+  text-decoration: none;
+  transform: translateY(-200%);
+}
+a.k-shell-skip:focus {
+  transform: none;
+}
+
+.k-shell-bar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  height: 52px;
+  padding: 0 16px;
+  border-bottom: 1px solid var(--k-border);
+}
+.k-shell-end {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.k-shell-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--k-muted);
+}
+/* The board draws the bar's icons, such as the bell, in the quiet colour. */
+.k-shell-actions .k-btn--ghost {
+  color: var(--k-muted);
+}
+
+/* The desktop navigation. On a phone the bottom tabs take its place. */
+.k-shell-nav {
+  display: none;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
+  /* Room for the focus ring, which a scrolling box would otherwise cut off. */
+  padding: 4px;
+  margin: -4px;
+}
+.k-shell-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* On a phone the second column and the page scroll together, the column first. */
+.k-shell-body {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+}
+.k-shell-aside {
+  flex: none;
+  border-bottom: 1px solid var(--k-border);
+}
+.k-shell-main {
+  flex: 1 0 auto;
+  display: flex;
+  flex-direction: column;
+}
+/* The skip link sends the focus here; the page itself needs no ring. */
+.k-shell-main:focus-visible {
+  outline: none;
+}
+.k-content {
+  flex: 1 0 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
+}
+
+/* Logo */
+.k-logo {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  font-weight: 600;
+  font-size: 14px;
+}
+.k-logo-mark {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  border-radius: calc(var(--k-radius) - 2px);
+  background: var(--k-primary);
+}
+img.k-logo-mark {
+  background: none;
+  object-fit: contain;
+}
+.k-logo-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Navigation link. Also used for filters and for the items of the shell's menus, as a link or a button. */
+.k-nav-a {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  height: 34px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: var(--k-radius);
+  background: none;
+  font: inherit;
+  font-size: 13px;
+  color: var(--k-muted);
+  text-align: left;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+}
+/* A link keeps the navigation colours, not the kit's link colour. */
+a.k-nav-a {
+  color: var(--k-muted);
+}
+/* Hover is not drawn on the board; this stays within the tokens. */
+.k-nav-a:hover {
+  color: var(--k-text);
+}
+.k-nav-a--current,
+a.k-nav-a--current {
+  background: var(--k-surface);
+  color: var(--k-text);
+  font-weight: 500;
+}
+.k-nav-count {
+  margin-left: auto;
+  font-size: 12px;
+  color: var(--k-muted);
+}
+/* The count where there is no room beside a label: on the corner of a rail icon or a tab icon. */
+.k-nav-badge {
+  position: absolute;
+  top: 4px;
+  left: calc(50% + 4px);
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  border-radius: var(--k-radius-full);
+  background: var(--k-primary);
+  box-shadow: 0 0 0 2px var(--k-bg);
+  color: var(--k-primary-fg);
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 16px;
+  text-align: center;
+}
+
+/* Account: the avatar, with the name beside it where there is room */
+.k-shell-user {
+  position: relative;
+  flex: none;
+  display: flex;
+}
+.k-shell-user-btn {
+  display: flex;
+  padding: 0;
+  border: 0;
+  border-radius: var(--k-radius-full);
+  background: none;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+/* The name and detail beside the avatar. Here they are only read out, not drawn. */
+.k-shell-who > :last-child {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* Bottom tabs */
+.k-shell-tabs {
+  flex: none;
+  display: flex;
+  height: 60px;
+  border-top: 1px solid var(--k-border);
+}
+.k-shell-tabs > .k-shell-list {
+  flex: 1;
+  flex-direction: row;
+  gap: 0;
+}
+.k-shell-tabs > .k-shell-list > li {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+}
+.k-shell-tabs .k-shell-menu {
+  flex: 1;
+  display: flex;
+}
+.k-shell-tab {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: 10px;
+  line-height: 1.2;
+  color: var(--k-muted);
+  text-decoration: none;
+  cursor: pointer;
+}
+a.k-shell-tab {
+  color: var(--k-muted);
+}
+.k-shell-tab--current,
+a.k-shell-tab--current {
+  color: var(--k-primary);
+}
+/* Drawn inside the tab, so the edge of the screen does not cut the ring off. */
+.k-shell-tab:focus-visible {
+  outline-offset: -2px;
+}
+
+/* The shell's small menu: More, and Sign out behind the avatar. Not drawn on the board. */
+.k-shell-menu {
+  position: relative;
+}
+.k-shell-menu-panel {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  z-index: 30;
+  min-width: 200px;
+  padding: 6px;
+  border: 1px solid var(--k-border);
+  border-radius: var(--k-radius-lg);
+  background: var(--k-bg);
+  box-shadow: var(--k-shadow-lg);
+  font-size: 13px;
+}
+.k-shell-menu-panel .k-nav-a:hover {
+  background: var(--k-surface);
+}
+.k-shell-menu-head {
+  padding: 4px 10px 8px;
+}
+/* More opens upwards, from the bottom of the screen. */
+.k-shell-tabs .k-shell-menu-panel {
+  top: auto;
+  right: 8px;
+  bottom: calc(100% + 8px);
+}
+
+/* The four desktop shells */
+/* On a phone the bottom tabs sit where toasts appear, so toasts are lifted clear of them. */
+@media (max-width: 767px) {
+  .kit:has(.k-shell-tabs) {
+    --k-toast-offset: 60px;
+  }
+}
+
+@media (min-width: 768px) {
+  .k-shell:not(.k-shell--phone) .k-shell-tabs {
+    display: none;
+  }
+  .k-shell:not(.k-shell--phone) .k-shell-nav {
+    display: block;
+  }
+  /* The second column and the page stand side by side and scroll each on their own. */
+  .k-shell:not(.k-shell--phone) .k-shell-body {
+    flex-direction: row;
+    overflow: visible;
+  }
+  .k-shell:not(.k-shell--phone) .k-shell-aside {
+    width: 260px;
+    overflow-y: auto;
+    border-bottom: 0;
+    border-right: 1px solid var(--k-border);
+  }
+  .k-shell:not(.k-shell--phone) .k-shell-main {
+    flex: 1;
+    min-width: 0;
+    overflow-y: auto;
+  }
+  .k-shell:not(.k-shell--phone) .k-content {
+    gap: 18px;
+    padding: 24px 28px;
+  }
+
+  /* Sidebar, icon rail, list and detail: the bar stands on the left */
+  .k-shell--sidebar:not(.k-shell--phone),
+  .k-shell--rail:not(.k-shell--phone),
+  .k-shell--split:not(.k-shell--phone) {
+    flex-direction: row;
+  }
+  .k-shell--sidebar:not(.k-shell--phone) .k-shell-bar,
+  .k-shell--rail:not(.k-shell--phone) .k-shell-bar,
+  .k-shell--split:not(.k-shell--phone) .k-shell-bar {
+    flex-direction: column;
+    justify-content: flex-start;
+    height: auto;
+    border-bottom: 0;
+    border-right: 1px solid var(--k-border);
+  }
+  .k-shell--sidebar:not(.k-shell--phone) .k-shell-end,
+  .k-shell--rail:not(.k-shell--phone) .k-shell-end,
+  .k-shell--split:not(.k-shell--phone) .k-shell-end {
+    flex-direction: column;
+  }
+  /* The account sits at the foot of the bar, so its menu opens upwards. */
+  .k-shell--sidebar:not(.k-shell--phone) .k-shell-user .k-shell-menu-panel,
+  .k-shell--rail:not(.k-shell--phone) .k-shell-user .k-shell-menu-panel,
+  .k-shell--split:not(.k-shell--phone) .k-shell-user .k-shell-menu-panel {
+    top: auto;
+    right: auto;
+    bottom: calc(100% + 8px);
+    left: 0;
+  }
+
+  /* Sidebar, and the same bar a little narrower for list and detail */
+  .k-shell--sidebar:not(.k-shell--phone) .k-shell-bar,
+  .k-shell--split:not(.k-shell--phone) .k-shell-bar {
+    align-items: stretch;
+    gap: 18px;
+    width: 232px;
+    padding: 16px 12px;
+  }
+  .k-shell--sidebar:not(.k-shell--phone) .k-shell-bar {
+    background: var(--k-surface);
+  }
+  .k-shell--split:not(.k-shell--phone) .k-shell-bar {
+    width: 220px;
+  }
+  .k-shell--sidebar:not(.k-shell--phone) .k-logo,
+  .k-shell--split:not(.k-shell--phone) .k-logo,
+  .k-shell--sidebar:not(.k-shell--phone) .k-shell-actions,
+  .k-shell--split:not(.k-shell--phone) .k-shell-actions {
+    padding: 0 6px;
+  }
+  .k-shell--sidebar:not(.k-shell--phone) .k-shell-end,
+  .k-shell--split:not(.k-shell--phone) .k-shell-end {
+    align-items: stretch;
+  }
+  .k-shell--sidebar:not(.k-shell--phone) .k-shell-user,
+  .k-shell--split:not(.k-shell--phone) .k-shell-user {
+    padding: 14px 6px 8px;
+    border-top: 1px solid var(--k-border);
+    font-size: 13px;
+  }
+  .k-shell--sidebar:not(.k-shell--phone) .k-shell-user-btn,
+  .k-shell--split:not(.k-shell--phone) .k-shell-user-btn {
+    flex: 1;
+    min-width: 0;
+    border-radius: var(--k-radius);
+  }
+  /* Here there is room to draw the name and detail. */
+  .k-shell--sidebar:not(.k-shell--phone) .k-shell-who > :last-child,
+  .k-shell--split:not(.k-shell--phone) .k-shell-who > :last-child {
+    position: static;
+    width: auto;
+    height: auto;
+    overflow: visible;
+    clip-path: none;
+    white-space: normal;
+  }
+  .k-shell--sidebar:not(.k-shell--phone) .k-shell-menu-head,
+  .k-shell--split:not(.k-shell--phone) .k-shell-menu-head {
+    display: none;
+  }
+  .k-shell--split:not(.k-shell--phone) .k-shell-aside {
+    width: 340px;
+  }
+
+  /* Icon rail */
+  .k-shell--rail:not(.k-shell--phone) .k-shell-bar {
+    gap: 6px;
+    width: 64px;
+    padding: 14px 0;
+  }
+  .k-shell--rail:not(.k-shell--phone) .k-logo {
+    margin-bottom: 12px;
+  }
+  .k-shell--rail:not(.k-shell--phone) .k-logo-mark {
+    width: 28px;
+    height: 28px;
+  }
+  /* The rail has no room for the business name, so it is only read out. */
+  .k-shell--rail:not(.k-shell--phone) .k-logo-name {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    clip-path: inset(50%);
+  }
+  .k-shell--rail:not(.k-shell--phone) .k-shell-nav .k-shell-list {
+    align-items: center;
+    gap: 6px;
+  }
+  .k-shell--rail:not(.k-shell--phone) .k-shell-nav .k-nav-a {
+    position: relative;
+    justify-content: center;
+    width: 40px;
+    height: 40px;
+    padding: 0;
+  }
+  .k-shell--rail:not(.k-shell--phone) .k-shell-nav .k-nav-a--current {
+    background: var(--k-primary);
+    color: var(--k-primary-fg);
+  }
+  .k-shell--rail:not(.k-shell--phone) .k-shell-end {
+    gap: 6px;
+  }
+  .k-shell--rail:not(.k-shell--phone) .k-shell-actions {
+    flex-direction: column;
+  }
+
+  /* Top bar */
+  .k-shell--topbar:not(.k-shell--phone) .k-shell-bar {
+    gap: 24px;
+    height: 56px;
+    padding: 0 24px;
+  }
+  .k-shell--topbar:not(.k-shell--phone) .k-shell-nav .k-shell-list {
+    flex-direction: row;
+  }
+  .k-shell--topbar:not(.k-shell--phone) .k-shell-end {
+    gap: 24px;
+  }
+  .k-shell--topbar:not(.k-shell--phone) .k-content {
+    width: 100%;
+    max-width: 1040px;
+    margin: 0 auto;
+  }
+}
+
+/* Page header: the title row at the top of the content */
+.k-page-header {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.k-page-header-text {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.k-page-title {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 1.25;
+  letter-spacing: -0.01em;
+}
+.k-page-desc {
+  margin: 2px 0 0;
+  font-size: 13px;
+  color: var(--k-muted);
+}
+.k-page-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.k-shell--phone .k-page-title {
+  font-size: 18px;
+}
+@media (max-width: 767.98px) {
+  .k-page-title {
+    font-size: 18px;
+  }
+}
+
+/* The title of a second column: filters or a list */
+.k-pane-title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+/* Filter column. It brings its own grey, so the current filter can stand out in white. */
+.k-filter-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-height: 100%;
+  padding: 20px 16px;
+  background: var(--k-surface);
+}
+.k-filter-nav-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.k-filter-nav .k-nav-a--current {
+  background: var(--k-bg);
+}
+
+/* List column */
+.k-list-pane {
+  /* Lets the last row's line fall on the line the shell draws under the column on a phone, instead of doubling it. */
+  margin-bottom: -1px;
+}
+.k-list-pane-head {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  padding: 16px;
+  border-bottom: 1px solid var(--k-border);
+  background: var(--k-bg);
+}
+.k-list-pane-head > .k-pane-title {
+  flex: 1;
+}
+.k-list-pane-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.k-list-pane-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 12px 16px;
+  border: 0;
+  border-bottom: 1px solid var(--k-border);
+  background: none;
+  font: inherit;
+  font-size: 13px;
+  color: var(--k-text);
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+}
+a.k-list-pane-item {
+  color: var(--k-text);
+}
+.k-list-pane-item:hover {
+  background: var(--k-surface);
+}
+.k-list-pane-item--current {
+  background: var(--k-surface);
+  box-shadow: inset 2px 0 0 var(--k-primary);
+}
+/* Drawn inside the row, so the edge of the column does not cut the ring off. */
+.k-list-pane-item:focus-visible {
+  outline-offset: -2px;
+}
+.k-list-pane-avatar {
+  flex: none;
+  display: flex;
+}
+.k-list-pane-text {
+  flex: 1;
+  min-width: 0;
+}
+.k-list-pane-text > * {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.k-list-pane-title {
+  font-weight: 500;
+}

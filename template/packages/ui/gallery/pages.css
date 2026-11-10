@@ -1,0 +1,93 @@
+/*
+ * Layout for the Pages gallery page only: the frames the templates are shown in and the sample
+ * content inside them. None of this ships with the kit.
+ */
+.gp-pages {
+  margin-top: 28px;
+}
+/* The nested KitProvider wraps all the frames, so it must not ask for a screen's height. */
+.gp-pages > .kit {
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 32px;
+}
+.gp-label {
+  margin: 0 0 10px;
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 11px;
+  color: #71717a;
+}
+.gp-frame {
+  height: 640px;
+  border: 1px solid #eaeaec;
+  border-radius: 12px;
+  overflow: auto;
+  background: var(--k-bg);
+}
+/* The shells fill their frame instead of the window. */
+.gp-frame .k-shell {
+  height: 100%;
+}
+.gp-frame .k-public {
+  min-height: 100%;
+}
+
+/* Sample content: table cells, the order's items and its side summary */
+.gp-muted {
+  color: var(--k-muted);
+}
+.gp-block {
+  display: block;
+}
+.gp-strong {
+  font-weight: 600;
+}
+.gp-client .k-avatar-name {
+  font-weight: 400;
+}
+/* Stands in for a product photo, as the board's striped box does. */
+.gp-thumb {
+  width: 40px;
+  height: 40px;
+  border-radius: var(--k-radius);
+  background: repeating-linear-gradient(45deg, #f4f4f5 0 10px, #ededef 10px 20px);
+}
+.gp-amount {
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  color: var(--k-text);
+}
+.gp-side {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  font-size: 13px;
+}
+.gp-side p {
+  margin: 0;
+}
+.gp-side-title {
+  font-size: 14px;
+  font-weight: 600;
+}
+.gp-side-rows {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.gp-side-rows > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+.gp-side-rows dt {
+  color: var(--k-muted);
+}
+.gp-side-rows dd {
+  margin: 0;
+}

@@ -1,0 +1,592 @@
+/*
+ * Atoms: the smallest building blocks. Class names and values follow the Atoms design board.
+ */
+
+/* Button */
+.k-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 36px;
+  padding: 0 14px;
+  border: 1px solid transparent;
+  border-radius: var(--k-radius);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1;
+  cursor: pointer;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.k-btn--primary {
+  background: var(--k-primary);
+  color: var(--k-primary-fg);
+}
+.k-btn--secondary {
+  background: var(--k-bg);
+  border-color: var(--k-border);
+  color: var(--k-text);
+}
+.k-btn--ghost {
+  background: transparent;
+  color: var(--k-text);
+}
+.k-btn--danger {
+  background: var(--k-danger);
+  color: var(--k-primary-fg);
+}
+.k-btn--link {
+  height: auto;
+  padding: 0;
+  background: none;
+  color: var(--k-primary);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+/* A link drawn as a button keeps the button's text colour, not the kit's link colour. */
+a.k-btn--primary,
+a.k-btn--danger {
+  color: var(--k-primary-fg);
+}
+a.k-btn--secondary,
+a.k-btn--ghost {
+  color: var(--k-text);
+}
+.k-btn--sm {
+  height: 30px;
+  padding: 0 10px;
+  font-size: 13px;
+}
+.k-btn--lg {
+  height: 44px;
+  padding: 0 20px;
+  font-size: 15px;
+}
+.k-btn--link.k-btn--sm,
+.k-btn--link.k-btn--lg {
+  height: auto;
+  padding: 0;
+}
+.k-btn--icon {
+  width: 36px;
+  padding: 0;
+}
+.k-btn--icon.k-btn--sm {
+  width: 30px;
+}
+.k-btn--icon.k-btn--lg {
+  width: 44px;
+}
+.k-btn[disabled] {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.k-btn[aria-busy='true'] {
+  cursor: progress;
+}
+/* Hover is not drawn on the board; these stay within the tokens. */
+.k-btn--primary:hover:not([disabled]),
+.k-btn--danger:hover:not([disabled]) {
+  opacity: 0.9;
+}
+.k-btn--secondary:hover:not([disabled]),
+.k-btn--ghost:hover:not([disabled]) {
+  background: var(--k-surface);
+}
+
+/* Button group: buttons joined into one strip. The pressed one is the current choice. */
+.k-btn-group {
+  display: inline-flex;
+}
+.k-btn-group > .k-btn {
+  border-radius: 0;
+}
+.k-btn-group > .k-btn:not(:first-child) {
+  margin-left: -1px;
+}
+.k-btn-group > .k-btn:first-child {
+  border-top-left-radius: var(--k-radius);
+  border-bottom-left-radius: var(--k-radius);
+}
+.k-btn-group > .k-btn:last-child {
+  border-top-right-radius: var(--k-radius);
+  border-bottom-right-radius: var(--k-radius);
+}
+.k-btn-group > .k-btn[aria-pressed='true'] {
+  background: var(--k-surface);
+}
+/* Lift the focused button so its outline is not hidden under its neighbour. */
+.k-btn-group > .k-btn:focus-visible {
+  position: relative;
+  z-index: 1;
+}
+
+/* Field: label, control, then help or error */
+.k-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+.k-label {
+  font-size: 13px;
+  font-weight: 500;
+}
+.k-optional {
+  font-weight: 400;
+  color: var(--k-muted);
+}
+.k-help {
+  font-size: 12px;
+  color: var(--k-muted);
+}
+.k-err {
+  font-size: 12px;
+  color: var(--k-danger);
+}
+
+/* Input, textarea and select share one box */
+.k-input {
+  width: 100%;
+  height: 38px;
+  padding: 0 12px;
+  border: 1px solid var(--k-border);
+  border-radius: var(--k-radius);
+  background: var(--k-bg);
+  font: inherit;
+  font-size: 14px;
+  color: var(--k-text);
+}
+.k-input::placeholder {
+  color: #a1a1aa;
+}
+/* The focus ring replaces the kit's outline. The --focus class draws the same state without focus. */
+.k-input:focus,
+.k-input--focus {
+  outline: none;
+  border-color: var(--k-primary);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--k-primary) 18%, transparent);
+}
+.k-input--error {
+  border-color: var(--k-danger);
+}
+.k-input--error:focus {
+  border-color: var(--k-danger);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--k-danger) 18%, transparent);
+}
+.k-input[disabled] {
+  background: var(--k-surface);
+  color: #a1a1aa;
+}
+textarea.k-input {
+  height: auto;
+  padding: 10px 12px;
+  line-height: 1.5;
+  resize: vertical;
+}
+
+/* Input group: an input with a prefix, a suffix or the search icon inside one box */
+.k-group {
+  display: flex;
+  align-items: stretch;
+  height: 38px;
+  border: 1px solid var(--k-border);
+  border-radius: var(--k-radius);
+  background: var(--k-bg);
+  overflow: hidden;
+}
+.k-group input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: none;
+  padding: 0 12px;
+  background: transparent;
+  font: inherit;
+  font-size: 14px;
+  color: var(--k-text);
+}
+/* Drops the rounded search-field look some browsers add. */
+.k-group input[type='search'] {
+  appearance: none;
+}
+.k-group input:focus-visible {
+  outline: none;
+}
+.k-group input::placeholder {
+  color: #a1a1aa;
+}
+.k-group:focus-within {
+  border-color: var(--k-primary);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--k-primary) 18%, transparent);
+}
+.k-group--error {
+  border-color: var(--k-danger);
+}
+.k-group--error:focus-within {
+  border-color: var(--k-danger);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--k-danger) 18%, transparent);
+}
+.k-group:has(input:disabled) {
+  background: var(--k-surface);
+}
+.k-group input:disabled {
+  color: #a1a1aa;
+}
+.k-group--search input {
+  padding-left: 0;
+}
+.k-addon {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 10px;
+  color: var(--k-muted);
+  font-size: 13px;
+}
+.k-addon--prefix {
+  border-right: 1px solid var(--k-border);
+  background: var(--k-surface);
+}
+.k-addon--suffix {
+  border-left: 1px solid var(--k-border);
+  background: var(--k-surface);
+}
+
+/* Checkbox and radio */
+.k-check {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: var(--k-primary);
+}
+.k-choice {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  cursor: pointer;
+}
+.k-choice:has(:disabled) {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+/* With a description the label becomes a title, as on the switch. */
+.k-choice--desc {
+  align-items: flex-start;
+}
+.k-choice--desc .k-check {
+  margin-top: 2px;
+}
+.k-choice-label {
+  display: block;
+}
+.k-choice--desc .k-choice-label {
+  font-weight: 500;
+}
+.k-radios {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+/* Switch */
+.k-switch-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+.k-switch {
+  flex: none;
+  width: 36px;
+  height: 20px;
+  padding: 2px;
+  border: 0;
+  border-radius: var(--k-radius-full);
+  background: #d4d4d8;
+  display: inline-flex;
+  cursor: pointer;
+}
+.k-switch span {
+  width: 16px;
+  height: 16px;
+  border-radius: var(--k-radius-full);
+  background: var(--k-bg);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
+}
+.k-switch[aria-checked='true'] {
+  background: var(--k-primary);
+  justify-content: flex-end;
+}
+.k-switch[disabled] {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.k-switch-label {
+  display: block;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+/* Badge. The tinted tones are the board's own values: the tokens hold one shade per status, not a tint. */
+.k-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 22px;
+  padding: 0 8px;
+  border-radius: var(--k-radius-full);
+  border: 1px solid var(--k-border);
+  background: var(--k-surface);
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--k-text);
+  white-space: nowrap;
+}
+.k-badge--success {
+  background: #f0fdf4;
+  border-color: #bbf7d0;
+  color: #166534;
+}
+.k-badge--warning {
+  background: #fffbeb;
+  border-color: #fde68a;
+  color: #92400e;
+}
+.k-badge--danger {
+  background: #fef2f2;
+  border-color: #fecaca;
+  color: #991b1b;
+}
+.k-badge--info {
+  background: #eff6ff;
+  border-color: #bfdbfe;
+  color: #1e40af;
+}
+.k-badge--solid {
+  background: var(--k-primary);
+  border-color: var(--k-primary);
+  color: var(--k-primary-fg);
+}
+.k-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: var(--k-radius-full);
+  background: currentColor;
+}
+
+/* Tag */
+.k-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 28px;
+  padding: 0 6px 0 10px;
+  border: 1px solid var(--k-border);
+  border-radius: var(--k-radius);
+  background: var(--k-bg);
+  font-size: 13px;
+}
+/* Without a remove button the padding is even. */
+.k-tag--fixed {
+  padding: 0 10px;
+}
+.k-tag button {
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--k-radius-sm);
+  background: transparent;
+  color: var(--k-muted);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+/* Avatar */
+.k-avatar {
+  flex: none;
+  width: 32px;
+  height: 32px;
+  border-radius: var(--k-radius-full);
+  background: var(--k-surface);
+  border: 1px solid var(--k-border);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--k-text);
+  overflow: hidden;
+}
+.k-avatar--sm {
+  width: 24px;
+  height: 24px;
+  font-size: 10px;
+}
+.k-avatar--lg {
+  width: 44px;
+  height: 44px;
+  font-size: 15px;
+}
+.k-avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+/* The "+3" at the end of a group. */
+.k-avatar--more {
+  font-weight: 500;
+  color: var(--k-muted);
+}
+.k-avatars {
+  display: flex;
+}
+.k-avatars .k-avatar {
+  margin-left: -8px;
+  box-shadow: 0 0 0 2px var(--k-bg);
+}
+.k-avatars .k-avatar:first-child {
+  margin-left: 0;
+}
+/* Avatar with the name and a second line beside it. */
+.k-avatar-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.k-avatar-name {
+  display: block;
+  font-weight: 500;
+}
+
+/* Progress */
+.k-progress-head {
+  display: flex;
+  justify-content: space-between;
+  font-size: 13px;
+  margin-bottom: 6px;
+}
+.k-progress {
+  height: 6px;
+  border-radius: var(--k-radius-full);
+  background: #ededef;
+  overflow: hidden;
+}
+.k-progress span {
+  display: block;
+  height: 100%;
+  border-radius: var(--k-radius-full);
+  background: var(--k-primary);
+}
+
+/* Skeleton */
+.k-skel {
+  display: block;
+  border-radius: var(--k-radius-sm);
+  background: #ededef;
+}
+.k-skel--circle {
+  border-radius: var(--k-radius-full);
+}
+
+/* Spinner. The plain ring takes the colour of the text around it, so it works inside a button. */
+@keyframes kspin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.k-spin {
+  display: inline-block;
+  flex: none;
+  width: 16px;
+  height: 16px;
+  border: 2px solid color-mix(in srgb, currentColor 35%, transparent);
+  border-top-color: currentColor;
+  border-radius: var(--k-radius-full);
+  animation: kspin 0.8s linear infinite;
+}
+.k-spin--dark {
+  width: 20px;
+  height: 20px;
+  border-color: var(--k-border);
+  border-top-color: var(--k-primary);
+}
+.k-spinner {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+
+/* Tooltip */
+.k-tip-wrap {
+  position: relative;
+  display: inline-flex;
+  align-self: flex-start;
+}
+.k-tip {
+  position: absolute;
+  bottom: calc(100% + 8px);
+  left: 50%;
+  z-index: 20;
+  transform: translateX(-50%);
+  padding: 6px 8px;
+  border-radius: var(--k-radius-sm);
+  background: var(--k-text);
+  color: var(--k-bg);
+  font-size: 12px;
+  white-space: nowrap;
+  visibility: hidden;
+}
+.k-tip--open {
+  visibility: visible;
+}
+/* Covers the gap between the tooltip and its trigger, so the pointer can move onto the tooltip. */
+.k-tip::after {
+  content: '';
+  position: absolute;
+  top: 100%;
+  left: 0;
+  right: 0;
+  height: 8px;
+}
+.k-tip--bottom {
+  top: calc(100% + 8px);
+  bottom: auto;
+}
+.k-tip--bottom::after {
+  top: auto;
+  bottom: 100%;
+}
+
+/* Divider */
+.k-divider {
+  width: 100%;
+  height: 1px;
+  margin: 0;
+  border: 0;
+  background: var(--k-border);
+}
+.k-divider--label {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: auto;
+  background: none;
+  color: var(--k-muted);
+  font-size: 12px;
+}
+.k-divider--label::before,
+.k-divider--label::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: var(--k-border);
+}

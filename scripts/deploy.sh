@@ -32,8 +32,8 @@ kn logs job/platform-setup
 echo "==> platform"
 k apply -k "$OVERLAY" -l "$STAGE=apps"
 # The local image tag never changes, so restart to pick up a rebuilt image.
-[ "$ENV" = local ] && kn rollout restart deployment/api deployment/studio deployment/pgbouncer daemonset/caddy >/dev/null
-for workload in deployment/api deployment/studio deployment/pgbouncer daemonset/caddy; do
+[ "$ENV" = local ] && kn rollout restart deployment/api deployment/gateway deployment/studio deployment/pgbouncer daemonset/caddy >/dev/null
+for workload in deployment/api deployment/gateway deployment/studio deployment/pgbouncer daemonset/caddy; do
   kn rollout status "$workload" --timeout=300s
 done
 echo "==> deployed $ENV"

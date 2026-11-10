@@ -9,3 +9,6 @@ deploy/overlays
 e2e
 test-results
 playwright-report
+examples
+**/.bundle
+**/.gates

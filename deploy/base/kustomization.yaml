@@ -2,7 +2,8 @@ apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 namespace: bmslab
 
-# Each overlay supplies: Secret bms-secrets, ConfigMap bms-config, ConfigMap caddyfile.
+# Each overlay supplies: Secret bms-secrets, ConfigMap bms-config, ConfigMap caddyfile,
+# and the RuntimeClass "sandboxed" that client app pods run under.
 resources:
   - namespace.yaml
   - postgres.yaml
@@ -11,7 +12,9 @@ resources:
   - verdaccio.yaml
   - caddy.yaml
   - setup-job.yaml
+  - rbac.yaml
   - api.yaml
+  - gateway.yaml
   - studio.yaml
 
 configMapGenerator:

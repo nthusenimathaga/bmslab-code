@@ -1,0 +1,65 @@
+/* Chrome for the gallery page itself. None of this ships with the kit. */
+.g-bar {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  height: 48px;
+  padding: 0 24px;
+  background: #ffffff;
+  border-bottom: 1px solid #eaeaec;
+  font-size: 13px;
+}
+.g-bar a {
+  color: #71717a;
+  text-decoration: none;
+}
+.g-bar a.g-on {
+  color: #18181b;
+  font-weight: 600;
+}
+.g-gap {
+  flex: 1;
+}
+.g-doc {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 24px 40px 80px;
+}
+.g-sec {
+  margin-top: 40px;
+}
+.g-sec-h {
+  margin: 0 0 14px;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #71717a;
+}
+.g-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: 16px;
+}
+.g-spec {
+  padding: 20px;
+  border: 1px solid #f0f0f2;
+  border-radius: 12px;
+  background: #fcfcfd;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.g-spec--wide {
+  grid-column: 1 / -1;
+}
+.g-label {
+  margin: 0;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 11px;
+  color: #71717a;
+}

@@ -1,0 +1,32 @@
+{
+  "name": "Lerato's Hair Studio",
+  "theme": { "accent": "#C2255C", "radius": 12, "font": "DM Sans" },
+  "layout": "sidebar",
+  "capabilities": ["auth", "sms", "email"],
+  "metrics": {
+    "kpis": [
+      {
+        "name": "bookings-7d",
+        "label": "Bookings (7 days)",
+        "sql": "select count(*) from bookings where created_at > now() - interval '7 days'"
+      },
+      {
+        "name": "upcoming",
+        "label": "Upcoming",
+        "sql": "select count(*) from bookings where status = 'booked' and starts_at > now()"
+      },
+      {
+        "name": "booked-value-7d",
+        "label": "Booked value (7 days)",
+        "format": "rand",
+        "sql": "select coalesce(sum(price_cents), 0) from bookings where status <> 'cancelled' and created_at > now() - interval '7 days'"
+      }
+    ],
+    "series": {
+      "name": "bookings-per-day",
+      "label": "Bookings per day",
+      "sql": "select created_at::date as day, count(*) from bookings where created_at > now() - interval '14 days' group by 1 order by 1"
+    }
+  },
+  "referenceTables": ["services", "stylists"]
+}

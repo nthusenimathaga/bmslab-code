@@ -21,6 +21,7 @@ spec:
     metadata:
       labels: { app: api }
     spec:
+      serviceAccountName: api
       enableServiceLinks: false
       nodeSelector: { bmslab.co.za/platform: "true" }
       securityContext: { runAsNonRoot: true, runAsUser: 1000 }
@@ -28,13 +29,28 @@ spec:
         - name: api
           image: bmslab/platform:dev
           command: ["node", "api/server.cjs"]
+          envFrom:
+            - configMapRef: { name: bms-config }
           env:
             - name: PORT
               value: "3001"
+            - name: PLATFORM_NAMESPACE
+              valueFrom: { fieldRef: { fieldPath: metadata.namespace } }
+            # Lets Node trust the Kubernetes API server's certificate.
+            - name: NODE_EXTRA_CA_CERTS
+              value: /var/run/secrets/kubernetes.io/serviceaccount/ca.crt
             - name: PLATFORM_DB_PASSWORD
               valueFrom: { secretKeyRef: { name: bms-secrets, key: PLATFORM_DB_PASSWORD } }
             - name: DATABASE_URL
               value: postgres://bms_platform:$(PLATFORM_DB_PASSWORD)@pgbouncer:6432/bms_platform
+            - name: POSTGRES_PASSWORD
+              valueFrom: { secretKeyRef: { name: bms-secrets, key: POSTGRES_PASSWORD } }
+            - name: POSTGRES_ADMIN_URL
+              value: postgres://postgres:$(POSTGRES_PASSWORD)@postgres:5432/postgres
+            - name: GARAGE_ADMIN_URL
+              value: http://garage:3903
+            - name: GARAGE_ADMIN_TOKEN
+              valueFrom: { secretKeyRef: { name: bms-secrets, key: GARAGE_ADMIN_TOKEN } }
             - name: S3_ENDPOINT
               value: http://garage:3900
             - name: S3_ACCESS_KEY_ID
@@ -43,6 +59,13 @@ spec:
               valueFrom: { secretKeyRef: { name: bms-secrets, key: S3_SECRET_ACCESS_KEY } }
             - name: S3_PLATFORM_BUCKET
               value: bms-platform
+            - name: SECRETS_KEY
+              valueFrom: { secretKeyRef: { name: bms-secrets, key: SECRETS_KEY } }
+            # How a client app's pod reaches the platform from its own namespace.
+            - name: TENANT_PGBOUNCER
+              value: pgbouncer.$(PLATFORM_NAMESPACE).svc.cluster.local:6432
+            - name: TENANT_GATEWAY_URL
+              value: http://gateway.$(PLATFORM_NAMESPACE).svc.cluster.local:3002
           ports:
             - containerPort: 3001
           readinessProbe:
@@ -52,6 +75,13 @@ spec:
             httpGet: { path: /api/healthz, port: 3001 }
             periodSeconds: 20
           resources:
-            requests: { cpu: 250m, memory: 256Mi }
-            limits: { cpu: 250m, memory: 256Mi }
+            requests: { cpu: 250m, memory: 384Mi }
+            limits: { cpu: 250m, memory: 384Mi }
           securityContext: { allowPrivilegeEscalation: false, readOnlyRootFilesystem: true }
+          volumeMounts:
+            # Bundles are unpacked here while a version is deployed.
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: tmp
+          emptyDir: { sizeLimit: 512Mi }

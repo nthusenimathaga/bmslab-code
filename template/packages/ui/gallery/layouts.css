@@ -1,0 +1,229 @@
+/*
+ * Layout for the Layouts gallery page only: the board's picker, its preview frame, its notes
+ * and the sample page content. None of this ships with the kit.
+ */
+.gl-picker {
+  margin-top: 28px;
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 12px;
+}
+.gl-pick {
+  padding: 10px;
+  border: 1px solid #eaeaec;
+  border-radius: 12px;
+  background: #ffffff;
+  cursor: pointer;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.gl-pick[aria-pressed='true'] {
+  border-color: var(--k-primary);
+  box-shadow: inset 0 0 0 1px var(--k-primary);
+}
+.gl-thumb {
+  height: 84px;
+  border-radius: 6px;
+  background: #f4f4f5;
+  display: flex;
+  gap: 4px;
+  padding: 6px;
+  overflow: hidden;
+}
+.gl-thumb--column {
+  flex-direction: column;
+}
+.gl-thumb--center {
+  justify-content: center;
+}
+.gl-thumb span {
+  display: block;
+  border-radius: 3px;
+}
+.gl-pick-title {
+  display: block;
+  font-weight: 500;
+  font-size: 13px;
+}
+.gl-pick-detail {
+  font-size: 12px;
+  color: var(--k-muted);
+}
+.gl-tag {
+  margin: 24px 0 0;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 12px;
+  color: #71717a;
+}
+
+.gl-frame {
+  margin-top: 20px;
+  border: 1px solid #eaeaec;
+  border-radius: 12px;
+  overflow: hidden;
+  height: 660px;
+  display: flex;
+  background: var(--k-bg);
+}
+/* The nested KitProvider and its shell fill the frame instead of the window. */
+.gl-frame .kit {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+}
+.gl-frame .k-shell {
+  height: 100%;
+}
+.gl-frame--phone {
+  justify-content: center;
+  align-items: center;
+  gap: 40px;
+  background: #f4f4f5;
+}
+/* 390 pixels of screen inside the bezel. */
+.gl-phone {
+  flex: none;
+  box-sizing: content-box;
+  width: 390px;
+  height: 600px;
+  border: 8px solid #18181b;
+  border-radius: 36px;
+  overflow: hidden;
+}
+.gl-note {
+  max-width: 260px;
+  margin: 0;
+  font-size: 13px;
+  color: var(--k-muted);
+  line-height: 1.6;
+}
+
+.gl-uses {
+  margin-top: 16px;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 16px;
+}
+.gl-uses div {
+  padding: 16px;
+  border: 1px solid #f0f0f2;
+  border-radius: 12px;
+  background: #fcfcfd;
+  font-size: 13px;
+  line-height: 1.55;
+  color: #52525b;
+}
+.gl-uses b {
+  display: block;
+  color: #18181b;
+  font-weight: 600;
+  margin-bottom: 4px;
+}
+
+/* Sample page content: the board's stats and booking rows */
+.gl-stats {
+  display: flex;
+  gap: 12px;
+}
+.gl-stat {
+  flex: 1;
+  min-width: 0;
+  padding: 14px 16px;
+  border: 1px solid var(--k-border);
+  border-radius: var(--k-radius-lg);
+}
+.gl-stat p {
+  margin: 0;
+  font-size: 12px;
+  color: var(--k-muted);
+}
+.gl-stat p + p {
+  margin-top: 4px;
+  font-size: 22px;
+  font-weight: 600;
+  color: var(--k-text);
+}
+.gl-rows {
+  border: 1px solid var(--k-border);
+  border-radius: var(--k-radius-lg);
+  overflow: hidden;
+}
+.gl-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
+  border-top: 1px solid var(--k-border);
+  font-size: 13px;
+}
+.gl-row:first-child {
+  border-top: 0;
+}
+.gl-time {
+  width: 52px;
+  color: var(--k-muted);
+}
+.gl-who {
+  flex: 1;
+  min-width: 0;
+}
+.gl-muted {
+  color: var(--k-muted);
+}
+.gl-status {
+  font-size: 12px;
+  color: var(--k-muted);
+}
+/* The tighter sizes the board uses for the same content on a phone. */
+.gl-stats--compact {
+  gap: 8px;
+}
+.gl-stats--compact .gl-stat {
+  padding: 10px 12px;
+}
+.gl-stats--compact .gl-stat p {
+  font-size: 11px;
+}
+.gl-stats--compact .gl-stat p + p {
+  margin-top: 2px;
+  font-size: 18px;
+}
+.gl-rows--compact .gl-row {
+  padding: 10px 12px;
+}
+.gl-rows--compact .gl-time {
+  width: 40px;
+  font-size: 12px;
+}
+.gl-rows--compact .gl-who {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* The empty, ruled panel under the client's stats. */
+.gl-ruled {
+  flex: 1;
+  background: repeating-linear-gradient(0deg, transparent 0 46px, var(--k-border) 46px 47px);
+}
+.gl-client {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.gl-client .k-page-header {
+  flex: 1;
+  min-width: 0;
+}
+
+/* A kit part shown on its own, with an edge so its size can be seen. */
+.gl-part {
+  border: 1px solid var(--k-border);
+  border-radius: var(--k-radius-lg);
+  overflow: hidden;
+  background: var(--k-bg);
+}

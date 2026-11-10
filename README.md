@@ -22,18 +22,43 @@ Then open https://build.bmslab.localhost in Chrome. Run `make trust` once so Chr
 | `make logs APP=api` | Tails one workload |
 | `make check` | Lint, typecheck and unit tests |
 | `make e2e` | End-to-end checks against the running cluster |
+| `make gates APP=examples/salon` | Runs the nine build gates on an app |
+| `make gallery` | Opens every kit component on one page, at http://localhost:5199 |
 
 ## Layout
 
 ```
-apps/api           Fastify API and the setup job
+apps/api           Fastify API, the setup job and the operator commands
+apps/gateway       capability gateway: email, SMS, file storage and bundles for client apps
+apps/app-runner    the one program every client app's pod runs
 apps/studio        TanStack Start studio
 packages/db        platform schema and migrations
-packages/orchestrator  Postgres and Garage administration
+packages/orchestrator  the only code that talks to Kubernetes, Postgres admin and Garage admin
+packages/providers email and SMS drivers; fake ones until phase 7
+packages/gates     the nine build gates and the schema guard
+packages/sdk       @platform/sdk, what an app's server uses
 packages/shared    config loading and small helpers
+template           the blank app every client app starts from, with the component kit in packages/ui
+examples/salon     a hand-written app, used as the test fixture
 deploy/base        Kubernetes manifests, the same for every environment
 deploy/overlays    what differs per environment
 deploy/images      Dockerfiles
 scripts            what the Makefile runs
 e2e                phase checks
 ```
+
+## Client apps
+
+An app is a copy of `template/` plus a locked copy of `packages/sdk`. Its builder writes only `apps/web`, `apps/server`, `packages/schema`, `packages/shared`, `tests` and `manifest.json`; `examples/salon` holds just those. `pnpm sync-app examples/salon` copies the locked parts in.
+
+Until the studio drives it, an app is created and deployed from the API pod:
+
+```bash
+kubectl --context k3d-bmslab -n bmslab exec deployment/api -- node api/ops.cjs app:create salon --name "Lerato's Hair Studio"
+```
+
+```bash
+tar -czf - -C examples/salon/.bundle . | kubectl --context k3d-bmslab -n bmslab exec -i deployment/api -- node api/ops.cjs app:deploy salon
+```
+
+Its Test version is then at https://salon.preview.apps.localhost. `app:messages salon` prints what it sent; `app:delete salon` removes it.

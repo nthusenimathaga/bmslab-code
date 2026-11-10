@@ -1,0 +1,13 @@
+# Copied in from the template and the SDK by `pnpm sync-app examples/salon`. Never edited here.
+/package.json
+/pnpm-workspace.yaml
+/tsconfig.json
+/vite.config.ts
+/vitest.config.ts
+/eslint.config.js
+/packages/ui/
+/packages/sdk/
+
+node_modules/
+.bundle/
+.gates/

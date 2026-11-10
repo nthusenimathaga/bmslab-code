@@ -1,0 +1,58 @@
+/* Layout for the Data gallery page only. None of this ships with the kit. */
+
+/* A specimen that takes the whole row of the section's grid. */
+.gd-wide {
+  grid-column: 1 / -1;
+  min-width: 0;
+}
+.gd-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 12px;
+}
+/* Chart, Activity and Record sit side by side, each under its own heading. */
+.gd-three {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+  gap: 16px;
+}
+.gd-three > * {
+  min-width: 0;
+}
+.gd-commerce {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 16px;
+  align-items: start;
+}
+.gd-commerce > * {
+  min-width: 0;
+}
+.gd-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+@media (min-width: 720px) {
+  .gd-span2 {
+    grid-column: span 2;
+  }
+}
+/* The board's 18 pixel padding round the timeline. */
+.gd-card {
+  padding: 18px;
+}
+/* Cell text on the board's table: invoice numbers and amounts are medium, dates are quiet. */
+.gd-strong {
+  font-weight: 500;
+}
+.gd-muted {
+  color: var(--k-muted);
+}
+.gd-client .k-avatar-name {
+  font-weight: 400;
+}
+.gd-pager {
+  display: flex;
+  gap: 6px;
+}

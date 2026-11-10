@@ -4,6 +4,7 @@ namespace: bmslab
 
 resources:
   - ../../base
+  - runtimeclass.yaml
 
 secretGenerator:
   # Written by scripts/gen-local-secrets.sh; never committed.
@@ -15,5 +16,9 @@ configMapGenerator:
     literals:
       - STUDIO_HOST=build.bmslab.localhost
       - GARAGE_CAPACITY_GB=10
+      # Client apps are served at <name>.apps.localhost and <name>.preview.apps.localhost.
+      - APPS_DOMAIN=apps.localhost
+      - MAIL_DOMAIN=mail.bmslab.localhost
+      - APP_RUNNER_IMAGE=bmslab/app-runner:dev
   - name: caddyfile
     files: [Caddyfile]

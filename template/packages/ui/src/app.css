@@ -1,0 +1,49 @@
+/*
+ * The one stylesheet an app's web side imports. It brings in the kit and sets Tailwind up
+ * so that utility classes can only reach the theme: its colours, corners, font and type scale.
+ */
+@layer theme, components, utilities;
+
+@import 'tailwindcss/theme.css' layer(theme);
+@import './styles.css' layer(components);
+@import 'tailwindcss/utilities.css' layer(utilities);
+
+/* The app's pages and components, which is where class names are written. */
+@source '../../../apps/web/src';
+
+@theme inline {
+  --color-*: initial;
+  --color-primary: var(--k-primary);
+  --color-primary-fg: var(--k-primary-fg);
+  --color-bg: var(--k-bg);
+  --color-surface: var(--k-surface);
+  --color-border: var(--k-border);
+  --color-text: var(--k-text);
+  --color-muted: var(--k-muted);
+  --color-success: var(--k-success);
+  --color-warning: var(--k-warning);
+  --color-danger: var(--k-danger);
+  --color-info: var(--k-info);
+
+  --radius-*: initial;
+  --radius-sm: var(--k-radius-sm);
+  --radius-md: var(--k-radius-md);
+  --radius-lg: var(--k-radius-lg);
+  --radius-full: var(--k-radius-full);
+
+  --shadow-*: initial;
+  --shadow-sm: var(--k-shadow-sm);
+  --shadow-lg: var(--k-shadow-lg);
+
+  --font-*: initial;
+  --font-sans: var(--k-font), system-ui, sans-serif;
+
+  /* Display 32, H1 24, H2 18, H3 16, Body 14, Small 12. */
+  --text-*: initial;
+  --text-display: 32px;
+  --text-h1: 24px;
+  --text-h2: 18px;
+  --text-h3: 16px;
+  --text-body: 14px;
+  --text-small: 12px;
+}

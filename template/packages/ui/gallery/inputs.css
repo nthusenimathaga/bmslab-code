@@ -1,0 +1,19 @@
+/* Layout for the SA inputs gallery page only. None of this ships with the kit. */
+.gi-row {
+  display: flex;
+  gap: 12px;
+}
+.gi-row > * {
+  flex: 1;
+}
+.gi-pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+/* The slot picker's example is two columns wide on the board, once there is room for two. */
+@media (min-width: 720px) {
+  .g-spec:has(> .gi-wide) {
+    grid-column: span 2;
+  }
+}

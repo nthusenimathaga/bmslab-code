@@ -1,0 +1,286 @@
+/*
+ * Auth pages: the sign-in layout and the forms that go in it.
+ * Class names and values follow the Auth design board.
+ */
+
+/* Layout. It fills the screen: split puts the form beside a brand panel, centered puts it in a card. */
+.k-auth {
+  display: flex;
+  min-height: 100vh;
+  min-height: 100dvh;
+  background: var(--k-bg);
+}
+.k-auth-main {
+  flex: 1 1 50%;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  /* Only seen when the form is taller than the screen: it keeps the form off the logo and the foot. */
+  gap: 24px;
+  padding: 32px 40px;
+}
+.k-auth-body {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.k-auth-card {
+  width: 100%;
+  max-width: 360px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.k-auth-logo {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 600;
+}
+.k-auth-logo-mark {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  border-radius: calc(var(--k-radius) - 2px);
+  background: var(--k-primary);
+}
+img.k-auth-logo-mark {
+  background: none;
+  object-fit: contain;
+}
+.k-auth-foot {
+  font-size: 12px;
+  color: var(--k-muted);
+}
+.k-auth .k-auth-foot a {
+  color: var(--k-muted);
+}
+
+/* The brand panel of the split layout. Its picture is set per app. */
+.k-auth-side {
+  position: relative;
+  flex: 1 1 50%;
+  min-width: 0;
+  margin: 10px;
+  padding: 28px;
+  border-radius: var(--k-radius-lg);
+  background: var(--k-surface);
+  display: flex;
+  align-items: flex-end;
+  overflow: hidden;
+}
+.k-auth-side-img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.k-auth-side-content {
+  position: relative;
+  min-width: 0;
+}
+
+/* Centered: a grey page with the form in a card, and the logo inside the card. */
+.k-auth--centered {
+  background: var(--k-surface);
+}
+.k-auth--centered .k-auth-main {
+  padding: 36px 28px;
+}
+.k-auth--centered .k-auth-card {
+  padding: 28px 24px;
+  border: 1px solid var(--k-border);
+  border-radius: var(--k-radius-lg);
+  background: var(--k-bg);
+}
+.k-auth--centered .k-auth-foot {
+  text-align: center;
+}
+
+/* On a phone there is one column: the brand panel goes and the page keeps a 16px gutter. */
+@media (max-width: 767.98px) {
+  .k-auth-side {
+    display: none;
+  }
+  .k-auth-main,
+  .k-auth--centered .k-auth-main {
+    padding: 24px 16px;
+  }
+}
+
+/* Form: one column, as tall as its parts. The forms share it. */
+.k-auth-form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+}
+.k-auth-form--center {
+  text-align: center;
+}
+.k-auth-title {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 600;
+  line-height: normal;
+  letter-spacing: -0.02em;
+}
+.k-auth-sub {
+  margin: -8px 0 0;
+  font-size: 13px;
+  color: var(--k-muted);
+  line-height: 1.5;
+}
+/* In the card the title is a size smaller and its line sits a little lower. */
+.k-auth--centered .k-auth-title {
+  font-size: 20px;
+}
+.k-auth--centered .k-auth-sub {
+  margin-top: -6px;
+}
+.k-auth-strong {
+  color: var(--k-text);
+  font-weight: 500;
+}
+
+/* The auth pages draw the kit's controls a size up: 40px inputs and full-width 40px buttons. */
+.k-auth-form .k-input,
+.k-auth-form .k-group {
+  height: 40px;
+}
+.k-btn.k-auth-btn {
+  width: 100%;
+  height: 40px;
+  gap: 8px;
+}
+.k-auth-form .k-otp {
+  justify-content: center;
+}
+.k-auth-form .k-otp input {
+  height: 52px;
+}
+.k-auth-form--center .k-alert {
+  text-align: left;
+}
+
+/* The switch between mobile number and email runs the full width. */
+.k-seg.k-auth-seg {
+  display: flex;
+}
+.k-seg.k-auth-seg button {
+  flex: 1;
+  height: 32px;
+}
+
+/* Password, with "Forgot?" at the end of its label row. */
+.k-auth-pass {
+  position: relative;
+}
+.k-auth-form .k-auth-forgot {
+  position: absolute;
+  top: 0;
+  right: 0;
+  font-size: 13px;
+  color: var(--k-muted);
+}
+
+/* The line under a form that leads to the other page: "New here? Create an account". */
+.k-auth-alt {
+  margin: 4px 0 0;
+  text-align: center;
+  font-size: 13px;
+  color: var(--k-muted);
+}
+.k-auth-form .k-auth-alt a {
+  color: var(--k-text);
+  font-weight: 500;
+}
+
+/* Sign up: first name and surname side by side, then the consent tick in small grey words. */
+.k-auth-names {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.k-auth-consent-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.k-choice.k-auth-consent {
+  align-items: flex-start;
+  font-size: 12px;
+  color: var(--k-muted);
+  line-height: 1.5;
+}
+.k-auth-consent .k-check {
+  margin-top: 1px;
+}
+
+/* The round icon above a title. The green tint is the board's own value: the tokens hold no tints. */
+.k-auth-icon {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border: 1px solid var(--k-border);
+  border-radius: var(--k-radius-full);
+  background: var(--k-surface);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.k-auth-form--center .k-auth-icon {
+  margin: 0 auto;
+}
+.k-auth-icon--success {
+  border-color: transparent;
+  background: #f0fdf4;
+  color: var(--k-success);
+}
+
+/* "No SMS? Resend in 0:42". The links in it are buttons drawn as links. */
+.k-auth-note {
+  margin: 0;
+  font-size: 13px;
+  color: var(--k-muted);
+}
+.k-auth-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: var(--k-text);
+  text-decoration: underline;
+  cursor: pointer;
+}
+/* Not drawn on the board: Resend while the countdown runs. */
+.k-auth-link[aria-disabled='true'] {
+  color: var(--k-muted);
+  text-decoration: none;
+  cursor: default;
+}
+/* Digits of one width, so the line does not shift as the seconds change. */
+.k-auth-count {
+  font-variant-numeric: tabular-nums;
+}
+
+/* "Back to sign in", as a link or a button. */
+.k-auth-form .k-auth-back {
+  align-self: flex-start;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: 13px;
+  color: var(--k-muted);
+  text-decoration: none;
+  cursor: pointer;
+}
+.k-auth-form--center .k-auth-back {
+  align-self: center;
+}

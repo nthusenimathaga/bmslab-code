@@ -21,7 +21,7 @@ async function probe(fn: () => Promise<unknown>) {
 }
 
 // Cheap: used by Kubernetes to see that the process is up.
-app.get('/api/healthz', async () => ({ ok: true }))
+app.get('/api/healthz', { logLevel: 'warn' }, async () => ({ ok: true }))
 
 // Thorough: proves the API can read Postgres through PgBouncer and use object storage.
 app.get('/api/health', async (_req, reply) => {

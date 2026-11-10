@@ -1,0 +1,64 @@
+# The capability gateway: the only way a client app reaches email, SMS, file storage
+# and its own bundle. It holds the provider keys; apps hold only their own token.
+apiVersion: v1
+kind: Service
+metadata:
+  name: gateway
+  labels: { bmslab.co.za/stage: apps }
+spec:
+  selector: { app: gateway }
+  ports:
+    - port: 3002
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: gateway
+  labels: { bmslab.co.za/stage: apps }
+spec:
+  replicas: 1
+  selector:
+    matchLabels: { app: gateway }
+  template:
+    metadata:
+      labels: { app: gateway }
+    spec:
+      enableServiceLinks: false
+      automountServiceAccountToken: false
+      nodeSelector: { bmslab.co.za/platform: "true" }
+      securityContext: { runAsNonRoot: true, runAsUser: 1000 }
+      containers:
+        - name: gateway
+          image: bmslab/platform:dev
+          command: ["node", "gateway/server.cjs"]
+          envFrom:
+            - configMapRef: { name: bms-config }
+          env:
+            - name: PORT
+              value: "3002"
+            - name: PLATFORM_DB_PASSWORD
+              valueFrom: { secretKeyRef: { name: bms-secrets, key: PLATFORM_DB_PASSWORD } }
+            - name: DATABASE_URL
+              value: postgres://bms_platform:$(PLATFORM_DB_PASSWORD)@pgbouncer:6432/bms_platform
+            - name: S3_ENDPOINT
+              value: http://garage:3900
+            - name: S3_ACCESS_KEY_ID
+              valueFrom: { secretKeyRef: { name: bms-secrets, key: S3_ACCESS_KEY_ID } }
+            - name: S3_SECRET_ACCESS_KEY
+              valueFrom: { secretKeyRef: { name: bms-secrets, key: S3_SECRET_ACCESS_KEY } }
+            - name: S3_PLATFORM_BUCKET
+              value: bms-platform
+            - name: SECRETS_KEY
+              valueFrom: { secretKeyRef: { name: bms-secrets, key: SECRETS_KEY } }
+          ports:
+            - containerPort: 3002
+          readinessProbe:
+            httpGet: { path: /healthz, port: 3002 }
+            periodSeconds: 5
+          livenessProbe:
+            httpGet: { path: /healthz, port: 3002 }
+            periodSeconds: 20
+          resources:
+            requests: { cpu: 250m, memory: 256Mi }
+            limits: { cpu: 250m, memory: 256Mi }
+          securityContext: { allowPrivilegeEscalation: false, readOnlyRootFilesystem: true }

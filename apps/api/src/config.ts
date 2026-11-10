@@ -9,6 +9,13 @@ const storage = {
   S3_PLATFORM_BUCKET: z.string().min(1),
 }
 
+const admin = {
+  // Superuser, straight to Postgres.
+  POSTGRES_ADMIN_URL: z.string().url(),
+  GARAGE_ADMIN_URL: z.string().url(),
+  GARAGE_ADMIN_TOKEN: z.string().min(1),
+}
+
 /** Settings for the API server. */
 export const serverConfig = () =>
   loadEnv({
@@ -21,16 +28,32 @@ export const serverConfig = () =>
 /** Settings for the setup job that runs before every deploy. */
 export const setupConfig = () =>
   loadEnv({
-    // Superuser, straight to Postgres.
-    POSTGRES_ADMIN_URL: z.string().url(),
+    ...admin,
     PLATFORM_DB_NAME: z.string().min(1),
     PLATFORM_DB_USER: z.string().min(1),
     PLATFORM_DB_PASSWORD: z.string().min(1),
     PGBOUNCER_AUTH_USER: z.string().min(1),
     PGBOUNCER_AUTH_PASSWORD: z.string().min(1),
     MIGRATIONS_DIR: z.string().min(1),
-    GARAGE_ADMIN_URL: z.string().url(),
-    GARAGE_ADMIN_TOKEN: z.string().min(1),
     GARAGE_CAPACITY_GB: z.coerce.number().positive(),
     ...storage,
   })
+
+/** Settings for creating, deploying and deleting client apps. */
+export const appsConfig = () =>
+  loadEnv({
+    DATABASE_URL: z.string().url(),
+    ...admin,
+    ...storage,
+    // Encrypts the secrets table. 32 bytes as hex, kept outside the database.
+    SECRETS_KEY: z.string().regex(/^[0-9a-f]{64}$/),
+    PLATFORM_NAMESPACE: z.string().min(1),
+    APP_RUNNER_IMAGE: z.string().min(1),
+    // How an app's pod reaches PgBouncer and the gateway from its own namespace.
+    TENANT_PGBOUNCER: z.string().min(1),
+    TENANT_GATEWAY_URL: z.string().url(),
+    // Apps are served at <name>.<APPS_DOMAIN> and <name>.preview.<APPS_DOMAIN>.
+    APPS_DOMAIN: z.string().min(1),
+  })
+
+export type AppsConfig = ReturnType<typeof appsConfig>

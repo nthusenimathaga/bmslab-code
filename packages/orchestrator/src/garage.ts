@@ -57,4 +57,23 @@ export class GarageAdmin {
   ) {
     await this.call('POST', '/v2/AllowBucketKey', { bucketId, accessKeyId, permissions })
   }
+
+  /** Cap how much a bucket may hold. Garage refuses writes past either limit. */
+  async setQuota(bucketId: string, quota: { maxBytes: number; maxObjects: number }) {
+    await this.call('POST', `/v2/UpdateBucket?id=${encodeURIComponent(bucketId)}`, {
+      quotas: { maxSize: quota.maxBytes, maxObjects: quota.maxObjects },
+    })
+  }
+
+  /** Remove a bucket, which must already be empty, and report whether it existed. */
+  async deleteBucket(alias: string) {
+    const found = await this.call<{ id: string }>('GET', `/v2/GetBucketInfo?globalAlias=${encodeURIComponent(alias)}`).catch(
+      () => null,
+    )
+    if (found) await this.call('POST', `/v2/DeleteBucket?id=${encodeURIComponent(found.id)}`)
+  }
+
+  async deleteKey(accessKeyId: string) {
+    await this.call('POST', `/v2/DeleteKey?id=${encodeURIComponent(accessKeyId)}`).catch(() => null)
+  }
 }

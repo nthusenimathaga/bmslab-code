@@ -1,0 +1,7 @@
+# Client app pods ask for the "sandboxed" runtime. On real servers that is gVisor;
+# here it is the cluster's normal runtime.
+apiVersion: node.k8s.io/v1
+kind: RuntimeClass
+metadata:
+  name: sandboxed
+handler: runc

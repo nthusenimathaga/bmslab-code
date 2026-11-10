@@ -1,3 +1,7 @@
 packages:
   - apps/*
   - packages/*
+  # The app template is developed here as part of the workspace.
+  - template
+  - template/apps/*
+  - template/packages/*

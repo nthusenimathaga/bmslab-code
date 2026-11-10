@@ -63,3 +63,74 @@ export async function ensureDatabase(
     await c.query(`REVOKE CONNECT ON DATABASE ${escapeIdentifier(target.database)} FROM PUBLIC`)
   })
 }
+
+export type AppRole = { user: string; password: string }
+
+export type AppDatabase = {
+  database: string
+  /** The app's own role: reads and writes rows, cannot change the schema. */
+  readWrite: AppRole
+  /** SELECT only. Used by Plan mode in Test and by the studio in Live. */
+  readOnly: AppRole
+}
+
+/**
+ * Create one environment's database and its two roles. Safe to repeat.
+ *
+ * The database belongs to the admin role, which is also the only one that changes its schema.
+ * Tables created later pick up the grants below, so migrations need no grant statements.
+ */
+export async function ensureAppDatabase(adminUrl: string, spec: AppDatabase) {
+  const db = escapeIdentifier(spec.database)
+  const rw = escapeIdentifier(spec.readWrite.user)
+  const ro = escapeIdentifier(spec.readOnly.user)
+
+  await withClient(withDatabase(adminUrl, 'postgres'), async (c) => {
+    await ensureRole(c, spec.readWrite.user, spec.readWrite.password, 'CONNECTION LIMIT 10')
+    await ensureRole(c, spec.readOnly.user, spec.readOnly.password, 'CONNECTION LIMIT 3')
+    await c.query(`ALTER ROLE ${rw} SET statement_timeout = '15s'`)
+    await c.query(`ALTER ROLE ${ro} SET statement_timeout = '5s'`)
+    await c.query(`ALTER ROLE ${ro} SET default_transaction_read_only = on`)
+    const exists = await c.query('SELECT 1 FROM pg_database WHERE datname = $1', [spec.database])
+    if (!exists.rowCount) await c.query(`CREATE DATABASE ${db}`)
+    await c.query(`REVOKE ALL ON DATABASE ${db} FROM PUBLIC`)
+    await c.query(`GRANT CONNECT ON DATABASE ${db} TO ${rw}, ${ro}`)
+  })
+
+  await withClient(withDatabase(adminUrl, spec.database), async (c) => {
+    await c.query('REVOKE ALL ON SCHEMA public FROM PUBLIC')
+    await c.query(`GRANT USAGE ON SCHEMA public TO ${rw}, ${ro}`)
+    for (const scope of ['ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT', 'GRANT']) {
+      const tables = scope === 'GRANT' ? 'ALL TABLES IN SCHEMA public' : 'TABLES'
+      const sequences = scope === 'GRANT' ? 'ALL SEQUENCES IN SCHEMA public' : 'SEQUENCES'
+      await c.query(`${scope} SELECT, INSERT, UPDATE, DELETE ON ${tables} TO ${rw}`)
+      await c.query(`${scope} USAGE, SELECT ON ${sequences} TO ${rw}`)
+      await c.query(`${scope} SELECT ON ${tables} TO ${ro}`)
+    }
+  })
+}
+
+/** Drop a database and the roles made for it. Open connections are closed. */
+export async function dropAppDatabase(adminUrl: string, spec: { database: string; roles: string[] }) {
+  await withClient(withDatabase(adminUrl, 'postgres'), async (c) => {
+    await c.query(`DROP DATABASE IF EXISTS ${escapeIdentifier(spec.database)} WITH (FORCE)`)
+    for (const role of spec.roles) await c.query(`DROP ROLE IF EXISTS ${escapeIdentifier(role)}`)
+  })
+}
+
+export type MigrationStatement = { ddl: string; timeoutMs: number; lockTimeoutMs: number }
+
+/**
+ * Run a planned migration, one statement at a time (some, like building an index
+ * concurrently, cannot run inside a transaction). Each statement gets its own time limits,
+ * so a blocked one fails fast instead of holding up the app.
+ */
+export async function applyMigration(adminUrl: string, database: string, statements: MigrationStatement[]) {
+  await withClient(withDatabase(adminUrl, database), async (c) => {
+    for (const statement of statements) {
+      await c.query(`SET SESSION statement_timeout = ${Math.floor(statement.timeoutMs)}`)
+      await c.query(`SET SESSION lock_timeout = ${Math.floor(statement.lockTimeoutMs)}`)
+      await c.query(statement.ddl)
+    }
+  })
+}

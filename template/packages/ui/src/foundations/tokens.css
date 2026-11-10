@@ -1,0 +1,132 @@
+/*
+ * Theme tokens. An app sets three values (--k-primary, --k-radius, --k-font)
+ * through <ThemeProvider>; every component reads the tokens below and follows.
+ */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+}
+
+.kit {
+  --k-primary: #18181b;
+  --k-radius: 8px;
+  --k-font: 'Inter Variable';
+
+  --k-primary-fg: #ffffff;
+  --k-bg: #ffffff;
+  --k-surface: #f7f7f8;
+  --k-border: #e4e4e7;
+  --k-text: #18181b;
+  --k-muted: #71717a;
+  --k-success: #15803d;
+  --k-warning: #b45309;
+  --k-danger: #b91c1c;
+  --k-info: #1d4ed8;
+
+  --k-radius-sm: calc(var(--k-radius) / 2);
+  --k-radius-md: var(--k-radius);
+  --k-radius-lg: calc(var(--k-radius) + 4px);
+  --k-radius-full: 999px;
+
+  /* Elevation: level 1 is a border, levels 2 and 3 are these shadows. */
+  --k-shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.06), 0 1px 3px rgba(0, 0, 0, 0.08);
+  --k-shadow-lg: 0 12px 32px rgba(0, 0, 0, 0.12);
+
+  font-family: var(--k-font), system-ui, sans-serif;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--k-text);
+  background: var(--k-bg);
+  -webkit-font-smoothing: antialiased;
+  min-height: 100vh;
+}
+
+.kit a {
+  color: var(--k-primary);
+}
+
+.kit :focus-visible {
+  outline: 2px solid var(--k-primary);
+  outline-offset: 2px;
+}
+
+.k-ico {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  flex: none;
+}
+
+/* Type scale: Display 32, H1 24, H2 18, H3 16, Body 14, Small 12. */
+.k-display,
+.k-h1,
+.k-h2,
+.k-h3 {
+  margin: 0;
+  font-weight: 600;
+  line-height: 1.25;
+}
+.k-display {
+  font-size: 32px;
+  letter-spacing: -0.02em;
+}
+.k-h1 {
+  font-size: 24px;
+  letter-spacing: -0.02em;
+}
+.k-h2 {
+  font-size: 18px;
+  letter-spacing: -0.01em;
+}
+.k-h3 {
+  font-size: 16px;
+}
+.k-text {
+  margin: 0;
+  font-size: 14px;
+}
+.k-text--small {
+  font-size: 12px;
+}
+.k-text--muted {
+  color: var(--k-muted);
+}
+.k-text--success {
+  color: var(--k-success);
+}
+.k-text--warning {
+  color: var(--k-warning);
+}
+.k-text--danger {
+  color: var(--k-danger);
+}
+
+.k-card {
+  border: 1px solid var(--k-border);
+  border-radius: var(--k-radius-lg);
+  background: var(--k-bg);
+  min-width: 0;
+}
+.k-card--pad {
+  padding: 16px;
+}
+.k-card--raised {
+  border-color: transparent;
+  box-shadow: var(--k-shadow-sm);
+}
+
+.k-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

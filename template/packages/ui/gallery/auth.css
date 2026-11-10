@@ -1,0 +1,38 @@
+/* Layout for the Auth gallery page only. None of this ships with the kit. */
+.gau-page {
+  margin-top: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 32px;
+}
+.gau-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+  gap: 16px;
+}
+.gau-spec {
+  min-width: 0;
+}
+.gau-spec .g-label {
+  margin-bottom: 10px;
+}
+/* The board's frame, at one fixed height so the full-page layouts can be compared side by side. */
+.gau-frame {
+  height: 560px;
+  border: 1px solid #eaeaec;
+  border-radius: 12px;
+  overflow: auto;
+}
+/* The layout fills the frame instead of the window. */
+.gau-frame > .k-auth {
+  min-height: 100%;
+}
+/* The board's stand-in for the brand image, which each app sets for itself. */
+.gau-frame .k-auth-side {
+  background: repeating-linear-gradient(45deg, #f4f4f5 0 12px, #ededef 12px 24px);
+}
+.gau-side-note {
+  font-family: ui-monospace, monospace;
+  font-size: 11px;
+  color: var(--k-muted);
+}

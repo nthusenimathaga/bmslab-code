@@ -1,0 +1,35 @@
+# The API creates and removes client apps, each in a namespace of its own, so its
+# service account needs these few resource kinds across the cluster. Nothing else
+# in the platform talks to Kubernetes.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: api
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: bmslab-orchestrator
+rules:
+  - apiGroups: [""]
+    resources: [namespaces, resourcequotas, limitranges, secrets, services]
+    verbs: [get, create, patch, delete]
+  - apiGroups: [networking.k8s.io]
+    resources: [networkpolicies]
+    verbs: [get, create, patch, delete]
+  - apiGroups: [apps]
+    resources: [deployments]
+    verbs: [get, create, patch, delete]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: bmslab-orchestrator
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: bmslab-orchestrator
+subjects:
+  - kind: ServiceAccount
+    name: api
+    namespace: bmslab

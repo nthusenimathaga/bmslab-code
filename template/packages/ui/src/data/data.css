@@ -1,0 +1,770 @@
+/*
+ * Data display: numbers, lists and records. Class names and values follow the Data display design board.
+ */
+
+/* Figures line up in columns. */
+.k-num {
+  font-variant-numeric: tabular-nums;
+}
+/* Pushes what follows to the far end of a toolbar row. */
+.k-gap {
+  flex: 1;
+}
+
+/*
+ * A card or row that navigates. Its title is the link, stretched over the whole box, so the box has
+ * one link and any button inside it still works.
+ */
+.k-linked {
+  position: relative;
+}
+a.k-cover {
+  color: inherit;
+  text-decoration: none;
+}
+.k-cover::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: var(--k-radius-lg);
+}
+.k-cover:focus-visible {
+  outline: none;
+}
+.k-cover:focus-visible::after {
+  outline: 2px solid var(--k-primary);
+  outline-offset: -2px;
+}
+/* Controls inside the box sit above the stretched link; plain text lets the click through to it. */
+.k-linked .k-above {
+  position: relative;
+  z-index: 1;
+  pointer-events: none;
+}
+.k-linked .k-above :is(a, button, input, select, textarea, label) {
+  pointer-events: auto;
+}
+/* Hover is not drawn on the board; this stays within the tokens. */
+.k-card.k-linked:hover {
+  box-shadow: var(--k-shadow-sm);
+}
+
+/* Stat card */
+.k-stat {
+  padding: 16px 18px;
+}
+.k-stat-label {
+  margin: 0;
+  font-size: 13px;
+  color: var(--k-muted);
+}
+.k-stat-row {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 6px;
+}
+.k-stat-value {
+  font-size: 24px;
+  font-weight: 600;
+  line-height: 1.25;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+.k-spark {
+  flex: none;
+}
+.k-spark polyline {
+  fill: none;
+  stroke: var(--k-primary);
+  stroke-width: 1.75;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+.k-stat-change {
+  margin: 6px 0 0;
+  font-size: 12px;
+  color: var(--k-muted);
+}
+.k-stat-delta--success {
+  color: var(--k-success);
+}
+.k-stat-delta--danger {
+  color: var(--k-danger);
+}
+
+/* Data table */
+.k-datatable {
+  overflow: hidden;
+}
+.k-table-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--k-border);
+}
+.k-table-search {
+  width: 240px;
+  max-width: 100%;
+}
+.k-table-search .k-group {
+  height: 32px;
+}
+.k-table-search input {
+  font-size: 13px;
+}
+.k-table-count {
+  font-weight: 500;
+  font-size: 13px;
+}
+/* The table scrolls sideways inside its own box, so a narrow screen never scrolls the whole page. */
+.k-table-scroll {
+  overflow-x: auto;
+}
+/* Drawn inside the box: the card around it would clip a ring drawn outside. */
+.k-table-scroll:focus-visible {
+  outline-offset: -2px;
+}
+.k-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.k-table thead th {
+  height: 38px;
+  padding: 0 14px;
+  text-align: left;
+  font-weight: 500;
+  color: var(--k-muted);
+  background: var(--k-surface);
+  border-bottom: 1px solid var(--k-border);
+  white-space: nowrap;
+}
+.k-table td,
+.k-table tbody th {
+  height: 50px;
+  padding: 0 14px;
+  border-bottom: 1px solid var(--k-border);
+  white-space: nowrap;
+}
+/* A row's own heading cell reads as an ordinary cell. */
+.k-table tbody th {
+  text-align: left;
+  font-weight: 400;
+}
+.k-table tbody tr:last-child td,
+.k-table tbody tr:last-child th {
+  border-bottom: 0;
+}
+.k-table tr.k-sel td,
+.k-table tr.k-sel th {
+  background: color-mix(in srgb, var(--k-primary) 5%, var(--k-bg));
+}
+.k-table .k-table-end {
+  text-align: right;
+}
+/* The checkbox column and the row menu column. */
+.k-table .k-table-narrow {
+  width: 44px;
+}
+.k-sort {
+  border: 0;
+  background: none;
+  padding: 0;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.k-table tr.k-table-row--click {
+  cursor: pointer;
+}
+.k-table tr.k-table-row--click:hover td,
+.k-table tr.k-table-row--click:hover th {
+  background: var(--k-surface);
+}
+.k-table tr.k-table-row--click:focus-visible {
+  outline-offset: -2px;
+}
+/* The three-dot button that opens a row's menu. */
+.k-btn.k-table-more {
+  width: 28px;
+  height: 28px;
+  border-radius: var(--k-radius-sm);
+  color: var(--k-muted);
+}
+.k-table-more .k-ico {
+  stroke-width: 3;
+}
+.k-table .k-table-empty td {
+  height: auto;
+  padding: 40px 14px;
+  text-align: center;
+  color: var(--k-muted);
+  white-space: normal;
+}
+.k-table-end .k-skel {
+  margin-left: auto;
+}
+.k-table-foot {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 14px;
+  border-top: 1px solid var(--k-border);
+  font-size: 13px;
+  color: var(--k-muted);
+}
+/* The invoice's line items: the same table without the header band or the side padding. */
+.k-table--plain thead th {
+  background: transparent;
+}
+.k-table--plain td {
+  height: 40px;
+}
+.k-table--plain tr > :first-child {
+  padding-left: 0;
+  white-space: normal;
+}
+.k-table--plain tr > :last-child {
+  padding-right: 0;
+}
+
+/* Bar chart */
+.k-chart {
+  margin: 0;
+  padding: 18px;
+}
+.k-chart-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+}
+.k-chart-title {
+  font-weight: 600;
+}
+.k-chart-tip {
+  font-size: 13px;
+  color: var(--k-muted);
+  font-variant-numeric: tabular-nums;
+}
+.k-bars {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  height: 160px;
+  margin-top: 16px;
+  border-bottom: 1px solid var(--k-border);
+}
+.k-bar {
+  flex: 1;
+  min-width: 0;
+  /* A bar worth nothing still shows as a sliver, so it can be seen and picked. */
+  min-height: 2px;
+  border: 0;
+  padding: 0;
+  border-radius: var(--k-radius-sm) var(--k-radius-sm) 0 0;
+  background: color-mix(in srgb, var(--k-primary) 22%, var(--k-bg));
+  cursor: pointer;
+}
+.k-bar[aria-pressed='true'] {
+  background: var(--k-primary);
+}
+.k-bar-labels {
+  display: flex;
+  gap: 8px;
+  margin-top: 6px;
+}
+.k-bar-labels span {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-align: center;
+  font-size: 11px;
+  color: var(--k-muted);
+}
+
+/* Timeline */
+.k-timeline {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.k-timeline li {
+  display: flex;
+  gap: 12px;
+}
+.k-timeline-rail {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+/* Grey is the board's own value for an ordinary step: no token is this light. */
+.k-timeline-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: var(--k-radius-full);
+  margin-top: 4px;
+  background: #a1a1aa;
+}
+.k-timeline-dot--primary {
+  background: var(--k-primary);
+}
+.k-timeline-dot--success {
+  background: var(--k-success);
+}
+.k-timeline-dot--warning {
+  background: var(--k-warning);
+}
+.k-timeline-dot--danger {
+  background: var(--k-danger);
+}
+.k-timeline-dot--info {
+  background: var(--k-info);
+}
+.k-timeline-line {
+  flex: 1;
+  width: 1px;
+  background: var(--k-border);
+  margin: 4px 0;
+}
+.k-timeline li:last-child .k-timeline-line {
+  background: transparent;
+}
+.k-timeline-body {
+  padding-bottom: 16px;
+  font-size: 13px;
+}
+.k-timeline-title {
+  display: block;
+}
+.k-timeline-time {
+  color: var(--k-muted);
+  font-size: 12px;
+}
+
+/* Description list */
+.k-dl {
+  margin: 0;
+  padding: 4px 18px;
+}
+.k-dl > div {
+  display: flex;
+  gap: 16px;
+  padding: 10px 0;
+  font-size: 13px;
+}
+.k-dl > div + div {
+  border-top: 1px solid var(--k-border);
+}
+.k-dl dt {
+  flex: none;
+  width: 110px;
+  color: var(--k-muted);
+}
+.k-dl dd {
+  margin: 0;
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+/* A header row straight above the list is ruled off, as on the board's record card. */
+.k-item + .k-dl {
+  border-top: 1px solid var(--k-border);
+}
+
+/* Month calendar */
+.k-cal-card {
+  overflow: hidden;
+}
+.k-cal-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--k-border);
+}
+.k-cal-title {
+  font-weight: 600;
+  flex: 1;
+}
+.k-cal {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+}
+.k-cal th {
+  height: 30px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--k-muted);
+}
+.k-cal td {
+  position: relative;
+  text-align: center;
+  height: 72px;
+  vertical-align: top;
+  padding: 6px;
+  border: 1px solid var(--k-border);
+  font-size: 12px;
+  width: 14.28%;
+  background: var(--k-bg);
+  /* Keeps the cell's fill from covering the shared grid lines. */
+  background-clip: padding-box;
+}
+/* The card already draws the outer edge, so the grid does not draw it twice. */
+.k-cal td:first-child {
+  border-left: 0;
+}
+.k-cal td:last-child {
+  border-right: 0;
+}
+.k-cal tbody tr:last-child td {
+  border-bottom: 0;
+}
+.k-cal td.k-cal-out {
+  background: var(--k-surface);
+}
+.k-cal-day {
+  display: inline-flex;
+  width: 22px;
+  height: 22px;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  padding: 0;
+  border-radius: var(--k-radius-full);
+  background: transparent;
+  color: var(--k-text);
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+/* Days of the months before and after: the board's own grey, lighter than any token. */
+.k-cal-out .k-cal-day {
+  color: #c4c4c8;
+}
+.k-cal-day[aria-current='date'] {
+  background: var(--k-primary);
+  color: var(--k-primary-fg);
+  font-weight: 600;
+}
+/* The day's button covers its whole cell, so a click anywhere in the cell picks the day. */
+.k-cal-day::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+.k-cal-day:focus-visible {
+  outline: none;
+}
+.k-cal-day:focus-visible::after {
+  outline: 2px solid var(--k-primary);
+  outline-offset: -2px;
+}
+/* The picked day is not drawn on the board: a tinted cell and a ring round the number. */
+.k-cal td[aria-selected='true'] {
+  background: color-mix(in srgb, var(--k-primary) 5%, var(--k-bg));
+}
+.k-cal td[aria-selected='true'] .k-cal-day {
+  box-shadow:
+    0 0 0 2px var(--k-bg),
+    0 0 0 3.5px var(--k-primary);
+}
+.k-ev {
+  display: block;
+  margin-top: 4px;
+  padding: 2px 6px;
+  border-radius: var(--k-radius-sm);
+  font-size: 11px;
+  text-align: left;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  background: color-mix(in srgb, var(--k-primary) 10%, var(--k-bg));
+  color: var(--k-text);
+  border-left: 2px solid var(--k-primary);
+}
+/* An event that can be opened is a button, lifted above the day's own click area. */
+button.k-ev {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  border-top: 0;
+  border-right: 0;
+  border-bottom: 0;
+  font-family: inherit;
+  cursor: pointer;
+}
+.k-ev-more {
+  display: block;
+  margin-top: 4px;
+  font-size: 11px;
+  text-align: left;
+  color: var(--k-muted);
+}
+
+/* Product card */
+.k-product {
+  overflow: hidden;
+}
+/* Without a photo the striped placeholder shows. The stripes are the board's own greys. */
+.k-product-media {
+  position: relative;
+  aspect-ratio: 4 / 3;
+  background: repeating-linear-gradient(45deg, #f4f4f5 0 10px, #ededef 10px 20px);
+}
+.k-product-media img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.k-product-body {
+  padding: 14px 16px;
+}
+.k-product-name {
+  margin: 0;
+  font-weight: 500;
+}
+.k-product-meta {
+  margin: 2px 0 0;
+  font-size: 12px;
+  color: var(--k-muted);
+}
+.k-product-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 12px;
+}
+.k-price {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  /* An amount such as R1 250 holds a space and must never break across lines. */
+  white-space: nowrap;
+  flex: none;
+}
+
+/* Service card */
+.k-service {
+  padding: 16px;
+}
+.k-service-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+.k-service-name {
+  font-weight: 500;
+}
+.k-service-text {
+  margin: 4px 0 0;
+  font-size: 13px;
+  color: var(--k-muted);
+  line-height: 1.5;
+}
+.k-service-foot {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 12px;
+  font-size: 12px;
+  color: var(--k-muted);
+}
+.k-service-time {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+/* List and list item */
+.k-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+}
+.k-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
+}
+.k-item + .k-item {
+  border-top: 1px solid var(--k-border);
+}
+.k-item-lead {
+  flex: none;
+  display: flex;
+}
+.k-item-text {
+  flex: 1;
+  min-width: 0;
+}
+.k-item-title {
+  display: block;
+  font-size: 13px;
+  font-weight: 500;
+}
+.k-item-sub {
+  display: block;
+  font-size: 12px;
+  color: var(--k-muted);
+}
+.k-item-end {
+  flex: none;
+  font-size: 12px;
+  color: var(--k-muted);
+}
+/* The larger row that heads a record, as above the board's description list. */
+.k-item--lg {
+  gap: 12px;
+  padding: 16px 18px;
+}
+.k-item--lg .k-item-title {
+  font-size: 14px;
+  font-weight: 600;
+}
+.k-item.k-linked:hover {
+  background: var(--k-surface);
+}
+.k-item .k-cover::after {
+  border-radius: 0;
+}
+
+/* Invoice */
+.k-invoice {
+  padding: 28px;
+}
+.k-invoice-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+.k-invoice-seller {
+  margin: 0;
+  font-weight: 600;
+  font-size: 16px;
+}
+.k-invoice-small {
+  margin: 4px 0 0;
+  font-size: 12px;
+  color: var(--k-muted);
+  line-height: 1.6;
+}
+.k-invoice-meta {
+  text-align: right;
+}
+.k-invoice-kind {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--k-muted);
+}
+.k-invoice-no {
+  margin: 4px 0 0;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.k-invoice-date {
+  margin: 2px 0 0;
+  font-size: 12px;
+  color: var(--k-muted);
+  font-variant-numeric: tabular-nums;
+}
+.k-invoice-label {
+  margin: 20px 0 6px;
+  font-size: 12px;
+  color: var(--k-muted);
+}
+.k-invoice-buyer {
+  margin: 0;
+  font-size: 13px;
+}
+.k-invoice-lines {
+  margin-top: 18px;
+}
+.k-invoice-note {
+  margin: 20px 0 0;
+  font-size: 12px;
+  color: var(--k-muted);
+  line-height: 1.6;
+}
+.k-totals {
+  margin: 12px 0 0 auto;
+  width: 240px;
+  max-width: 100%;
+  font-size: 13px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.k-totals > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+.k-totals dt {
+  color: var(--k-muted);
+}
+.k-totals dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+.k-totals > .k-totals-last {
+  padding-top: 8px;
+  border-top: 1px solid var(--k-border);
+  font-weight: 600;
+  font-size: 15px;
+}
+.k-totals-last dt {
+  color: inherit;
+}
+
+/* Printing a page that holds an invoice prints the invoice and nothing else. */
+@media print {
+  /* Drop everything that is not the invoice, not inside it and not wrapped around it. */
+  body:has(.k-invoice) :not(.k-invoice, .k-invoice *, :has(.k-invoice)) {
+    display: none !important;
+  }
+  /* Flatten the boxes wrapped around the invoice, so no padding, frame or clipping comes along. */
+  body:has(.k-invoice) :has(.k-invoice) {
+    display: block !important;
+    position: static !important;
+    width: auto !important;
+    max-width: none !important;
+    height: auto !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border: 0 !important;
+    background: none !important;
+    box-shadow: none !important;
+    overflow: visible !important;
+    transform: none !important;
+  }
+  .k-invoice {
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    break-inside: avoid;
+  }
+  .k-invoice .k-table-scroll {
+    overflow: visible;
+  }
+}

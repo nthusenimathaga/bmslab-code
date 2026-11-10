@@ -1,0 +1,651 @@
+/*
+ * Page templates: the public shell and the ready-made pages. Structure, order and spacing follow the
+ * Page templates design board; its small mock-up sizes are scaled up to the kit's type scale.
+ *
+ * A template stacks its columns by its own width, not the screen's, so it also stacks inside a
+ * narrow column of the app shell. The widths are container queries on the template's outer box.
+ */
+
+/* Public shell: the bar with the brand, the page, an optional footer */
+.k-public {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  /* The second height allows for a phone's address bar; browsers that do not know it keep the first. */
+  min-height: 100vh;
+  min-height: 100dvh;
+  background: var(--k-bg);
+}
+.k-public-column {
+  flex: 1 0 auto;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  min-width: 0;
+  background: var(--k-bg);
+}
+/* The bar grows to a second line when the brand and the actions do not fit side by side. */
+.k-public-bar {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  min-height: 56px;
+  padding: 10px 16px;
+  border-bottom: 1px solid var(--k-border);
+}
+/* The brand is a link home, but keeps the text colour, not the kit's link colour. */
+a.k-public-brand {
+  margin-right: auto;
+  border-radius: var(--k-radius-sm);
+  color: var(--k-text);
+  text-decoration: none;
+}
+.k-public-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 18px;
+  font-size: 13px;
+  color: var(--k-muted);
+}
+/* Plain links in the bar are quiet, as on the board; a button keeps its own look. */
+.k-public-actions a:not(.k-btn) {
+  color: var(--k-muted);
+  text-decoration: none;
+}
+/* Hover is not drawn on the board; this stays within the tokens. */
+.k-public-actions a:not(.k-btn):hover {
+  color: var(--k-text);
+}
+.k-public-main {
+  flex: 1 0 auto;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+/* The skip link sends the focus here; the page itself needs no ring. */
+.k-public-main:focus-visible {
+  outline: none;
+}
+/* The padding is kept in two variables, so a template can reach the edges of the column. */
+.k-public-content {
+  --k-public-pad-x: 16px;
+  --k-public-pad-y: 20px;
+  flex: 1 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  width: 100%;
+  max-width: 1040px;
+  min-width: 0;
+  margin: 0 auto;
+  padding: var(--k-public-pad-y) var(--k-public-pad-x);
+}
+.k-public-footer {
+  flex: none;
+  padding: 16px;
+  border-top: 1px solid var(--k-border);
+  font-size: 13px;
+  color: var(--k-muted);
+}
+@media (min-width: 768px) {
+  /* The bar and the footer run the full width; what is in them lines up with the page. */
+  .k-public--wide .k-public-bar,
+  .k-public--wide .k-public-footer {
+    padding-left: max(24px, calc((100% - 1040px) / 2 + 24px));
+    padding-right: max(24px, calc((100% - 1040px) / 2 + 24px));
+  }
+  .k-public--wide .k-public-content {
+    --k-public-pad-x: 24px;
+    --k-public-pad-y: 32px;
+  }
+}
+/* Narrow: the whole page is one phone-sized column, with the surface colour either side of it. */
+@media (min-width: 520px) {
+  .k-public--narrow {
+    background: var(--k-surface);
+  }
+  .k-public--narrow .k-public-column {
+    max-width: 480px;
+    margin: 0 auto;
+    border-left: 1px solid var(--k-border);
+    border-right: 1px solid var(--k-border);
+  }
+}
+
+/* List page */
+.k-page-list {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+.k-page-list-count {
+  margin-left: 2px;
+  font-size: 16px;
+  font-weight: 400;
+  letter-spacing: 0;
+  color: var(--k-muted);
+}
+.k-page-list-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+/* The search box takes the width the filters leave. */
+.k-page-list-toolbar > :has(.k-group--search) {
+  flex: 1 1 220px;
+}
+
+/* Detail page */
+.k-page-detail {
+  container-type: inline-size;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+a.k-page-detail-back {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 13px;
+  color: var(--k-muted);
+  text-decoration: none;
+}
+a.k-page-detail-back:hover {
+  color: var(--k-text);
+}
+.k-page-detail-status {
+  display: inline-flex;
+  margin-left: 6px;
+  vertical-align: middle;
+  letter-spacing: 0;
+}
+.k-page-detail-body {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+.k-page-detail-main {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+.k-page-detail-aside {
+  min-width: 0;
+}
+@container (min-width: 720px) {
+  .k-page-detail-body {
+    flex-direction: row;
+    align-items: flex-start;
+    gap: 24px;
+  }
+  .k-page-detail-main {
+    flex: 1;
+  }
+  .k-page-detail-aside {
+    flex: none;
+    width: 300px;
+  }
+}
+
+/* Settings page */
+.k-settings {
+  container-type: inline-size;
+  min-width: 0;
+}
+.k-settings-layout {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+/* On a phone the settings pages are a row that scrolls sideways. */
+.k-settings-nav ul {
+  display: flex;
+  gap: 2px;
+  /* Room for the focus ring, which a scrolling box would otherwise cut off. */
+  margin: -4px;
+  padding: 4px;
+  list-style: none;
+  overflow-x: auto;
+}
+.k-settings-nav li {
+  flex: none;
+}
+.k-settings-main {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  min-width: 0;
+}
+.k-settings-section {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+}
+.k-settings-section-title {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.25;
+}
+.k-settings-section-desc {
+  margin: 2px 0 0;
+  font-size: 13px;
+  color: var(--k-muted);
+}
+.k-settings-fields {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+}
+.k-settings-rows {
+  border: 1px solid var(--k-border);
+  border-radius: var(--k-radius);
+}
+.k-settings-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+}
+.k-settings-row + .k-settings-row {
+  border-top: 1px solid var(--k-border);
+}
+.k-settings-row-text {
+  flex: 1;
+  min-width: 0;
+}
+.k-settings-row-label {
+  display: block;
+  font-weight: 500;
+}
+.k-settings-row-help {
+  display: block;
+  font-size: 13px;
+  color: var(--k-muted);
+}
+.k-settings-row-control {
+  flex: none;
+  display: flex;
+  align-items: center;
+  max-width: 55%;
+}
+/* The save bar stays in view at the foot of the scrolling page while there are changes to save. */
+.k-settings-save {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 12px 0;
+  border-top: 1px solid var(--k-border);
+  background: var(--k-bg);
+}
+@container (min-width: 560px) {
+  .k-settings-fields {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@container (min-width: 720px) {
+  .k-settings-layout {
+    flex-direction: row;
+    gap: 24px;
+  }
+  /* The navigation becomes the board's column on the left, ruled off from the page. */
+  .k-settings-nav {
+    flex: none;
+    width: 180px;
+    padding-right: 12px;
+    border-right: 1px solid var(--k-border);
+  }
+  .k-settings-nav ul {
+    flex-direction: column;
+    margin: 0;
+    padding: 0;
+    overflow: visible;
+  }
+}
+
+/* Checkout */
+.k-checkout {
+  container-type: inline-size;
+  min-width: 0;
+}
+/* On a phone the summary comes first, so the customer sees what they are paying for. */
+.k-checkout-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas: 'title' 'summary' 'pay';
+  gap: 16px;
+}
+.k-checkout-title {
+  grid-area: title;
+}
+.k-checkout-pay {
+  grid-area: pay;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+/* A way to pay is a bordered row, and the chosen one is outlined in the accent colour. */
+.k-checkout-methods .k-choice {
+  gap: 10px;
+  padding: 12px 14px;
+  border: 1px solid var(--k-border);
+  border-radius: var(--k-radius);
+  background: var(--k-bg);
+}
+.k-checkout-methods .k-choice:has(:checked) {
+  border-color: var(--k-primary);
+  box-shadow: inset 0 0 0 1px var(--k-primary);
+}
+.k-checkout-button {
+  margin-top: 4px;
+}
+.k-checkout-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  margin: 0;
+  font-size: 12px;
+  color: var(--k-muted);
+}
+.k-checkout-note .k-ico {
+  margin-top: 2px;
+}
+.k-checkout-summary {
+  grid-area: summary;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+  padding: 20px;
+  border: 1px solid var(--k-border);
+  border-radius: var(--k-radius-lg);
+  background: var(--k-surface);
+  font-size: 13px;
+}
+.k-checkout-summary-title {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+}
+.k-checkout-lines,
+.k-checkout-totals {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.k-checkout-lines li,
+.k-checkout-totals > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+.k-checkout-totals {
+  padding-top: 10px;
+  border-top: 1px solid var(--k-border);
+}
+.k-checkout-totals dt {
+  color: var(--k-muted);
+}
+.k-checkout-totals dd {
+  margin: 0;
+}
+.k-checkout-amount {
+  flex: none;
+  font-variant-numeric: tabular-nums;
+}
+.k-checkout-totals > .k-checkout-total {
+  font-size: 16px;
+  font-weight: 600;
+}
+.k-checkout-total dt {
+  color: inherit;
+}
+@container (min-width: 720px) {
+  .k-checkout-grid {
+    grid-template-columns: minmax(0, 1fr) 340px;
+    grid-template-rows: auto 1fr;
+    grid-template-areas:
+      'title summary'
+      'pay summary';
+    align-items: start;
+    gap: 16px 32px;
+  }
+}
+
+/* Booking flow */
+.k-booking {
+  flex: 1 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+/* The thin bar under the shell's bar. It reaches past the page's padding to the edges of the column. */
+.k-booking-progress {
+  height: 3px;
+  margin: calc(var(--k-public-pad-y, 0px) * -1) calc(var(--k-public-pad-x, 0px) * -1) 4px;
+  background: var(--k-surface);
+}
+.k-booking-progress span {
+  display: block;
+  height: 100%;
+  background: var(--k-primary);
+}
+.k-booking-step {
+  margin: 0 0 4px;
+  font-size: 12px;
+  color: var(--k-muted);
+}
+.k-booking-title:focus-visible {
+  outline-offset: 4px;
+}
+.k-booking-summary {
+  margin-top: 2px;
+  font-size: 13px;
+  color: var(--k-muted);
+}
+.k-booking-body {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+}
+/* Back and Continue sit at the foot of the page, however short the step is. */
+.k-booking-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: auto;
+  padding-top: 8px;
+}
+.k-booking-continue {
+  flex: 1;
+}
+
+/* Business home page */
+.k-home {
+  container-type: inline-size;
+  display: flex;
+  flex-direction: column;
+  gap: 36px;
+  min-width: 0;
+}
+.k-home-hero {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  padding-top: 8px;
+}
+.k-home-hero-text {
+  flex: 1;
+  min-width: 0;
+}
+.k-home-eyebrow {
+  margin: 0;
+  font-size: 13px;
+  color: var(--k-muted);
+}
+.k-home-title {
+  margin-top: 8px;
+  line-height: 1.15;
+}
+.k-home-tagline {
+  max-width: 480px;
+  margin: 12px 0 0;
+  font-size: 15px;
+  line-height: 1.55;
+  color: var(--k-muted);
+}
+.k-home-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 20px;
+}
+.k-home-media {
+  flex: none;
+  aspect-ratio: 4 / 3;
+  border-radius: calc(var(--k-radius) + 6px);
+  background: var(--k-surface);
+  overflow: hidden;
+}
+.k-home-media img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.k-home-section {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  /* A jump to #services or #contact lands a little below the top of the screen. */
+  scroll-margin-top: 16px;
+}
+.k-home-grid,
+.k-home-contact {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+}
+.k-home-panel-title {
+  margin: 0 0 10px;
+  font-size: 14px;
+  font-weight: 600;
+}
+.k-home-hours {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  font-size: 13px;
+}
+.k-home-hours > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+.k-home-hours dt {
+  color: var(--k-muted);
+}
+.k-home-hours dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.k-home-details {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 13px;
+}
+.k-home-details li {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+.k-home-details .k-ico {
+  margin-top: 2px;
+  color: var(--k-muted);
+}
+.k-home-address {
+  font-style: normal;
+  white-space: pre-line;
+}
+@container (min-width: 520px) {
+  .k-home-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@container (min-width: 720px) {
+  .k-home-hero {
+    flex-direction: row;
+    align-items: center;
+    gap: 40px;
+    padding: 24px 0 8px;
+  }
+  /* The board's upright photo beside the text. */
+  .k-home-media {
+    width: 36%;
+    aspect-ratio: 10 / 11;
+  }
+  .k-home-contact {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@container (min-width: 840px) {
+  .k-home-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+/* Whole-page messages: not found, maintenance */
+.k-page-message {
+  flex: 1 0 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 32px 8px;
+  text-align: center;
+}
+/* The board sets the code in a fixed-width face, which the kit's one font does not cover. */
+.k-page-message-code {
+  margin: 0;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 13px;
+  color: var(--k-muted);
+}
+.k-page-message-text {
+  max-width: 340px;
+  margin: 0;
+  line-height: 1.5;
+  color: var(--k-muted);
+}
+.k-page-message-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 10px;
+}

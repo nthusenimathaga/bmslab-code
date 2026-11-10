@@ -1,0 +1,67 @@
+/* Layout for the Feedback gallery page only. None of this ships with the kit. */
+
+/* The board's gridded stage, which shows a floating part in place. */
+.gf-stage {
+  position: relative;
+  min-height: 240px;
+  border-radius: 10px;
+  background:
+    repeating-linear-gradient(0deg, #f4f4f5 0 1px, transparent 1px 22px),
+    #fafafa;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+}
+.gf-stage--toasts {
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 8px;
+  min-height: 280px;
+}
+.gf-stage--bottom {
+  align-items: flex-end;
+  min-height: 280px;
+}
+.gf-stage--overlay {
+  min-height: 300px;
+}
+.gf-stage--menu {
+  align-items: flex-start;
+  justify-content: flex-start;
+  min-height: 260px;
+}
+.gf-stage-button {
+  margin-top: 8px;
+}
+/* A second label inside one specimen. */
+.gf-label {
+  margin-top: 8px;
+}
+.gf-note {
+  font-size: 13px;
+}
+.gf-between {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 4px;
+}
+/* The booking details inside the sheet. */
+.gf-dl {
+  margin: 0;
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 10px 14px;
+  font-size: 13px;
+}
+.gf-dl dt {
+  color: var(--k-muted);
+}
+.gf-dl dd {
+  margin: 0;
+}
+/* The specimen box already pads the sides, so the state gives up its own. */
+.gf-state {
+  padding: 16px 0;
+}

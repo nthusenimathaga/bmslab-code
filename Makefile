@@ -1,5 +1,5 @@
 # BMS Lab. Local: `make up`. Real servers: `make deploy ENV=prod`.
-.PHONY: up down reset deploy trust status logs check e2e
+.PHONY: up down reset deploy trust status logs check e2e gates gallery
 
 up:        ## Create or start the local cluster, build images and deploy
 	./scripts/local-up.sh
@@ -28,3 +28,10 @@ check:     ## Lint, typecheck and unit tests
 
 e2e:       ## End-to-end checks against the running local cluster
 	pnpm e2e
+
+gates:     ## Run the nine build gates on an app: make gates APP=examples/salon
+	pnpm sync-app $(APP)
+	./scripts/gates.sh $(APP)
+
+gallery:   ## Every kit component on one page, at http://localhost:5199
+	pnpm gallery

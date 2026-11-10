@@ -1,0 +1,460 @@
+/*
+ * South African inputs. Class names and values follow the Inputs design board.
+ * The field, input, group, addon, switch and progress classes come from atoms.css.
+ */
+
+/* The green line under a field whose value checks out. */
+.k-ok {
+  font-size: 12px;
+  color: var(--k-success);
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+/* ID and passport numbers are read digit by digit, so they get a little air. */
+.k-input--spaced {
+  letter-spacing: 0.04em;
+}
+
+/* A stack of fields that make up one value: an address, bank details. */
+.k-compound {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+.k-compound-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+/* Phone input: the country button sits in the group, its list opens under it. */
+.k-phone {
+  position: relative;
+}
+.k-phone-cc {
+  border: 0;
+  border-right: 1px solid var(--k-border);
+  background: transparent;
+  font: inherit;
+  font-size: 13px;
+  color: var(--k-text);
+  cursor: pointer;
+}
+.k-phone-cc[disabled] {
+  cursor: not-allowed;
+}
+/* The group clips what sticks out, so the focus outline is drawn inside the button. */
+.k-phone-cc:focus-visible {
+  outline-offset: -2px;
+}
+.k-phone-caret {
+  color: var(--k-muted);
+}
+/* The flag's corners stay at 2px whatever the theme radius: it is a picture, not a control. */
+.k-flag {
+  width: 20px;
+  height: 14px;
+  border-radius: 2px;
+  flex: none;
+  display: block;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.08);
+}
+/* Scoped to the phone input so another group's menu styles cannot change this list. */
+.k-phone .k-menu {
+  position: absolute;
+  top: calc(100% + 2px);
+  left: 0;
+  z-index: 3;
+  width: 260px;
+  max-width: 100%;
+  max-height: 220px;
+  overflow: auto;
+  padding: 4px;
+  border: 1px solid var(--k-border);
+  border-radius: var(--k-radius);
+  background: var(--k-bg);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.1);
+}
+.k-phone .k-menu-h {
+  padding: 8px 10px 4px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--k-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+.k-phone .k-opt {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 10px;
+  border: 0;
+  border-radius: var(--k-radius-sm);
+  background: transparent;
+  font: inherit;
+  font-size: 13px;
+  color: var(--k-text);
+  cursor: pointer;
+  text-align: left;
+}
+.k-phone .k-opt[aria-selected='true'],
+.k-phone .k-opt:hover {
+  background: var(--k-surface);
+}
+.k-phone .k-opt:focus-visible {
+  outline-offset: -2px;
+}
+.k-opt-name {
+  flex: 1;
+}
+.k-opt-code {
+  color: var(--k-muted);
+}
+
+/* Currency input */
+.k-addon--currency {
+  color: var(--k-text);
+  font-weight: 500;
+}
+.k-group--money input {
+  text-align: right;
+}
+/* The Includes-VAT switch, centred on the height of the input beside it. */
+.k-vat {
+  height: 38px;
+  align-items: center;
+  gap: 8px;
+}
+
+/* Slot picker: a row of days, then that day's times. */
+.k-slot-picker {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+.k-days {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 6px;
+}
+.k-day {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 8px 0;
+  border: 1px solid var(--k-border);
+  border-radius: var(--k-radius);
+  background: var(--k-bg);
+  font: inherit;
+  cursor: pointer;
+  color: var(--k-text);
+}
+.k-day[aria-checked='true'] {
+  border-color: var(--k-primary);
+  box-shadow: inset 0 0 0 1px var(--k-primary);
+}
+.k-day[disabled] {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.k-day-w {
+  font-size: 11px;
+  color: var(--k-muted);
+}
+.k-day-n {
+  font-size: 16px;
+  font-weight: 600;
+}
+.k-slots {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(78px, 1fr));
+  gap: 6px;
+}
+.k-slot {
+  height: 36px;
+  border: 1px solid var(--k-border);
+  border-radius: var(--k-radius);
+  background: var(--k-bg);
+  font: inherit;
+  font-size: 13px;
+  color: var(--k-text);
+  cursor: pointer;
+}
+.k-slot[aria-checked='true'] {
+  background: var(--k-primary);
+  border-color: var(--k-primary);
+  color: var(--k-primary-fg);
+}
+.k-slot[disabled] {
+  cursor: not-allowed;
+}
+/* A time someone else has booked. The grey is the board's: lighter than any text token. */
+.k-slot--taken[disabled] {
+  color: #c4c4c8;
+  text-decoration: line-through;
+  background: var(--k-surface);
+}
+.k-slot:not(.k-slot--taken)[disabled] {
+  opacity: 0.45;
+}
+
+/* Quantity stepper */
+.k-qty-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.k-qty {
+  display: inline-flex;
+  align-items: stretch;
+  height: 38px;
+  border: 1px solid var(--k-border);
+  border-radius: var(--k-radius);
+  overflow: hidden;
+  background: var(--k-bg);
+}
+.k-qty button {
+  width: 38px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  color: var(--k-text);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.k-qty button[disabled] {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.k-qty button:focus-visible {
+  outline-offset: -2px;
+}
+.k-qty span {
+  min-width: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-left: 1px solid var(--k-border);
+  border-right: 1px solid var(--k-border);
+  font-weight: 500;
+}
+.k-qty--error {
+  border-color: var(--k-danger);
+}
+
+/* Opening hours: one row per day */
+.k-hours {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.k-hours-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  font-size: 13px;
+}
+.k-hours-day {
+  width: 36px;
+  font-weight: 500;
+}
+.k-hours-closed {
+  color: var(--k-muted);
+}
+/* The two times of an open day can be typed over. The board draws them as plain text. */
+.k-hours-time {
+  width: 58px;
+  height: 28px;
+  padding: 0 4px;
+  border: 1px solid var(--k-border);
+  border-radius: var(--k-radius-sm);
+  background: var(--k-bg);
+  font: inherit;
+  font-size: 13px;
+  color: var(--k-text);
+  text-align: center;
+}
+.k-hours-time:focus {
+  outline: none;
+  border-color: var(--k-primary);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--k-primary) 18%, transparent);
+}
+.k-hours-time[aria-invalid='true'] {
+  border-color: var(--k-danger);
+}
+.k-hours-time[disabled] {
+  background: var(--k-surface);
+  color: #a1a1aa;
+}
+.k-hours-row .k-err {
+  flex-basis: 100%;
+}
+
+/* One-time code: one box per digit. The focused box is the board's "current" box. */
+.k-otp {
+  display: flex;
+  gap: 8px;
+}
+.k-otp input {
+  flex: 0 1 44px;
+  width: 44px;
+  min-width: 0;
+  height: 50px;
+  padding: 0;
+  border: 1px solid var(--k-border);
+  border-radius: var(--k-radius);
+  background: var(--k-bg);
+  font: inherit;
+  font-size: 20px;
+  font-weight: 600;
+  color: var(--k-text);
+  text-align: center;
+}
+.k-otp input:focus {
+  outline: none;
+  border-color: var(--k-primary);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--k-primary) 18%, transparent);
+}
+.k-otp--error input {
+  border-color: var(--k-danger);
+}
+.k-otp--error input:focus {
+  border-color: var(--k-danger);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--k-danger) 18%, transparent);
+}
+.k-otp input[disabled] {
+  background: var(--k-surface);
+  color: #a1a1aa;
+}
+
+/* File drop. The dashed grey is the board's: a step darker than the border token. */
+.k-drop {
+  position: relative;
+  border: 1.5px dashed #d4d4d8;
+  border-radius: var(--k-radius-lg);
+  padding: 24px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  text-align: center;
+  background: var(--k-bg);
+  cursor: pointer;
+}
+/* The real file input is hidden inside the area, so the area shows its focus. */
+.k-drop:has(input:focus-visible) {
+  outline: 2px solid var(--k-primary);
+  outline-offset: 2px;
+}
+.k-drop--over {
+  border-color: var(--k-primary);
+  background: color-mix(in srgb, var(--k-primary) 8%, var(--k-bg));
+}
+.k-drop--error {
+  border-color: var(--k-danger);
+}
+.k-drop--disabled {
+  background: var(--k-surface);
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+.k-drop-icon {
+  color: var(--k-muted);
+}
+.k-drop-title {
+  font-weight: 500;
+}
+.k-drop-browse {
+  color: var(--k-primary);
+  text-decoration: underline;
+}
+.k-files {
+  list-style: none;
+  margin: 6px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.k-file {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--k-border);
+  border-radius: var(--k-radius);
+  background: var(--k-bg);
+}
+.k-file-icon {
+  color: var(--k-muted);
+}
+.k-file-body {
+  flex: 1;
+  min-width: 0;
+}
+.k-file-name {
+  display: block;
+  font-size: 13px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.k-file-body .k-help {
+  display: block;
+}
+/* The upload bar in a file row is thinner than the standalone progress bar. */
+.k-file .k-progress {
+  height: 4px;
+  margin-top: 6px;
+}
+.k-file-remove {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--k-radius-sm);
+  background: transparent;
+  color: var(--k-muted);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+/* Chip select */
+.k-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.k-chip {
+  height: 30px;
+  padding: 0 12px;
+  border: 1px solid var(--k-border);
+  border-radius: var(--k-radius-full);
+  background: var(--k-bg);
+  font: inherit;
+  font-size: 13px;
+  color: var(--k-text);
+  cursor: pointer;
+}
+.k-chip[aria-pressed='true'] {
+  border-color: var(--k-primary);
+  background: color-mix(in srgb, var(--k-primary) 8%, var(--k-bg));
+  color: var(--k-text);
+  box-shadow: inset 0 0 0 1px var(--k-primary);
+}
+.k-chip[disabled] {
+  opacity: 0.45;
+  cursor: not-allowed;
+}

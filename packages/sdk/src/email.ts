@@ -1,0 +1,21 @@
+import { gateway } from './gateway'
+
+export type Email = {
+  to: string
+  subject: string
+  /** The plain-text body. Always required, so every mail reads without HTML. */
+  text: string
+  html?: string
+  /** Where replies go. Defaults to the business's own address. */
+  replyTo?: string
+  /** Marketing mail needs the recipient's opt-in and carries an unsubscribe link. */
+  marketing?: boolean
+}
+
+export const email = {
+  /** Send one email. It goes out from the app's own address on the platform's mail domain. */
+  async send(message: Email): Promise<{ id: string }> {
+    const res = await gateway('POST', '/v1/email', { json: message })
+    return (await res.json()) as { id: string }
+  },
+}
