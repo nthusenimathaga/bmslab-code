@@ -56,7 +56,7 @@ export function createAppService(db: Db, config: AppsConfig) {
   async function findApp(slug: string) {
     const [app] = await db.select().from(schema.apps).where(eq(schema.apps.slug, slug)).limit(1)
     if (!app) throw new Error(`There is no app called "${slug}"`)
-    return app
+    return { ...app, slug }
   }
 
   /** Read one of an app's stored secrets, creating it first if it does not exist yet. */
@@ -80,7 +80,7 @@ export function createAppService(db: Db, config: AppsConfig) {
     ) as { accessKeyId: string; secretAccessKey: string }
 
   /** Everything one environment needs before a version can run in it. */
-  async function ensureEnvironment(app: typeof schema.apps.$inferSelect, env: Env, owners: string[]) {
+  async function ensureEnvironment(app: { id: string; slug: string; name: string }, env: Env, owners: string[]) {
     const n = names(app.id, env)
     const token = await secret(app.id, env, 'gateway_token', () => randomToken())
     const readWrite = { user: n.readWrite, password: await secret(app.id, env, 'db_rw_password', () => randomToken(24)) }
@@ -217,7 +217,7 @@ export function createAppService(db: Db, config: AppsConfig) {
       const [app] = await db.select().from(schema.apps).where(eq(schema.apps.slug, slug)).limit(1)
       if (!app) return { deleted: false }
 
-      await deleteTenant(kube, { appId: app.id, slug: app.slug, platformNamespace: config.PLATFORM_NAMESPACE })
+      await deleteTenant(kube, { appId: app.id, slug, platformNamespace: config.PLATFORM_NAMESPACE })
 
       const envs = await db.select().from(schema.appEnvs).where(eq(schema.appEnvs.appId, app.id))
       for (const { env, bucket } of envs) {

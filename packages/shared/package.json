@@ -3,7 +3,9 @@
   "private": true,
   "type": "module",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./brief": "./src/brief.ts",
+    "./studio": "./src/studio.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit"

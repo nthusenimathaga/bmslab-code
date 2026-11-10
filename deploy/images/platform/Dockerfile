@@ -1,4 +1,3 @@
-# syntax=docker/dockerfile:1
 # Two images from one build.
 #
 # platform (the default): every platform service. The command picks the entrypoint:

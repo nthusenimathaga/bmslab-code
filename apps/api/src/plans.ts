@@ -1,0 +1,151 @@
+import { schema } from '@bms/db'
+import { completeBrief, missing } from '@bms/shared/brief'
+import { and, asc, eq } from 'drizzle-orm'
+import type { FastifyBaseLogger, FastifyInstance } from 'fastify'
+import { z } from 'zod'
+import type { BriefAgent } from './brief-agent'
+import { findApp, latestBrief, latestPlan } from './briefs'
+import { balance } from './credits'
+import { member, refuse, type Context } from './http'
+import { buildPlan, toggleProblem } from './planner'
+import { checkBrief, type SafetyHit } from './safety'
+
+/**
+ * The build plan: made from a finished brief by code, trimmed by the owner, then approved.
+ * Approval locks the brief and gives every step its estimate as a credit budget.
+ */
+
+export function planRoutes(app: FastifyInstance, { db }: Context, deps: { agent: BriefAgent }) {
+  async function view(appId: string, workspaceId: string) {
+    const plan = await latestPlan(db, appId)
+    if (!plan) throw refuse(404, 'no_plan', 'This app has no plan yet. Finish the brief, then create one.')
+    const steps = await db.select().from(schema.planSteps).where(eq(schema.planSteps.planId, plan.id)).orderBy(asc(schema.planSteps.position))
+    return {
+      id: plan.id,
+      status: plan.status,
+      approvedAt: plan.approvedAt,
+      steps: steps.map((s) => ({
+        key: s.key,
+        title: s.title,
+        detail: s.detail,
+        fixed: s.fixed,
+        removed: s.removed,
+        estimate: s.estimate,
+        budget: s.budget,
+      })),
+      total: steps.filter((s) => !s.removed).reduce((sum, s) => sum + s.estimate, 0),
+      balance: await balance(db, workspaceId),
+    }
+  }
+
+  /** The safety pre-check. A hit is recorded for a person to look at and stops the plan. */
+  async function safetyCheck(
+    viewer: { workspace: { id: string } },
+    appId: string,
+    brief: Awaited<ReturnType<typeof latestBrief>>,
+    log: FastifyBaseLogger,
+  ) {
+    const flags = await db.select().from(schema.safetyFlags).where(eq(schema.safetyFlags.appId, appId))
+    const open = flags.find((f) => f.status === 'open')
+    const blocked = (reason: string) =>
+      refuse(403, 'safety', `We can’t plan this app yet. ${reason} Our team will look at it and email you.`)
+    if (open) throw blocked(open.reason)
+
+    // A rule a person has already looked at and dismissed for this app does not fire again.
+    const dismissed = new Set(flags.map((f) => f.rule))
+    let hits: SafetyHit[] = checkBrief(brief.data, brief.messages).filter((hit) => !dismissed.has(hit.rule))
+    if (!hits.length && !dismissed.size && deps.agent.classify) {
+      // The rules above have already run, so a model that cannot be reached does not hold the plan up.
+      const hit = await deps.agent.classify(brief.data, brief.messages).catch((err: unknown) => {
+        log.error(err)
+        return null
+      })
+      if (hit) hits = [hit]
+    }
+    if (!hits.length) return
+    await db
+      .insert(schema.safetyFlags)
+      .values(hits.map((hit) => ({ workspaceId: viewer.workspace.id, appId, source: 'brief' as const, ...hit })))
+    throw blocked(hits[0]!.reason)
+  }
+
+  // "Create plan" on the brief summary.
+  app.post<{ Params: { id: string } }>('/api/apps/:id/plan', async (req) => {
+    const viewer = member(req, 'editor')
+    const found = await findApp(db, viewer, req.params.id)
+    const brief = await latestBrief(db, found.id)
+    if (brief.lockedAt) throw refuse(409, 'locked', 'This app’s plan is already approved.')
+
+    const todo = missing(brief.data)
+    if (todo.length) {
+      throw refuse(400, 'brief_incomplete', `The brief still needs: ${todo.map((item) => item.label).join(', ')}.`)
+    }
+    await safetyCheck(viewer, found.id, brief, req.log)
+
+    const data = completeBrief(brief.data)
+    const steps = buildPlan(data)
+    await db.transaction(async (tx) => {
+      await tx.update(schema.briefs).set({ data, updatedAt: new Date() }).where(eq(schema.briefs.id, brief.id))
+      await tx.update(schema.apps).set({ name: data.appName!, updatedAt: new Date() }).where(eq(schema.apps.id, found.id))
+      await tx.delete(schema.plans).where(and(eq(schema.plans.appId, found.id), eq(schema.plans.status, 'draft')))
+      const [plan] = await tx.insert(schema.plans).values({ appId: found.id, briefId: brief.id }).returning({ id: schema.plans.id })
+      await tx.insert(schema.planSteps).values(steps.map((step, position) => ({ planId: plan!.id, position, ...step })))
+    })
+    return view(found.id, viewer.workspace.id)
+  })
+
+  app.get<{ Params: { id: string } }>('/api/apps/:id/plan', async (req) => {
+    const viewer = member(req)
+    const found = await findApp(db, viewer, req.params.id)
+    return view(found.id, viewer.workspace.id)
+  })
+
+  // Remove a step, or put it back.
+  app.post<{ Params: { id: string; key: string } }>('/api/apps/:id/plan/steps/:key', async (req) => {
+    const viewer = member(req, 'editor')
+    const { removed } = z.object({ removed: z.boolean() }).parse(req.body)
+    const found = await findApp(db, viewer, req.params.id)
+    const plan = await latestPlan(db, found.id)
+    if (!plan || plan.status !== 'draft') throw refuse(409, 'locked', 'This plan is approved and can no longer be changed.')
+
+    const steps = await db.select().from(schema.planSteps).where(eq(schema.planSteps.planId, plan.id)).orderBy(asc(schema.planSteps.position))
+    const problem = toggleProblem(steps, req.params.key, removed)
+    if (problem) throw refuse(409, 'step_needed', problem)
+    await db
+      .update(schema.planSteps)
+      .set({ removed })
+      .where(and(eq(schema.planSteps.planId, plan.id), eq(schema.planSteps.key, req.params.key)))
+    return view(found.id, viewer.workspace.id)
+  })
+
+  // "Approve and build": lock the brief and give each step its budget.
+  app.post<{ Params: { id: string } }>('/api/apps/:id/plan/approve', async (req) => {
+    const viewer = member(req, 'editor')
+    const found = await findApp(db, viewer, req.params.id)
+    const plan = await latestPlan(db, found.id)
+    if (!plan) throw refuse(404, 'no_plan', 'This app has no plan yet.')
+    if (plan.status === 'approved') return view(found.id, viewer.workspace.id)
+
+    const current = await view(found.id, viewer.workspace.id)
+    if (current.total > current.balance) {
+      throw refuse(
+        402,
+        'credits',
+        `This plan needs ${current.total} credits and you have ${current.balance}. Remove a step you can do without, or top up.`,
+      )
+    }
+    await db.transaction(async (tx) => {
+      await tx
+        .update(schema.planSteps)
+        .set({ budget: schema.planSteps.estimate })
+        .where(and(eq(schema.planSteps.planId, plan.id), eq(schema.planSteps.removed, false)))
+      await tx
+        .update(schema.plans)
+        .set({ status: 'approved', approvedAt: new Date(), approvedBy: viewer.user.id })
+        .where(eq(schema.plans.id, plan.id))
+      await tx.update(schema.briefs).set({ lockedAt: new Date() }).where(eq(schema.briefs.id, plan.briefId))
+      await tx.update(schema.apps).set({ updatedAt: new Date() }).where(eq(schema.apps.id, found.id))
+    })
+    return view(found.id, viewer.workspace.id)
+  })
+}

@@ -34,6 +34,11 @@ async function main() {
     .insert(schema.platformMeta)
     .values({ key: 'installed_at', value: new Date().toISOString() })
     .onConflictDoNothing()
+  // The plans people can be on. Prices and other limits join this row as later phases need them.
+  await db
+    .insert(schema.plansCatalog)
+    .values({ key: 'starter', name: 'Starter', monthlyCredits: 2000 })
+    .onConflictDoNothing()
   await pool.end()
   console.log('postgres: migrations applied')
 

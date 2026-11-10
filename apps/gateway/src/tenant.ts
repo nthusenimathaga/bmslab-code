@@ -26,7 +26,8 @@ export async function findTenant(db: Db, token: string): Promise<Tenant | null> 
     .innerJoin(schema.apps, eq(schema.apps.id, schema.appEnvs.appId))
     .where(eq(schema.appEnvs.tokenHash, hashToken(token)))
     .limit(1)
-  return row ?? null
+  // An app has environments only once it has an address.
+  return row?.slug ? { ...row, slug: row.slug } : null
 }
 
 export function s3Client(config: GatewayConfig, credentials: { accessKeyId: string; secretAccessKey: string }) {

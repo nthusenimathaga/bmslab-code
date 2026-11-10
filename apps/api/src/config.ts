@@ -17,13 +17,29 @@ const admin = {
 }
 
 /** Settings for the API server. */
-export const serverConfig = () =>
-  loadEnv({
+export const serverConfig = () => {
+  const env = loadEnv({
     PORT: z.coerce.number().default(3001),
     // Through PgBouncer.
     DATABASE_URL: z.string().url(),
     ...storage,
+    // Where people open the studio, such as https://build.bmslab.co.za. Used in emailed links
+    // and to check that a change came from the studio's own pages.
+    STUDIO_URL: z.string().url(),
+    // Sign-in codes, invites and notices. Kept apart from the mail client apps send.
+    PLATFORM_EMAIL_DRIVER: z.string().default('fake'),
+    PLATFORM_MAIL_FROM: z.string().email(),
+    // Who asks the briefing questions and checks a brief: Claude, or the scripted stand-in.
+    AI_DRIVER: z.enum(['fake', 'anthropic']).default('fake'),
+    ANTHROPIC_API_KEY: z.string().optional(),
   })
+  if (env.AI_DRIVER === 'anthropic' && !env.ANTHROPIC_API_KEY) {
+    throw new Error('Invalid environment:\n  ANTHROPIC_API_KEY: needed when AI_DRIVER is anthropic')
+  }
+  return env
+}
+
+export type ServerConfig = ReturnType<typeof serverConfig>
 
 /** Settings for the setup job that runs before every deploy. */
 export const setupConfig = () =>

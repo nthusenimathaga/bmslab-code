@@ -48,3 +48,17 @@ export function newId(length = 10): string {
   while (id.length < length) id += lettersAndDigits[randomInt(lettersAndDigits.length)]
   return id
 }
+
+/** A six-digit code for signing in, as a string so leading zeros survive. */
+export function newLoginCode(): string {
+  return String(randomInt(1_000_000)).padStart(6, '0')
+}
+
+// No 0, O, 1 or I: an invite code is read from an email and typed by hand.
+const inviteAlphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
+
+/** An invite code in the form BMS-XXXX-XXXX. */
+export function newInviteCode(): string {
+  const group = () => Array.from({ length: 4 }, () => inviteAlphabet[randomInt(inviteAlphabet.length)]).join('')
+  return `BMS-${group()}-${group()}`
+}

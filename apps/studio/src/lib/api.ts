@@ -1,0 +1,83 @@
+import type { Brief, BriefMessage } from '@bms/shared/brief'
+
+/** Talks to the platform API, which is served under /api on the studio's own address. */
+
+export class ApiError extends Error {
+  constructor(
+    readonly status: number,
+    readonly code: string,
+    message: string,
+  ) {
+    super(message)
+  }
+}
+
+type Options = { method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'; body?: unknown; file?: File }
+
+export async function api<T>(path: string, { method, body, file }: Options = {}): Promise<T> {
+  const res = await fetch(`/api${path}`, {
+    method: method ?? (body !== undefined || file ? 'POST' : 'GET'),
+    headers: file ? { 'content-type': file.type } : body !== undefined ? { 'content-type': 'application/json' } : undefined,
+    body: file ?? (body !== undefined ? JSON.stringify(body) : undefined),
+  }).catch(() => {
+    throw new ApiError(0, 'offline', 'We can’t reach BMS Lab. Check your connection and try again.')
+  })
+  const data = (await res.json().catch(() => null)) as { code?: string; message?: string } | null
+  if (!res.ok) throw new ApiError(res.status, data?.code ?? 'error', data?.message ?? 'Something went wrong. Please try again.')
+  return data as T
+}
+
+export type Role = 'owner' | 'editor' | 'viewer'
+
+export type Me = {
+  user: { id: string; email: string; name: string | null; phone: string | null }
+  workspace: { id: string; name: string; businessType: string | null; town: string | null; phone: string | null } | null
+  role: Role | null
+  workspaces: { id: string; name: string; role: Role }[]
+  credits: number | null
+  needs: { business: boolean; terms: boolean }
+}
+
+/** The signed-in person, or null when nobody is signed in. */
+export const loadMe = () =>
+  api<Me>('/me').catch((err) => {
+    if (err instanceof ApiError && err.status === 401) return null
+    throw err
+  })
+
+export type Stage = 'brief' | 'plan' | 'approved'
+export type AppSummary = { id: string; name: string; slug: string | null; stage: Stage; updatedAt: string }
+export type AppDetail = {
+  id: string
+  name: string
+  stage: Stage
+  canEdit: boolean
+  brief: { data: Brief; messages: BriefMessage[]; locked: boolean }
+}
+
+export type PlanStep = {
+  key: string
+  title: string
+  detail: string
+  fixed: boolean
+  removed: boolean
+  estimate: number
+  budget: number | null
+}
+export type Plan = {
+  id: string
+  status: 'draft' | 'approved'
+  approvedAt: string | null
+  steps: PlanStep[]
+  total: number
+  balance: number
+}
+
+export type Team = {
+  canManage: boolean
+  members: { userId: string; name: string | null; email: string; role: Role; lastActive: string | null; you: boolean }[]
+  invites: { code: string | null; email: string; role: Role }[]
+}
+
+export type Notification = { event: string; label: string; email: boolean; sms: boolean }
+export type Device = { browser: string; current: boolean; lastSeenAt: string }

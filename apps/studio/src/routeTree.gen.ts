@@ -9,50 +9,267 @@
 // Additionally, you should also exclude this file from your linter and/or formatter to prevent it from being checked or modified.
 
 import { Route as rootRouteImport } from './routes/__root'
-import { Route as IndexRouteImport } from './routes/index'
+import { Route as AppRouteImport } from './routes/_app'
+import { Route as SigninRouteImport } from './routes/signin'
+import { Route as WelcomeRouteImport } from './routes/welcome'
+import { Route as AppIndexRouteImport } from './routes/_app.index'
+import { Route as AppAccountRouteImport } from './routes/_app.account'
+import { Route as AppNewRouteImport } from './routes/_app.new'
+import { Route as AppTeamRouteImport } from './routes/_app.team'
+import { Route as AppAppsAppIdPlanRouteImport } from './routes/_app.apps.$appId.plan'
+import { Route as AppAppsAppIdBriefIndexRouteImport } from './routes/_app.apps.$appId.brief.index'
+import { Route as AppAppsAppIdBriefChatRouteImport } from './routes/_app.apps.$appId.brief.chat'
+import { Route as AppAppsAppIdBriefGuidedRouteImport } from './routes/_app.apps.$appId.brief.guided'
 
-const IndexRoute = IndexRouteImport.update({
+const AppRoute = AppRouteImport.update({
+  id: '/_app',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SigninRoute = SigninRouteImport.update({
+  id: '/signin',
+  path: '/signin',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const WelcomeRoute = WelcomeRouteImport.update({
+  id: '/welcome',
+  path: '/welcome',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AppIndexRoute = AppIndexRouteImport.update({
   id: '/',
   path: '/',
-  getParentRoute: () => rootRouteImport,
+  getParentRoute: () => AppRoute,
+} as any)
+const AppAccountRoute = AppAccountRouteImport.update({
+  id: '/account',
+  path: '/account',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppNewRoute = AppNewRouteImport.update({
+  id: '/new',
+  path: '/new',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppTeamRoute = AppTeamRouteImport.update({
+  id: '/team',
+  path: '/team',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppAppsAppIdPlanRoute = AppAppsAppIdPlanRouteImport.update({
+  id: '/apps/$appId/plan',
+  path: '/apps/$appId/plan',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppAppsAppIdBriefIndexRoute = AppAppsAppIdBriefIndexRouteImport.update({
+  id: '/apps/$appId/brief/',
+  path: '/apps/$appId/brief/',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppAppsAppIdBriefChatRoute = AppAppsAppIdBriefChatRouteImport.update({
+  id: '/apps/$appId/brief/chat',
+  path: '/apps/$appId/brief/chat',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppAppsAppIdBriefGuidedRoute = AppAppsAppIdBriefGuidedRouteImport.update({
+  id: '/apps/$appId/brief/guided',
+  path: '/apps/$appId/brief/guided',
+  getParentRoute: () => AppRoute,
 } as any)
 
 export interface FileRoutesByFullPath {
-  '/': typeof IndexRoute
+  '/': typeof AppIndexRoute
+  '/signin': typeof SigninRoute
+  '/welcome': typeof WelcomeRoute
+  '/account': typeof AppAccountRoute
+  '/new': typeof AppNewRoute
+  '/team': typeof AppTeamRoute
+  '/apps/$appId/plan': typeof AppAppsAppIdPlanRoute
+  '/apps/$appId/brief/chat': typeof AppAppsAppIdBriefChatRoute
+  '/apps/$appId/brief/guided': typeof AppAppsAppIdBriefGuidedRoute
+  '/apps/$appId/brief/': typeof AppAppsAppIdBriefIndexRoute
 }
 export interface FileRoutesByTo {
-  '/': typeof IndexRoute
+  '/signin': typeof SigninRoute
+  '/welcome': typeof WelcomeRoute
+  '/account': typeof AppAccountRoute
+  '/new': typeof AppNewRoute
+  '/team': typeof AppTeamRoute
+  '/': typeof AppIndexRoute
+  '/apps/$appId/plan': typeof AppAppsAppIdPlanRoute
+  '/apps/$appId/brief/chat': typeof AppAppsAppIdBriefChatRoute
+  '/apps/$appId/brief/guided': typeof AppAppsAppIdBriefGuidedRoute
+  '/apps/$appId/brief': typeof AppAppsAppIdBriefIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
-  '/': typeof IndexRoute
+  '/_app': typeof AppRouteWithChildren
+  '/signin': typeof SigninRoute
+  '/welcome': typeof WelcomeRoute
+  '/_app/account': typeof AppAccountRoute
+  '/_app/new': typeof AppNewRoute
+  '/_app/team': typeof AppTeamRoute
+  '/_app/': typeof AppIndexRoute
+  '/_app/apps/$appId/plan': typeof AppAppsAppIdPlanRoute
+  '/_app/apps/$appId/brief/chat': typeof AppAppsAppIdBriefChatRoute
+  '/_app/apps/$appId/brief/guided': typeof AppAppsAppIdBriefGuidedRoute
+  '/_app/apps/$appId/brief/': typeof AppAppsAppIdBriefIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/'
+  fullPaths:
+    | '/'
+    | '/signin'
+    | '/welcome'
+    | '/account'
+    | '/new'
+    | '/team'
+    | '/apps/$appId/plan'
+    | '/apps/$appId/brief/chat'
+    | '/apps/$appId/brief/guided'
+    | '/apps/$appId/brief/'
   fileRoutesByTo: FileRoutesByTo
-  to: '/'
-  id: '__root__' | '/'
+  to:
+    | '/signin'
+    | '/welcome'
+    | '/account'
+    | '/new'
+    | '/team'
+    | '/'
+    | '/apps/$appId/plan'
+    | '/apps/$appId/brief/chat'
+    | '/apps/$appId/brief/guided'
+    | '/apps/$appId/brief'
+  id:
+    | '__root__'
+    | '/_app'
+    | '/signin'
+    | '/welcome'
+    | '/_app/account'
+    | '/_app/new'
+    | '/_app/team'
+    | '/_app/'
+    | '/_app/apps/$appId/plan'
+    | '/_app/apps/$appId/brief/chat'
+    | '/_app/apps/$appId/brief/guided'
+    | '/_app/apps/$appId/brief/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
-  IndexRoute: typeof IndexRoute
+  AppRoute: typeof AppRouteWithChildren
+  SigninRoute: typeof SigninRoute
+  WelcomeRoute: typeof WelcomeRoute
 }
 
 declare module '@tanstack/react-router' {
   interface FileRoutesByPath {
-    '/': {
-      id: '/'
+    '/_app': {
+      id: '/_app'
+      path: ''
+      fullPath: '/'
+      preLoaderRoute: typeof AppRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/signin': {
+      id: '/signin'
+      path: '/signin'
+      fullPath: '/signin'
+      preLoaderRoute: typeof SigninRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/welcome': {
+      id: '/welcome'
+      path: '/welcome'
+      fullPath: '/welcome'
+      preLoaderRoute: typeof WelcomeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/_app/': {
+      id: '/_app/'
       path: '/'
       fullPath: '/'
-      preLoaderRoute: typeof IndexRouteImport
-      parentRoute: typeof rootRouteImport
+      preLoaderRoute: typeof AppIndexRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/account': {
+      id: '/_app/account'
+      path: '/account'
+      fullPath: '/account'
+      preLoaderRoute: typeof AppAccountRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/new': {
+      id: '/_app/new'
+      path: '/new'
+      fullPath: '/new'
+      preLoaderRoute: typeof AppNewRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/team': {
+      id: '/_app/team'
+      path: '/team'
+      fullPath: '/team'
+      preLoaderRoute: typeof AppTeamRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/apps/$appId/plan': {
+      id: '/_app/apps/$appId/plan'
+      path: '/apps/$appId/plan'
+      fullPath: '/apps/$appId/plan'
+      preLoaderRoute: typeof AppAppsAppIdPlanRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/apps/$appId/brief/': {
+      id: '/_app/apps/$appId/brief/'
+      path: '/apps/$appId/brief'
+      fullPath: '/apps/$appId/brief/'
+      preLoaderRoute: typeof AppAppsAppIdBriefIndexRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/apps/$appId/brief/chat': {
+      id: '/_app/apps/$appId/brief/chat'
+      path: '/apps/$appId/brief/chat'
+      fullPath: '/apps/$appId/brief/chat'
+      preLoaderRoute: typeof AppAppsAppIdBriefChatRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/apps/$appId/brief/guided': {
+      id: '/_app/apps/$appId/brief/guided'
+      path: '/apps/$appId/brief/guided'
+      fullPath: '/apps/$appId/brief/guided'
+      preLoaderRoute: typeof AppAppsAppIdBriefGuidedRouteImport
+      parentRoute: typeof AppRoute
     }
   }
 }
 
+interface AppRouteChildren {
+  AppAccountRoute: typeof AppAccountRoute
+  AppNewRoute: typeof AppNewRoute
+  AppTeamRoute: typeof AppTeamRoute
+  AppIndexRoute: typeof AppIndexRoute
+  AppAppsAppIdPlanRoute: typeof AppAppsAppIdPlanRoute
+  AppAppsAppIdBriefChatRoute: typeof AppAppsAppIdBriefChatRoute
+  AppAppsAppIdBriefGuidedRoute: typeof AppAppsAppIdBriefGuidedRoute
+  AppAppsAppIdBriefIndexRoute: typeof AppAppsAppIdBriefIndexRoute
+}
+
+const AppRouteChildren: AppRouteChildren = {
+  AppAccountRoute: AppAccountRoute,
+  AppNewRoute: AppNewRoute,
+  AppTeamRoute: AppTeamRoute,
+  AppIndexRoute: AppIndexRoute,
+  AppAppsAppIdPlanRoute: AppAppsAppIdPlanRoute,
+  AppAppsAppIdBriefChatRoute: AppAppsAppIdBriefChatRoute,
+  AppAppsAppIdBriefGuidedRoute: AppAppsAppIdBriefGuidedRoute,
+  AppAppsAppIdBriefIndexRoute: AppAppsAppIdBriefIndexRoute,
+}
+
+const AppRouteWithChildren = AppRoute._addFileChildren(AppRouteChildren)
+
 const rootRouteChildren: RootRouteChildren = {
-  IndexRoute: IndexRoute,
+  AppRoute: AppRouteWithChildren,
+  SigninRoute: SigninRoute,
+  WelcomeRoute: WelcomeRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

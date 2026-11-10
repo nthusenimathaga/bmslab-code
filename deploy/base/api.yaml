@@ -61,6 +61,12 @@ spec:
               value: bms-platform
             - name: SECRETS_KEY
               valueFrom: { secretKeyRef: { name: bms-secrets, key: SECRETS_KEY } }
+            # Who runs the briefing chat. An overlay sets AI_DRIVER in bms-config; a line in its
+            # secrets takes precedence, and sits next to the key that anthropic needs.
+            - name: AI_DRIVER
+              valueFrom: { secretKeyRef: { name: bms-secrets, key: AI_DRIVER, optional: true } }
+            - name: ANTHROPIC_API_KEY
+              valueFrom: { secretKeyRef: { name: bms-secrets, key: ANTHROPIC_API_KEY, optional: true } }
             # How a client app's pod reaches the platform from its own namespace.
             - name: TENANT_PGBOUNCER
               value: pgbouncer.$(PLATFORM_NAMESPACE).svc.cluster.local:6432
