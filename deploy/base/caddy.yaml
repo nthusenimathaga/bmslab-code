@@ -1,0 +1,41 @@
+# The edge. One Caddy on every public node, bound straight to that node's ports 80 and 443.
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  name: caddy
+spec:
+  selector:
+    matchLabels: { app: caddy }
+  template:
+    metadata:
+      labels: { app: caddy }
+    spec:
+      enableServiceLinks: false
+      nodeSelector: { bmslab.co.za/edge: "true" }
+      containers:
+        - name: caddy
+          image: bmslab/caddy:dev
+          args: ["caddy", "run", "--config", "/etc/caddy/Caddyfile", "--adapter", "caddyfile"]
+          envFrom:
+            - configMapRef: { name: bms-config }
+          ports:
+            - { containerPort: 80, hostPort: 80 }
+            - { containerPort: 443, hostPort: 443 }
+            - { containerPort: 443, hostPort: 443, protocol: UDP }
+          readinessProbe:
+            tcpSocket: { port: 80 }
+            periodSeconds: 5
+          resources:
+            requests: { cpu: 100m, memory: 128Mi }
+            limits: { memory: 256Mi }
+          volumeMounts:
+            - name: caddyfile
+              mountPath: /etc/caddy
+            - name: data
+              mountPath: /data
+      volumes:
+        - name: caddyfile
+          configMap: { name: caddyfile }
+        # Certificates live on the node, so they survive restarts.
+        - name: data
+          hostPath: { path: /var/lib/bmslab/caddy, type: DirectoryOrCreate }

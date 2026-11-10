@@ -1,0 +1,14 @@
+node_modules/
+dist/
+.output/
+.nitro/
+.tanstack/
+*.tsbuildinfo
+.env
+.env.*
+!.env.example
+.local/
+deploy/overlays/*/secrets.env
+test-results/
+playwright-report/
+.DS_Store

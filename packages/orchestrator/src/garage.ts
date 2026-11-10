@@ -1,0 +1,60 @@
+/** Client for Garage's admin API (v2). Every call is safe to repeat. */
+export class GarageAdmin {
+  constructor(
+    private readonly baseUrl: string,
+    private readonly token: string,
+  ) {}
+
+  private async call<T>(method: 'GET' | 'POST', path: string, body?: unknown): Promise<T | null> {
+    const res = await fetch(`${this.baseUrl}${path}`, {
+      method,
+      headers: {
+        authorization: `Bearer ${this.token}`,
+        ...(body === undefined ? {} : { 'content-type': 'application/json' }),
+      },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    })
+    if (res.status === 404) return null
+    if (!res.ok) throw new Error(`Garage ${method} ${path} failed: ${res.status} ${await res.text()}`)
+    const text = await res.text()
+    return text ? (JSON.parse(text) as T) : ({} as T)
+  }
+
+  /** A new node stores nothing until it has a role in the layout. Give this single node one. */
+  async ensureLayout(capacityBytes: number) {
+    const layout = await this.call<{ version: number; roles: unknown[] }>('GET', '/v2/GetClusterLayout')
+    if (!layout) throw new Error('Garage returned no layout')
+    if (layout.roles.length > 0) return
+    const status = await this.call<{ nodes: { id: string }[] }>('GET', '/v2/GetClusterStatus')
+    const node = status?.nodes[0]
+    if (!node) throw new Error('Garage reports no nodes')
+    await this.call('POST', '/v2/UpdateClusterLayout', {
+      roles: [{ id: node.id, zone: 'dc1', capacity: capacityBytes, tags: [] }],
+    })
+    await this.call('POST', '/v2/ApplyClusterLayout', { version: layout.version + 1 })
+  }
+
+  async ensureBucket(alias: string): Promise<string> {
+    const query = `?globalAlias=${encodeURIComponent(alias)}`
+    const found = await this.call<{ id: string }>('GET', `/v2/GetBucketInfo${query}`).catch(() => null)
+    if (found) return found.id
+    const created = await this.call<{ id: string }>('POST', '/v2/CreateBucket', { globalAlias: alias })
+    if (!created) throw new Error(`Garage did not create bucket ${alias}`)
+    return created.id
+  }
+
+  /** Register a key whose ID and secret we already hold, so no secret has to be read back. */
+  async ensureKey(key: { accessKeyId: string; secretAccessKey: string; name: string }) {
+    const query = `?id=${encodeURIComponent(key.accessKeyId)}`
+    const found = await this.call('GET', `/v2/GetKeyInfo${query}`).catch(() => null)
+    if (!found) await this.call('POST', '/v2/ImportKey', key)
+  }
+
+  async allow(
+    bucketId: string,
+    accessKeyId: string,
+    permissions: { read?: boolean; write?: boolean; owner?: boolean },
+  ) {
+    await this.call('POST', '/v2/AllowBucketKey', { bucketId, accessKeyId, permissions })
+  }
+}

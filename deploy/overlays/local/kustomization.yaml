@@ -1,0 +1,19 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: bmslab
+
+resources:
+  - ../../base
+
+secretGenerator:
+  # Written by scripts/gen-local-secrets.sh; never committed.
+  - name: bms-secrets
+    envs: [secrets.env]
+
+configMapGenerator:
+  - name: bms-config
+    literals:
+      - STUDIO_HOST=build.bmslab.localhost
+      - GARAGE_CAPACITY_GB=10
+  - name: caddyfile
+    files: [Caddyfile]

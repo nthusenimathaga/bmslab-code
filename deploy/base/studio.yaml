@@ -1,0 +1,44 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: studio
+  labels: { bmslab.co.za/stage: apps }
+spec:
+  selector: { app: studio }
+  ports:
+    - port: 3000
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: studio
+  labels: { bmslab.co.za/stage: apps }
+spec:
+  replicas: 1
+  selector:
+    matchLabels: { app: studio }
+  template:
+    metadata:
+      labels: { app: studio }
+    spec:
+      enableServiceLinks: false
+      nodeSelector: { bmslab.co.za/platform: "true" }
+      securityContext: { runAsNonRoot: true, runAsUser: 1000 }
+      containers:
+        - name: studio
+          image: bmslab/platform:dev
+          command: ["node", "studio/server/index.mjs"]
+          env:
+            - name: PORT
+              value: "3000"
+            - name: HOST
+              value: 0.0.0.0
+          ports:
+            - containerPort: 3000
+          readinessProbe:
+            httpGet: { path: /, port: 3000 }
+            periodSeconds: 5
+          resources:
+            requests: { cpu: 250m, memory: 256Mi }
+            limits: { cpu: 250m, memory: 256Mi }
+          securityContext: { allowPrivilegeEscalation: false }

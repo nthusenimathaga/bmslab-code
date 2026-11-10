@@ -1,0 +1,49 @@
+# Runs before the platform pods on every deploy: prepares Postgres, applies migrations,
+# prepares object storage. scripts/deploy.sh deletes and recreates it each time.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: platform-setup
+  labels: { bmslab.co.za/stage: jobs }
+spec:
+  backoffLimit: 3
+  template:
+    spec:
+      restartPolicy: OnFailure
+      enableServiceLinks: false
+      nodeSelector: { bmslab.co.za/platform: "true" }
+      containers:
+        - name: setup
+          image: bmslab/platform:dev
+          command: ["node", "api/setup.cjs"]
+          envFrom:
+            - configMapRef: { name: bms-config }
+          env:
+            - name: POSTGRES_PASSWORD
+              valueFrom: { secretKeyRef: { name: bms-secrets, key: POSTGRES_PASSWORD } }
+            - name: POSTGRES_ADMIN_URL
+              value: postgres://postgres:$(POSTGRES_PASSWORD)@postgres:5432/postgres
+            - name: PLATFORM_DB_NAME
+              value: bms_platform
+            - name: PLATFORM_DB_USER
+              value: bms_platform
+            - name: PLATFORM_DB_PASSWORD
+              valueFrom: { secretKeyRef: { name: bms-secrets, key: PLATFORM_DB_PASSWORD } }
+            - name: PGBOUNCER_AUTH_USER
+              value: pgbouncer_auth
+            - name: PGBOUNCER_AUTH_PASSWORD
+              valueFrom: { secretKeyRef: { name: bms-secrets, key: PGBOUNCER_AUTH_PASSWORD } }
+            - name: MIGRATIONS_DIR
+              value: /app/migrations
+            - name: GARAGE_ADMIN_URL
+              value: http://garage:3903
+            - name: GARAGE_ADMIN_TOKEN
+              valueFrom: { secretKeyRef: { name: bms-secrets, key: GARAGE_ADMIN_TOKEN } }
+            - name: S3_ENDPOINT
+              value: http://garage:3900
+            - name: S3_ACCESS_KEY_ID
+              valueFrom: { secretKeyRef: { name: bms-secrets, key: S3_ACCESS_KEY_ID } }
+            - name: S3_SECRET_ACCESS_KEY
+              valueFrom: { secretKeyRef: { name: bms-secrets, key: S3_SECRET_ACCESS_KEY } }
+            - name: S3_PLATFORM_BUCKET
+              value: bms-platform

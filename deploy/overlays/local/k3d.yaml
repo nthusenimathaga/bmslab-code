@@ -1,0 +1,38 @@
+# The local cluster: one k3s node in Docker that plays every production node role.
+apiVersion: k3d.io/v1alpha5
+kind: Simple
+metadata:
+  name: bmslab
+servers: 1
+image: rancher/k3s:v1.35.5-k3s1
+ports:
+  - port: 80:80
+    nodeFilters: [server:0]
+  - port: 443:443
+    nodeFilters: [server:0]
+volumes:
+  # Keeps Caddy's local certificate authority across `make reset`.
+  - volume: ${BMS_LOCAL_DIR}/caddy:/var/lib/bmslab/caddy
+    nodeFilters: [server:0]
+options:
+  k3s:
+    extraArgs:
+      # Caddy is the edge, as in production.
+      - arg: --disable=traefik
+        nodeFilters: [server:*]
+      - arg: --disable=servicelb
+        nodeFilters: [server:*]
+    nodeLabels:
+      - label: bmslab.co.za/platform=true
+        nodeFilters: [server:0]
+      - label: bmslab.co.za/sandbox=true
+        nodeFilters: [server:0]
+      - label: bmslab.co.za/runtime=true
+        nodeFilters: [server:0]
+      - label: bmslab.co.za/data=true
+        nodeFilters: [server:0]
+      - label: bmslab.co.za/edge=true
+        nodeFilters: [server:0]
+  kubeconfig:
+    updateDefaultKubeconfig: true
+    switchCurrentContext: false

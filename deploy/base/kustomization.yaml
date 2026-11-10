@@ -1,0 +1,21 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: bmslab
+
+# Each overlay supplies: Secret bms-secrets, ConfigMap bms-config, ConfigMap caddyfile.
+resources:
+  - namespace.yaml
+  - postgres.yaml
+  - pgbouncer.yaml
+  - garage.yaml
+  - verdaccio.yaml
+  - caddy.yaml
+  - setup-job.yaml
+  - api.yaml
+  - studio.yaml
+
+configMapGenerator:
+  - name: pgbouncer-config
+    files: [pgbouncer.ini]
+  - name: garage-config
+    files: [garage.toml]

@@ -1,0 +1,11 @@
+**/node_modules
+**/dist
+**/.output
+**/.nitro
+**/.tanstack
+.git
+.local
+deploy/overlays
+e2e
+test-results
+playwright-report

@@ -1,0 +1,16 @@
+{
+	# Certificates from Caddy's own local authority. Run `make trust` once to trust it.
+	local_certs
+	skip_install_trust
+}
+
+{$STUDIO_HOST} {
+	encode zstd gzip
+
+	handle /api/* {
+		reverse_proxy api:3001
+	}
+	handle {
+		reverse_proxy studio:3000
+	}
+}

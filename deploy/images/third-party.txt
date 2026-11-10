@@ -1,0 +1,15 @@
+# Images copied into the local cluster from Docker, so a fresh cluster starts without
+# downloading anything. Production nodes pull these themselves.
+
+# Backing services
+postgres:17
+dxflrs/garage:v2.5.0
+verdaccio/verdaccio:6
+
+# k3s's own system images. They belong to the k3s version in overlays/local/k3d.yaml;
+# update both together.
+rancher/mirrored-pause:3.6
+rancher/mirrored-coredns-coredns:1.14.3
+rancher/local-path-provisioner:v0.0.36
+rancher/mirrored-library-busybox:1.37.0
+rancher/mirrored-metrics-server:v0.8.1
