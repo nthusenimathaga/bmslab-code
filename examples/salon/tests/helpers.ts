@@ -1,4 +1,5 @@
-import { sentMessages, testApp } from '@platform/sdk/testing'
+import type { User } from '@app/shared'
+import { sentMessages, testApp } from '@bmslab/sdk/testing'
 import { expect } from 'vitest'
 import routes from '../apps/server/src/index'
 
@@ -18,13 +19,32 @@ export async function lastMessageTo(to: string) {
 
 export const codeIn = (text: string) => /\b(\d{6})\b/.exec(text)![1]!
 
-/** Sign in the way a customer does: ask for a code by SMS, then enter it. */
+/** Sign-in mail goes out after the reply, so wait a moment for the newest one with this subject. */
+export async function mailTo(to: string, subject: string) {
+  for (let tries = 0; tries < 100; tries++) {
+    const mail = (await sentMessages()).findLast((m) => m.to === to && m.subject === subject)
+    if (mail) return mail
+    await new Promise((resolve) => setTimeout(resolve, 20))
+  }
+  throw new Error(`No "${subject}" mail was sent to ${to}`)
+}
+
+/** The path of the first link in a message, to open in a test app. */
+export function linkIn(text: string): string {
+  const url = new URL(/https?:\/\/\S+/.exec(text)![0])
+  return url.pathname + url.search
+}
+
+/** The signed-in person, or null. */
+export const whoIs = async (person: Person) => (await person.get<{ user: User | null }>('/api/auth/me')).body.user
+
+/** Sign in the way a customer does: ask for a code by SMS, enter it, then give a name. */
 export async function signIn(phone: string, name = 'Thandi Mokoena'): Promise<Person> {
   const person = await visitor()
-  expect((await person.post('/api/auth/sms/start', { phone })).status).toBe(204)
+  expect((await person.post('/api/auth/phone-number/send-otp', { phoneNumber: phone })).status).toBe(200)
   const { text } = await lastMessageTo(phone)
-  const res = await person.post('/api/auth/sms/verify', { phone, code: codeIn(text), name })
-  expect(res.status).toBe(200)
+  expect((await person.post('/api/auth/phone-number/verify', { phoneNumber: phone, code: codeIn(text) })).status).toBe(200)
+  expect((await person.patch('/api/me', { name })).status).toBe(200)
   return person
 }
 

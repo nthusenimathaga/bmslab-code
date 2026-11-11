@@ -1,0 +1,50 @@
+import { Link } from '@tanstack/react-router'
+import type { Plan } from '../../../lib/api'
+import { credits } from '../../../lib/format'
+
+/** What the plan costs beside what the workspace has, and the button that approves it. */
+export function PlanEstimate({
+  appId,
+  plan,
+  canEdit,
+  busy,
+  onApprove,
+}: {
+  appId: string
+  plan: Plan
+  canEdit: boolean
+  busy: boolean
+  onApprove: () => void
+}) {
+  const approved = plan.status === 'approved'
+  return (
+    <aside className="estimate">
+      <p className="small" style={{ color: 'var(--subtle)' }}>
+        {approved ? 'Budget' : 'Estimate'}
+      </p>
+      <p className="total" data-testid="plan-total">
+        {credits(plan.total)} <span>credits</span>
+      </p>
+      <p className="small" style={{ marginTop: 4, color: 'var(--subtle)' }}>
+        Balance {credits(plan.balance)}
+      </p>
+      <p className="rule">If a step needs more, we ask first.</p>
+      {approved ? (
+        <Link className="b bp b-lg" style={{ marginTop: 16 }} to="/apps/$appId" params={{ appId }}>
+          Open the builder
+        </Link>
+      ) : (
+        canEdit && (
+          <button className="b bp b-lg" style={{ marginTop: 16 }} disabled={busy} onClick={onApprove}>
+            Approve and build
+          </button>
+        )
+      )}
+      <p className="small" style={{ marginTop: 12, textAlign: 'center' }}>
+        <Link className="mut" to="/apps/$appId" params={{ appId }} search={{ mode: 'plan' }}>
+          Ask about the plan
+        </Link>
+      </p>
+    </aside>
+  )
+}

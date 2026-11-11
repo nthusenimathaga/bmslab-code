@@ -1,11 +1,11 @@
 import { readFile, writeFile, mkdir } from 'node:fs/promises'
 import { join } from 'node:path'
-import { validateManifest, type Capability, type Manifest } from '@platform/sdk/manifest'
+import { validateManifest, type Capability, type Manifest } from '@bmslab/sdk/manifest'
 import { bootCheck } from './boot'
 import { buildBundle } from './bundle'
 import { dependencyProblems } from './dependencies'
 import { exec } from './exec'
-import { startFakeGateway } from './fake-gateway'
+import { TEST_AUTH_SECRET, startFakeGateway } from './fake-gateway'
 import { appFiles } from './files'
 import { capabilitiesUsed, undeclared } from './manifest-check'
 import { classifyPlan, currentColumnTypes, describePlan, planMigration, refused } from './schema-guard'
@@ -21,6 +21,11 @@ export type GateOptions = {
   scratchUrl: string
   /** The schema of the version now deployed, as SQL. Leave out for a first version. */
   currentSchemaSql?: string
+  /**
+   * For bringing an old version back: tables and columns added since then are kept rather than
+   * dropped, because the old code runs without them and dropping them would lose data.
+   */
+  keepExtra?: boolean
   /** Called as each gate finishes. */
   onGate?: (report: GateReport) => void
 }
@@ -105,7 +110,8 @@ export async function runGates(options: GateOptions): Promise<{ ok: boolean; gat
         dbUrl = await createScratchDb(scratchUrl)
         if (options.currentSchemaSql) await runSql(dbUrl, options.currentSchemaSql)
 
-        const plan = classifyPlan(await planMigration({ fromUrl: dbUrl, schemaSql }), await currentColumnTypes(dbUrl))
+        const planned = classifyPlan(await planMigration({ fromUrl: dbUrl, schemaSql }), await currentColumnTypes(dbUrl))
+        const plan = options.keepExtra ? planned.filter((statement) => statement.class !== 'destructive') : planned
         await mkdir(join(appDir, '.gates'), { recursive: true })
         await writeFile(join(appDir, '.gates/schema.sql'), schemaSql)
         await writeFile(join(appDir, '.gates/plan.json'), JSON.stringify(plan, null, 2))
@@ -159,7 +165,7 @@ export async function runGates(options: GateOptions): Promise<{ ok: boolean; gat
         gateway = await startFakeGateway(manifest!.name)
         const result = await exec('pnpm', ['exec', 'vitest', 'run'], {
           cwd: appDir,
-          env: { DATABASE_URL: dbUrl!, GATEWAY_URL: gateway.url, GATEWAY_TOKEN: 'tests' },
+          env: { DATABASE_URL: dbUrl!, GATEWAY_URL: gateway.url, GATEWAY_TOKEN: 'tests', AUTH_SECRET: TEST_AUTH_SECRET },
         })
         return result.code === 0 ? pass(/Tests\s+(\d+ passed)/.exec(result.output)?.[1] ?? '') : fail(result.output)
       },

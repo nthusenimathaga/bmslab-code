@@ -19,3 +19,4 @@ export {
   type Env,
   type Workload,
 } from './tenant'
+export { SANDBOX_NAMESPACE, removeAppSandboxes, removeSandbox, sandboxJob, sandboxNamespaceResources, sandboxState, type Sandbox } from './sandbox'

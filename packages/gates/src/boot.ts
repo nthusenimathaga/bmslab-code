@@ -2,6 +2,7 @@ import { spawn } from 'node:child_process'
 import { createServer } from 'node:net'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { TEST_AUTH_SECRET } from './fake-gateway'
 
 const freePort = () =>
   new Promise<number>((resolve, reject) => {
@@ -35,6 +36,7 @@ export async function bootCheck(options: {
       DATABASE_URL: options.databaseUrl,
       GATEWAY_URL: options.gatewayUrl,
       GATEWAY_TOKEN: 'boot-check',
+      AUTH_SECRET: TEST_AUTH_SECRET,
     },
     stdio: ['ignore', 'pipe', 'pipe'],
   })

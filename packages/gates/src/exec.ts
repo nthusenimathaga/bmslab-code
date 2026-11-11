@@ -11,7 +11,8 @@ export function exec(
   return new Promise((resolve, reject) => {
     const child = spawn(command, args, {
       cwd: options.cwd,
-      env: { ...process.env, ...options.env, FORCE_COLOR: '0', CI: 'true' },
+      // NO_COLOR, so what a failing check printed can be shown to a person as plain text.
+      env: { ...process.env, ...options.env, NO_COLOR: '1', CI: 'true' },
       stdio: ['ignore', 'pipe', 'pipe'],
     })
     let output = ''

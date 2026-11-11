@@ -1,3 +1,5 @@
+import { setting } from './env'
+
 const list = (value: string | undefined) =>
   (value ?? '')
     .split(',')
@@ -21,5 +23,27 @@ export const appSettings = {
   /** Phone numbers and email addresses that sign in with the owner role. */
   get owners(): string[] {
     return list(process.env.OWNERS)
+  },
+}
+
+const oauthKeys = (provider: 'GOOGLE' | 'FACEBOOK') => {
+  const clientId = process.env[`${provider}_CLIENT_ID`]
+  const clientSecret = process.env[`${provider}_CLIENT_SECRET`]
+  return clientId && clientSecret ? { clientId, clientSecret } : null
+}
+
+/** What sign-in needs from the platform. Kept apart from appSettings, which app code reads. */
+export const authSettings = {
+  /** Signs the sign-in cookies and the links sent by email. */
+  get secret(): string {
+    return setting('AUTH_SECRET')
+  },
+  /** The app's own keys for Google sign-in, or null when the owner has not supplied them. */
+  get google() {
+    return oauthKeys('GOOGLE')
+  },
+  /** The app's own keys for Facebook sign-in, or null when the owner has not supplied them. */
+  get facebook() {
+    return oauthKeys('FACEBOOK')
   },
 }

@@ -1,0 +1,11 @@
+/* Brief summary */
+.brief { max-width: 680px; margin: 0 auto; padding: 48px 24px 64px; width: 100%; }
+.brief h1 { margin-top: 4px; font-size: 28px; font-weight: 600; letter-spacing: -0.025em; }
+.brief .lead { margin-top: 14px; font-size: 15px; line-height: 1.65; color: var(--muted); }
+.brief section { margin-top: 36px; }
+.brief section h2 { font-size: 14px; font-weight: 600; }
+.brief dl { margin: 4px 0 0; }
+.brief dl > div { display: grid; grid-template-columns: 160px minmax(0, 1fr); gap: 16px; padding: 11px 0; border-top: 1px solid var(--line); align-items: center; }
+.brief dt { color: var(--muted); }
+.brief dd { margin: 0; }
+.brief .edit-row { display: grid; grid-template-columns: 180px minmax(0, 1fr) 32px; gap: 8px; padding: 6px 0; align-items: center; }

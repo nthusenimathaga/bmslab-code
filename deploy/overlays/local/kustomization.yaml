@@ -20,13 +20,14 @@ configMapGenerator:
       # `make mail TO=<address>`.
       - PLATFORM_EMAIL_DRIVER=fake
       - PLATFORM_MAIL_FROM=no-reply@bmslab.localhost
-      # fake asks scripted briefing questions, which is what the phase checks expect. For Claude,
-      # add AI_DRIVER=anthropic and ANTHROPIC_API_KEY=... to secrets.env.
+      # fake asks scripted briefing questions and builds from a script, which is what the phase
+      # checks expect. For Claude, add AI_DRIVER=anthropic and ANTHROPIC_API_KEY=... to secrets.env.
       - AI_DRIVER=fake
       - GARAGE_CAPACITY_GB=10
       # Client apps are served at <name>.apps.localhost and <name>.preview.apps.localhost.
       - APPS_DOMAIN=apps.localhost
       - MAIL_DOMAIN=mail.bmslab.localhost
       - APP_RUNNER_IMAGE=bmslab/app-runner:dev
+      - SANDBOX_IMAGE=bmslab/sandbox:dev
   - name: caddyfile
     files: [Caddyfile]

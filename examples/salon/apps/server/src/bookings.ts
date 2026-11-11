@@ -11,7 +11,7 @@ import {
   type Slot,
 } from '@app/shared'
 import { formatDate, formatTime, sastToDate, toIsoDate } from '@app/ui/formats'
-import { HttpError, appSettings, sms } from '@platform/sdk'
+import { HttpError, appSettings, sms } from '@bmslab/sdk'
 import { and, asc, eq, gte, lt, sql } from 'drizzle-orm'
 import type { FastifyInstance } from 'fastify'
 import { z } from 'zod'
@@ -185,7 +185,12 @@ export async function ownerRoutes(app: FastifyInstance) {
     const { date } = parse(z.object({ date: z.iso.date().optional() }), req.query)
     const [dayStart, dayEnd] = dayRange(date ?? toIsoDate(new Date()))
     const rows = await db
-      .select({ ...bookingColumns, customerName: authUsers.name, customerPhone: authUsers.phone })
+      .select({
+        ...bookingColumns,
+        // A customer who has not given their name yet has an empty one.
+        customerName: sql<string | null>`nullif(${authUsers.name}, '')`,
+        customerPhone: authUsers.phoneNumber,
+      })
       .from(bookings)
       .innerJoin(services, eq(services.id, bookings.serviceId))
       .innerJoin(stylists, eq(stylists.id, bookings.stylistId))

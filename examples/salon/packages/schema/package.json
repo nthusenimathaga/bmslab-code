@@ -6,7 +6,7 @@
     ".": "./src/index.ts"
   },
   "dependencies": {
-    "@platform/sdk": "workspace:*",
+    "@bmslab/sdk": "workspace:*",
     "drizzle-orm": "^0.45.4"
   }
 }

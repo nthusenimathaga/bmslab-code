@@ -1,0 +1,45 @@
+/* Brief chat */
+.chat { flex: 1; width: 100%; max-width: 1080px; margin: 0 auto; padding: 40px 24px; display: flex; flex-wrap: wrap; gap: 48px; align-items: flex-start; }
+.talk { flex: 999 1 480px; min-width: 0; max-width: 640px; display: flex; flex-direction: column; gap: 20px; }
+.said { align-self: flex-end; max-width: 460px; padding: 10px 14px; border-radius: 12px; background: var(--surface); line-height: 1.5; white-space: pre-wrap; }
+.said small { display: block; margin-top: 4px; color: var(--subtle); font-size: 12px; }
+.asked { display: flex; gap: 10px; }
+.asked img { flex: none; width: 20px; height: 20px; margin-top: 1px; }
+.asked p { line-height: 1.5; white-space: pre-wrap; }
+.asked .hint { margin-top: 2px; font-size: 13px; color: var(--subtle); }
+.choices { margin-top: 12px; display: flex; flex-direction: column; gap: 10px; max-width: 520px; }
+/* Answers to pick from: a name and what choosing it means. Used in the chat, the guide and dialogs. */
+.cards { display: flex; flex-direction: column; gap: 8px; }
+.cards button { width: 100%; padding: 12px 14px; border-radius: 10px; display: flex; align-items: flex-start; gap: 12px; text-align: left; border: 1px solid var(--line); background: #fff; }
+.cards button:hover:not(:disabled) { border-color: var(--line-strong); }
+.cards button[aria-checked='true'] { border-color: var(--navy); background: var(--navy-tint); }
+.cards b { display: block; font-weight: 500; }
+.cards small { display: block; margin-top: 2px; font-size: 13px; line-height: 1.4; color: var(--subtle); }
+.cards .box { flex: none; margin-top: 2px; width: 16px; height: 16px; border-radius: 4px; border: 1px solid #c3c9d1; background: #fff; display: flex; align-items: center; justify-content: center; color: #fff; }
+.cards .box.round { border-radius: 8px; }
+.cards button[aria-checked='true'] .box { border-color: var(--navy); background: var(--navy); }
+.composer { margin-top: 16px; display: flex; align-items: flex-end; gap: 8px; padding: 8px 8px 8px 14px; border: 1px solid var(--line-strong); border-radius: 12px; }
+.composer textarea { flex: 1; min-width: 0; border: 0; outline: none; resize: none; padding: 6px 0; font-size: 14px; line-height: 1.5; background: transparent; }
+.typing { display: flex; gap: 4px; padding: 6px 0; }
+.typing span { width: 6px; height: 6px; border-radius: 3px; background: var(--faint); animation: blink 1.2s infinite both; }
+.typing span:nth-child(2) { animation-delay: 0.2s; }
+.typing span:nth-child(3) { animation-delay: 0.4s; }
+@keyframes blink { 0%, 80%, 100% { opacity: 0.3; } 40% { opacity: 1; } }
+.side { flex: 1 1 260px; min-width: 0; max-width: 320px; padding: 20px; border: 1px solid var(--line); border-radius: 12px; }
+.side h2 { font-size: 14px; font-weight: 600; }
+.side dl { margin: 12px 0 0; }
+.side dl > div { padding: 10px 0; border-top: 1px solid var(--line); }
+.side dt { font-size: 12px; color: var(--subtle); }
+.side dd { margin: 2px 0 0; }
+.side dd.unset { color: var(--subtle); }
+
+/* Guided brief */
+.wizard { flex: 1; display: flex; justify-content: center; padding: 72px 24px; }
+.wizard > form { width: 100%; max-width: 560px; }
+.wizard .progress { display: flex; align-items: center; gap: 12px; font-size: 13px; color: var(--subtle); }
+.wizard .track { flex: 1; height: 2px; border-radius: 1px; background: var(--line); }
+.wizard .track span { display: block; height: 2px; background: var(--navy); transition: width 0.2s; }
+.wizard h1 { margin-top: 24px; font-size: 24px; line-height: 1.25; font-weight: 600; letter-spacing: -0.02em; }
+.wizard .lead { margin-top: 24px; line-height: 1.55; }
+.wizard .lead + h1 { margin-top: 12px; }
+.wizard .own { margin-top: 16px; height: auto; min-height: 44px; padding: 11px 12px; line-height: 1.5; resize: vertical; display: block; }

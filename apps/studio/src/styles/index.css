@@ -1,0 +1,15 @@
+/* The studio's own look, taken from the design boards. Client apps use @app/ui instead. */
+@import '@fontsource-variable/inter';
+
+@import './base.css';
+@import './auth.css';
+@import './onboarding.css';
+@import './components.css';
+@import './apps.css';
+@import './brief.css';
+@import './popup.css';
+@import './brief-summary.css';
+@import './plan.css';
+@import './team-account.css';
+@import './phone-notice.css';
+@import './workspace.css';

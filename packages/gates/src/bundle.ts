@@ -6,6 +6,8 @@ import { exec } from './exec'
 /**
  * Build a version's bundle into <app>/.bundle:
  *   web/               the web app as static files
+ *   web-test/          the same, with each element marked with where it is written, for the
+ *                      studio's Test preview
  *   server/index.cjs   the server's routes and everything they import, in one file
  *   manifest.json
  *   schema.sql         the database schema this version expects
@@ -15,10 +17,12 @@ export async function buildBundle(appDir: string, schemaSql: string): Promise<{ 
   await rm(out, { recursive: true, force: true })
   await mkdir(join(out, 'server'), { recursive: true })
 
-  const web = await exec('pnpm', ['exec', 'vite', 'build', '--outDir', join(out, 'web'), '--emptyOutDir'], {
-    cwd: appDir,
-  })
+  const vite = (folder: string, env?: Record<string, string>) =>
+    exec('pnpm', ['exec', 'vite', 'build', '--outDir', join(out, folder), '--emptyOutDir'], { cwd: appDir, env })
+  const web = await vite('web')
   if (web.code !== 0) return { ok: false, output: web.output }
+  const tagged = await vite('web-test', { BMS_SOURCE_TAGS: '1' })
+  if (tagged.code !== 0) return { ok: false, output: tagged.output }
 
   try {
     await build({

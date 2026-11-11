@@ -1,9 +1,9 @@
-import { capabilityImports, type Capability, type Manifest } from '@platform/sdk/manifest'
+import { capabilityImports, type Capability, type Manifest } from '@bmslab/sdk/manifest'
 
-const sdkImport = /import\s+(type\s+)?([^'";]*?)\s+from\s+['"]@platform\/sdk['"]/g
+const sdkImport = /import\s+(type\s+)?([^'";]*?)\s+from\s+['"]@bmslab\/sdk['"]/g
 
 /**
- * The capabilities a source file uses, read from what it imports from @platform/sdk.
+ * The capabilities a source file uses, read from what it imports from @bmslab/sdk.
  * Each capability has one named import, so the import list is the whole story; an import
  * that hides it (a namespace import, or require) is reported as a problem instead.
  */
@@ -17,7 +17,7 @@ export function capabilitiesUsed(file: string, source: string): { used: Capabili
     if (typeOnly) continue
     const named = /\{([^}]*)\}/.exec(clause)
     if (!named || clause.replace(named[0], '').trim().replace(/,$/, '')) {
-      problems.push(`${file}: import from @platform/sdk by name, such as import { email } from '@platform/sdk'`)
+      problems.push(`${file}: import from @bmslab/sdk by name, such as import { email } from '@bmslab/sdk'`)
       continue
     }
     for (const part of named[1]!.split(',')) {
@@ -27,8 +27,8 @@ export function capabilitiesUsed(file: string, source: string): { used: Capabili
       if (capability) used.add(capability)
     }
   }
-  if (/require\(\s*['"]@platform\/sdk|import\(\s*['"]@platform\/sdk/.test(source)) {
-    problems.push(`${file}: @platform/sdk must be imported with a plain import statement`)
+  if (/require\(\s*['"]@bmslab\/sdk|import\(\s*['"]@bmslab\/sdk/.test(source)) {
+    problems.push(`${file}: @bmslab/sdk must be imported with a plain import statement`)
   }
   return { used: [...used], problems }
 }

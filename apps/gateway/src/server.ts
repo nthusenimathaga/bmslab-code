@@ -4,6 +4,7 @@ import { emailDriver, smsDriver } from '@bms/providers'
 import Fastify, { type FastifyReply } from 'fastify'
 import { z } from 'zod'
 import { gatewayConfig } from './config'
+import { modelProxy } from './model-proxy'
 import { findTenant, s3Client, tenantStorage, type Tenant } from './tenant'
 
 declare module 'fastify' {
@@ -186,6 +187,8 @@ app.register(async (files) => {
     }
   })
 })
+
+modelProxy(app, db, config)
 
 async function shutdown() {
   await app.close()

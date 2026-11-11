@@ -6,7 +6,7 @@ vi.hoisted(() => {
   process.env.OWNERS = '+27820000001'
 })
 
-import { OWNER_PHONE, comingWeekday, lastMessageTo, pick, signIn, visitor } from './helpers'
+import { OWNER_PHONE, codeIn, comingWeekday, lastMessageTo, pick, signIn, visitor, whoIs } from './helpers'
 
 test('the app starts and reaches its database', async () => {
   const res = await (await visitor()).get('/api/health')
@@ -128,14 +128,44 @@ test('only the owner sees the day’s bookings', async () => {
   expect((await owner.post(`/api/owner/bookings/${hers.id}/status`, { status: 'no_show' })).status).toBe(409)
 })
 
-test('a wrong code is refused and a used code cannot be used again', async () => {
-  const phone = '+27821110008'
+/** Ask for a code like the sign-in page does, and get what is needed to try codes against it. */
+async function askForCode(phone: string) {
   const person = await visitor()
-  await person.post('/api/auth/sms/start', { phone })
-  const code = /\b(\d{6})\b/.exec((await lastMessageTo(phone)).text)![1]!
-  const wrong = code === '000000' ? '000001' : '000000'
+  expect((await person.post('/api/auth/phone-number/send-otp', { phoneNumber: phone })).status).toBe(200)
+  const code = codeIn((await lastMessageTo(phone)).text)
+  const enter = (value: string) =>
+    person.post<{ code: string }>('/api/auth/phone-number/verify', { phoneNumber: phone, code: value })
+  return { code, wrong: code === '000000' ? '000001' : '000000', enter }
+}
 
-  expect((await person.post<{ code: string }>('/api/auth/sms/verify', { phone, code: wrong })).body.code).toBe('wrong_code')
-  expect((await person.post('/api/auth/sms/verify', { phone, code })).status).toBe(200)
-  expect((await person.post<{ code: string }>('/api/auth/sms/verify', { phone, code })).body.code).toBe('code_expired')
+test('a wrong code is refused and a used code cannot be used again', async () => {
+  const { code, wrong, enter } = await askForCode('+27821110008')
+  expect((await enter(wrong)).body.code).toBe('INVALID_OTP')
+  expect((await enter(code)).status).toBe(200)
+  expect((await enter(code)).body.code).toBe('OTP_NOT_FOUND')
+})
+
+test('three wrong tries use a code up', async () => {
+  const { code, wrong, enter } = await askForCode('+27821110009')
+  for (let tries = 0; tries < 3; tries++) expect((await enter(wrong)).body.code).toBe('INVALID_OTP')
+  expect(await enter(code)).toMatchObject({ status: 403, body: { code: 'TOO_MANY_ATTEMPTS' } })
+})
+
+test('a number that is not in the international form gets no code', async () => {
+  const res = await (await visitor()).post<{ code: string }>('/api/auth/phone-number/send-otp', { phoneNumber: '0821110010' })
+  expect(res).toMatchObject({ status: 400, body: { code: 'INVALID_PHONE_NUMBER' } })
+})
+
+test('the owner role comes from the platform, never from the browser', async () => {
+  const customer = await signIn('+27821110011')
+  expect(await whoIs(customer)).toMatchObject({ phone: '+27821110011', email: null, name: 'Thandi Mokoena', role: 'customer' })
+  expect((await customer.post('/api/auth/update-user', { role: 'owner' })).status).toBe(400)
+  expect((await whoIs(customer))?.role).toBe('customer')
+
+  expect((await whoIs(await signIn(OWNER_PHONE)))?.role).toBe('owner')
+})
+
+test('a sign-in method the manifest does not list is off', async () => {
+  const res = await (await visitor()).post('/api/auth/sign-in/social', { provider: 'google', callbackURL: '/' })
+  expect(res.status).toBe(404)
 })

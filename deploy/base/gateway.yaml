@@ -1,5 +1,6 @@
 # The capability gateway: the only way a client app reaches email, SMS, file storage
-# and its own bundle. It holds the provider keys; apps hold only their own token.
+# and its own bundle, and the only way a build sandbox reaches the model. It holds the
+# provider keys; apps and sandboxes hold only their own token.
 apiVersion: v1
 kind: Service
 metadata:
@@ -50,6 +51,11 @@ spec:
               value: bms-platform
             - name: SECRETS_KEY
               valueFrom: { secretKeyRef: { name: bms-secrets, key: SECRETS_KEY } }
+            # Who answers the build agent. Set the same way as for the API.
+            - name: AI_DRIVER
+              valueFrom: { secretKeyRef: { name: bms-secrets, key: AI_DRIVER, optional: true } }
+            - name: ANTHROPIC_API_KEY
+              valueFrom: { secretKeyRef: { name: bms-secrets, key: ANTHROPIC_API_KEY, optional: true } }
           ports:
             - containerPort: 3002
           readinessProbe:

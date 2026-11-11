@@ -1,0 +1,43 @@
+/* The phone field with its country picker */
+.phone { position: relative; }
+.phone-box { height: 40px; border: 1px solid var(--line-strong); border-radius: 8px; background: #fff; display: flex; align-items: center; }
+.phone-box > button { flex: none; height: 100%; padding: 0 8px 0 12px; border: 0; background: transparent; display: flex; align-items: center; gap: 8px; font-size: 14px; }
+.phone-box > .bar { width: 1px; height: 20px; background: var(--line); }
+.phone-box > input { flex: 1; min-width: 0; height: 100%; padding: 0 12px; border: 0; outline: none; background: transparent; font-size: 14px; }
+.flag { flex: none; width: 20px; height: 14px; border-radius: 2px; box-shadow: 0 0 0 1px rgba(10, 15, 26, 0.12); }
+.countries { position: absolute; z-index: 10; top: 46px; left: 0; width: 300px; max-width: 100%; padding: 6px; border: 1px solid #e4e7eb; border-radius: 12px; background: #fff; box-shadow: 0 2px 4px rgba(10, 15, 26, 0.04), 0 18px 44px rgba(10, 15, 26, 0.16); }
+.countries .find { display: flex; align-items: center; gap: 8px; height: 34px; padding: 0 10px; margin-bottom: 4px; border-bottom: 1px solid var(--line); }
+.countries .find input { flex: 1; min-width: 0; border: 0; outline: none; font-size: 13px; background: transparent; }
+.countries .list { max-height: 280px; overflow: auto; }
+.countries .group { margin: 8px 10px 4px; font-size: 11px; font-weight: 500; color: var(--subtle); }
+.cci { width: 100%; padding: 8px 10px; border: 0; border-radius: 6px; background: transparent; display: flex; align-items: center; gap: 10px; font-size: 13px; text-align: left; }
+.cci:hover, .cci[aria-selected='true'] { background: var(--surface); }
+.cci .dial { color: var(--subtle); font-variant-numeric: tabular-nums; }
+
+/* The bar across the top of the workspace pages */
+.top { min-height: 56px; padding: 8px 24px; border-bottom: 1px solid var(--line); display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px; }
+.top .logo { height: 22px; width: auto; display: block; }
+.top .bar { width: 1px; height: 20px; background: var(--line); }
+.top nav { display: flex; gap: 20px; margin-left: 12px; }
+.nl { font-size: 14px; color: var(--muted); text-decoration: none; }
+.nl.on { color: var(--ink); font-weight: 500; }
+.top .credits { margin-left: auto; font-size: 13px; color: var(--muted); }
+.avatar { width: 30px; height: 30px; border-radius: 15px; background: var(--surface); color: var(--ink); font-size: 12px; font-weight: 600; text-decoration: none; display: flex; align-items: center; justify-content: center; flex: none; }
+.avatar.on { background: var(--navy); color: #fff; }
+.avatar.sm { font-size: 11px; }
+.ws { position: relative; }
+.ws > button { display: flex; align-items: center; gap: 6px; border: 0; background: transparent; padding: 0; font-size: 14px; font-weight: 500; }
+.menu { position: absolute; z-index: 10; top: 30px; left: 0; min-width: 220px; padding: 6px; border: 1px solid #e4e7eb; border-radius: 12px; background: #fff; box-shadow: 0 2px 4px rgba(10, 15, 26, 0.04), 0 18px 44px rgba(10, 15, 26, 0.16); }
+.menu button { width: 100%; padding: 8px 10px; border: 0; border-radius: 6px; background: transparent; text-align: left; font-size: 13px; }
+.menu button:hover, .menu button[aria-current='true'] { background: var(--surface); }
+
+/* The bar across the top of the new-app pages */
+.flow { min-height: 56px; padding: 8px 20px; border-bottom: 1px solid var(--line); display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
+.flow .back { display: flex; }
+.flow .back img { width: 28px; height: 28px; display: block; }
+.flow .title { font-weight: 500; }
+.flow ol { list-style: none; margin: 0 auto; padding: 0; display: flex; align-items: center; gap: 10px; font-size: 13px; color: var(--subtle); }
+.flow ol .now { color: var(--ink); font-weight: 500; }
+.flow ol .dash { width: 20px; height: 1px; background: var(--line-strong); }
+.flow ol .dash.done { background: var(--navy); }
+.flow .exit { font-size: 13px; color: var(--muted); text-decoration: none; }

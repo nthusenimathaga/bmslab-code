@@ -13,7 +13,7 @@ describe('validateManifest', () => {
     const result = validateManifest(valid)
     expect(result).toMatchObject({
       ok: true,
-      manifest: { connectors: [], keySlots: [], metrics: { kpis: [] }, referenceTables: [] },
+      manifest: { signIn: [], connectors: [], keySlots: [], metrics: { kpis: [] }, referenceTables: [] },
     })
   })
 
@@ -27,6 +27,12 @@ describe('validateManifest', () => {
     expect(validateManifest({ ...valid, layout: 'carousel' }).ok).toBe(false)
     expect(validateManifest({ ...valid, capabilities: ['auth', 'fax'] }).ok).toBe(false)
     expect(validateManifest({ ...valid, capabilities: ['auth', 'auth'] }).ok).toBe(false)
+  })
+
+  it('lists the sign-in methods that are on, each one once', () => {
+    expect(validateManifest({ ...valid, signIn: ['sms', 'email', 'google', 'facebook'] }).ok).toBe(true)
+    expect(validateManifest({ ...valid, signIn: ['sms', 'sms'] }).ok).toBe(false)
+    expect(validateManifest({ ...valid, signIn: ['fax'] }).ok).toBe(false)
   })
 
   it('allows at most four KPIs', () => {

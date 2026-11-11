@@ -1,6 +1,9 @@
 import { createServer, type IncomingMessage, type Server } from 'node:http'
 import type { AddressInfo } from 'node:net'
 
+/** What an app's sign-in is given as its secret while its tests and boot check run. Protects nothing real. */
+export const TEST_AUTH_SECRET = 'build-gates-only-0f3b9c2e7a514d68b1c0e9f2a7d4'
+
 type Message = { channel: 'email' | 'sms'; to: string; subject?: string; text: string }
 
 const body = async (req: IncomingMessage) => {

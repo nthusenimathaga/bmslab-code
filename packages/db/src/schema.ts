@@ -199,6 +199,11 @@ export const apps = pgTable(
     name: text('name').notNull(),
     workspaceId: uuid('workspace_id').references(() => workspaces.id, { onDelete: 'cascade' }),
     createdBy: uuid('created_by').references(() => users.id, { onDelete: 'set null' }),
+    /**
+     * The run that is building this app now. Claimed in one update that only succeeds while it
+     * is empty, so two runs can never work on the same app at once.
+     */
+    activeRunId: uuid('active_run_id'),
     createdAt: createdAt(),
     updatedAt: at('updated_at').notNull().defaultNow(),
   },
@@ -335,6 +340,227 @@ export const planSteps = pgTable(
       .default('pending'),
   },
   (t) => [primaryKey({ columns: [t.planId, t.key] })],
+)
+
+// ---------------------------------------------------------------------------------------
+// Building
+
+/**
+ * One conversation with the builder about an app. Each chat is its own agent session; all of
+ * an app's chats work on the same code.
+ */
+export const chats = pgTable(
+  'chats',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    appId: text('app_id')
+      .notNull()
+      .references(() => apps.id, { onDelete: 'cascade' }),
+    title: text('title').notNull(),
+    /** The agent session this chat continues. Empty until its first run has started one. */
+    sessionId: uuid('session_id'),
+    createdBy: uuid('created_by').references(() => users.id, { onDelete: 'set null' }),
+    createdAt: createdAt(),
+    updatedAt: at('updated_at').notNull().defaultNow(),
+  },
+  (t) => [index('chats_app_idx').on(t.appId, t.updatedAt)],
+)
+
+export const runModes = ['build', 'plan'] as const
+export type RunMode = (typeof runModes)[number]
+
+/**
+ * queued: waiting for a sandbox, or for the app's other run to finish.
+ * running: in a sandbox.
+ * waiting: the builder asked the owner a question.
+ * paused: the step needs more credits than its budget.
+ * done, failed: finished.
+ * A run that is waiting or paused holds no sandbox; the owner's answer puts it back in the queue.
+ */
+export const runStates = ['queued', 'running', 'waiting', 'paused', 'done', 'failed'] as const
+export type RunState = (typeof runStates)[number]
+
+/** One piece of work for the builder: a plan step, a change the owner asked for, or a question in Plan mode. */
+export const runs = pgTable(
+  'runs',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    appId: text('app_id')
+      .notNull()
+      .references(() => apps.id, { onDelete: 'cascade' }),
+    chatId: uuid('chat_id')
+      .notNull()
+      .references(() => chats.id, { onDelete: 'cascade' }),
+    mode: text('mode', { enum: runModes }).notNull(),
+    /** The plan step this run builds. Empty for a change request or a Plan mode question. */
+    stepKey: text('step_key'),
+    /** What the owner asked for, or the step's title. */
+    prompt: text('prompt').notNull(),
+    /** An old version to bring back. Such a run needs no builder: it re-checks that version's code and saves it as a new one. */
+    restores: integer('restores'),
+    /** The agent session this run started or carried on. */
+    sessionId: uuid('session_id'),
+    /** A file the owner attached, and the part of the preview they pointed at. */
+    context: jsonb('context').$type<RunContext>().notNull().default({}),
+    status: text('status', { enum: runStates }).notNull().default('queued'),
+    /** How many sandboxes this run has had. Each gets its own name and token. */
+    launches: integer('launches').notNull().default(0),
+    /** SHA-256 of the token the current sandbox holds. Empty while no sandbox is running. */
+    tokenHash: text('token_hash').unique(),
+    /** Credits this run may use before the owner is asked. */
+    budget: integer('budget').notNull(),
+    /** What the model has cost so far, in millionths of a US dollar, across every sandbox. */
+    costMicroUsd: integer('cost_micro_usd').notNull().default(0),
+    /** Credits charged when the run finished. A failed run is charged nothing. */
+    charged: integer('charged'),
+    /** What to tell the builder when the run goes back into a sandbox. */
+    resume: jsonb('resume').$type<RunResume>(),
+    /** The version this run made. */
+    version: integer('version'),
+    /** The builder's own words when it finished: what it did, or the most likely cause of a failure. */
+    summary: text('summary'),
+    /** The checks of the last attempt. */
+    gates: jsonb('gates').$type<{ id: number; name: string; ok: boolean; detail: string; ms: number }[]>(),
+    createdBy: uuid('created_by').references(() => users.id, { onDelete: 'set null' }),
+    createdAt: createdAt(),
+    startedAt: at('started_at'),
+    /** When the current sandbox was started. */
+    launchedAt: at('launched_at'),
+    /** Time spent in sandboxes so far, in milliseconds. */
+    workedMs: integer('worked_ms').notNull().default(0),
+    finishedAt: at('finished_at'),
+  },
+  (t) => [index('runs_app_idx').on(t.appId, t.createdAt), index('runs_status_idx').on(t.status, t.createdAt)],
+)
+
+export type RunContext = {
+  attachment?: { key: string; name: string; type: string }
+  /** An element the owner picked in the preview. */
+  selection?: { component: string; text: string; source: string }
+}
+
+export type RunResume =
+  /** The owner answered the builder's question. */
+  | { kind: 'answer'; toolUseId: string; answers: Record<string, string> }
+  /** The owner allowed more credits, or asked for the step to be finished more simply. */
+  | { kind: 'budget'; choice: 'approve' | 'simple' }
+
+/** What a run reported while it worked, in order. The studio shows these as they arrive. */
+export const runEvents = pgTable(
+  'run_events',
+  {
+    id: integer('id').primaryKey().generatedAlwaysAsIdentity(),
+    appId: text('app_id')
+      .notNull()
+      .references(() => apps.id, { onDelete: 'cascade' }),
+    runId: uuid('run_id')
+      .notNull()
+      .references(() => runs.id, { onDelete: 'cascade' }),
+    type: text('type').notNull(),
+    data: jsonb('data').notNull().default({}),
+    createdAt: createdAt(),
+  },
+  (t) => [index('run_events_app_idx').on(t.appId, t.id)],
+)
+
+/** A question the builder asked mid-build. The run waits, without a sandbox, until it is answered. */
+export const questions = pgTable(
+  'questions',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    runId: uuid('run_id')
+      .notNull()
+      .references(() => runs.id, { onDelete: 'cascade' }),
+    /** The agent's own id for the call, needed to hand the answer back. */
+    toolUseId: text('tool_use_id').notNull(),
+    /** What was asked: one to four questions, each with choices. */
+    asked: jsonb('asked').$type<AskedQuestion[]>().notNull(),
+    /** Question text to the answer given. */
+    answers: jsonb('answers').$type<Record<string, string>>(),
+    createdAt: createdAt(),
+    answeredAt: at('answered_at'),
+  },
+  (t) => [index('questions_run_idx').on(t.runId)],
+)
+
+export type AskedQuestion = {
+  question: string
+  header?: string
+  options: { label: string; description?: string }[]
+  multiSelect?: boolean
+}
+
+/**
+ * Agent session transcripts, one row per entry. A session's files live on the sandbox that ran
+ * it, so they are mirrored here and a later sandbox can carry the conversation on.
+ */
+export const agentSessions = pgTable(
+  'agent_sessions',
+  {
+    seq: integer('seq').primaryKey().generatedAlwaysAsIdentity(),
+    appId: text('app_id')
+      .notNull()
+      .references(() => apps.id, { onDelete: 'cascade' }),
+    sessionId: uuid('session_id').notNull(),
+    /** Empty for the main transcript; a path for a subagent's. */
+    subpath: text('subpath').notNull().default(''),
+    /** The entry's own id, where it has one. A batch sent twice is stored once. */
+    uuid: text('uuid'),
+    entry: jsonb('entry').notNull(),
+  },
+  (t) => [
+    index('agent_sessions_session_idx').on(t.sessionId, t.subpath, t.seq),
+    uniqueIndex('agent_sessions_entry_idx').on(t.sessionId, t.subpath, t.uuid),
+  ],
+)
+
+/** What a chat shows, oldest first: what the owner said and what the builder did about it. */
+export const chatMessages = pgTable(
+  'chat_messages',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    chatId: uuid('chat_id')
+      .notNull()
+      .references(() => chats.id, { onDelete: 'cascade' }),
+    runId: uuid('run_id').references(() => runs.id, { onDelete: 'set null' }),
+    role: text('role', { enum: ['user', 'assistant'] }).notNull(),
+    /**
+     * text: something said. version: a version was saved. question: the builder asked.
+     * failed: a step did not pass its checks. overrun: a step needs more credits.
+     */
+    kind: text('kind', { enum: ['text', 'version', 'question', 'failed', 'overrun'] }).notNull(),
+    text: text('text').notNull().default(''),
+    data: jsonb('data').$type<Record<string, unknown>>().notNull().default({}),
+    createdAt: createdAt(),
+  },
+  (t) => [index('chat_messages_chat_idx').on(t.chatId, t.createdAt)],
+)
+
+/**
+ * Every passing run becomes a version: a commit in the app's repo and a bundle that never changes.
+ * Undo and restore make a new version from an old one, so nothing is ever lost.
+ */
+export const versions = pgTable(
+  'versions',
+  {
+    appId: text('app_id')
+      .notNull()
+      .references(() => apps.id, { onDelete: 'cascade' }),
+    n: integer('n').notNull(),
+    label: text('label').notNull(),
+    /** Who made it: the builder, or the owner by undoing or restoring. */
+    madeBy: text('made_by', { enum: ['builder', 'owner'] }).notNull(),
+    userId: uuid('user_id').references(() => users.id, { onDelete: 'set null' }),
+    runId: uuid('run_id').references(() => runs.id, { onDelete: 'set null' }),
+    /** The version whose code this one brings back, for an undo or a restore. */
+    restores: integer('restores'),
+    /** Checks passed. */
+    checks: integer('checks').notNull(),
+    /** The commit in the app's repo. */
+    commit: text('commit').notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [primaryKey({ columns: [t.appId, t.n] })],
 )
 
 // ---------------------------------------------------------------------------------------

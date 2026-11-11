@@ -8,7 +8,7 @@ import { z } from 'zod'
 export const capabilityNames = ['auth', 'email', 'sms', 'storage', 'payments'] as const
 export type Capability = (typeof capabilityNames)[number]
 
-/** What an app's server imports from @platform/sdk to use each capability. */
+/** What an app's server imports from @bmslab/sdk to use each capability. */
 export const capabilityImports: Record<Capability, string> = {
   auth: 'createAuth',
   email: 'email',
@@ -16,6 +16,13 @@ export const capabilityImports: Record<Capability, string> = {
   storage: 'storage',
   payments: 'payments',
 }
+
+/** The ways people can sign in to an app. Each one is off until the manifest lists it. */
+export const signInMethods = ['email', 'sms', 'google', 'facebook'] as const
+export type SignInMethod = (typeof signInMethods)[number]
+export const signInList = z
+  .array(z.enum(signInMethods))
+  .refine((list) => new Set(list).size === list.length, 'List each sign-in method once')
 
 export const layoutNames = ['sidebar', 'topbar', 'rail', 'split'] as const
 export const fontNames = ['Inter', 'DM Sans', 'Manrope'] as const
@@ -65,6 +72,8 @@ export const manifestSchema = z.strictObject({
   capabilities: z
     .array(z.enum(capabilityNames))
     .refine((list) => new Set(list).size === list.length, 'List each capability once'),
+  /** The sign-in methods that are on. With none listed, nobody can sign in. */
+  signIn: signInList.default([]),
   /** Outside APIs the app calls. Requests to any other host are refused. */
   connectors: z.array(z.strictObject({ name: slug, hosts: z.array(host).min(1) })).default([]),
   /** Keys the owner must supply. Server keys never reach the app; browser keys are public by design. */

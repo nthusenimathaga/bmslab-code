@@ -3,6 +3,7 @@
   "theme": { "accent": "#C2255C", "radius": 12, "font": "DM Sans" },
   "layout": "sidebar",
   "capabilities": ["auth", "sms", "email"],
+  "signIn": ["sms", "email"],
   "metrics": {
     "kpis": [
       {

@@ -7,7 +7,7 @@ PREFIX="${IMAGE_PREFIX:-bmslab}"
 build() { docker build --platform linux/amd64 "$@"; }
 
 build -t "$PREFIX/pg-schema-diff:$TAG" deploy/images/pg-schema-diff
-for target in platform app-runner; do
+for target in platform app-runner sandbox; do
   build -t "$PREFIX/$target:$TAG" --target "$target" --build-arg PG_SCHEMA_DIFF="$PREFIX/pg-schema-diff:$TAG" \
     -f deploy/images/platform/Dockerfile .
 done

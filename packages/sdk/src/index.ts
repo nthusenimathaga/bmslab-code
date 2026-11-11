@@ -1,4 +1,4 @@
-// @platform/sdk: everything an app's server uses to reach its data and the outside world.
+// @bmslab/sdk: everything an app's server uses to reach its data and the outside world.
 export { createDb } from './db'
 export { createAuth, type Auth, type AuthOptions, type AuthUser } from './auth'
 export { email, type Email } from './email'

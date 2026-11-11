@@ -37,28 +37,49 @@ make mail TO=you@example.co.za
 | `make gates APP=examples/salon` | Runs the nine build gates on an app |
 | `make invite EMAIL=… BUSINESS=…` | Creates an invite code for a new owner |
 | `make mail TO=…` | Shows the newest email the platform sent to an address |
+| `make builds` | Lists build sandboxes that are running |
+| `make build-log` | Tails the build sandbox that is running |
 | `make gallery` | Opens every kit component on one page, at http://localhost:5199 |
 
 ## Layout
 
 ```
-apps/api           Fastify API (sign-in, teams, briefs, plans, credits), the setup job and the operator commands
-apps/gateway       capability gateway: email, SMS, file storage and bundles for client apps
+apps/api           Fastify API (sign-in, teams, briefs, plans, credits, the run service), the setup job and the operator commands
+apps/gateway       capability gateway: email, SMS, file storage and bundles for client apps, and the model proxy for build sandboxes
 apps/app-runner    the one program every client app's pod runs
-apps/studio        TanStack Start studio: sign-in, apps, the brief, the plan, team and account
+apps/runner        the agent runner, the one program every build sandbox runs
+apps/studio        TanStack Start studio: sign-in, apps, the brief, the plan, the workspace, team and account
 packages/db        platform schema and migrations
 packages/orchestrator  the only code that talks to Kubernetes, Postgres admin and Garage admin
 packages/providers email and SMS drivers; fake ones until phase 7
 packages/gates     the nine build gates and the schema guard
-packages/sdk       @platform/sdk, what an app's server uses
+packages/sdk       @bmslab/sdk, what an app's server uses
 packages/shared    config loading, small helpers, and the brief's fields and questions
 template           the blank app every client app starts from, with the component kit in packages/ui
+skills             what the build agent reads: the platform's fixed rules and the bar for security, reliability and testing
 examples/salon     a hand-written app, used as the test fixture
 deploy/base        Kubernetes manifests, the same for every environment
 deploy/overlays    what differs per environment
 deploy/images      Dockerfiles
 scripts            what the Makefile runs
 e2e                phase checks
+```
+
+Inside the API, `server.ts`, `setup.ts` and `ops.ts` are the entrypoints and the rest is `core/` plus one folder per feature:
+
+```
+apps/api/src/core/              what every feature uses: settings, refusals and sessions, mail, storage
+apps/api/src/features/<name>/   routes.ts holds the HTTP; service.ts holds the database work and the rules
+```
+
+Inside the studio, each page is a file in `routes/` that lays out components:
+
+```
+apps/studio/src/routes/                     the pages, one file per address
+apps/studio/src/features/<name>/components/ what one feature's pages are made of, with its own hooks beside the folder
+apps/studio/src/components/                 what more than one feature uses
+apps/studio/src/lib/                        the API client, hooks and formatting; no markup
+apps/studio/src/styles/                     the stylesheet, in parts, in the order index.css imports them
 ```
 
 ## The studio
@@ -84,15 +105,31 @@ ANTHROPIC_API_KEY=sk-ant-api03-...
 make deploy ENV=local
 ```
 
-Without those lines the driver is `fake`: one scripted question for each thing the brief still needs. The phase 3 check needs `fake` and says so if it finds Claude switched on; remove the `AI_DRIVER` line and deploy again before running it.
+The same setting decides who builds. With `anthropic`, build sandboxes reach Claude through the gateway's model proxy, which adds the key; Sonnet builds and Haiku answers in Plan mode (`BUILD_MODEL` and `PLAN_MODEL` change that), and every build costs real money on that key.
+
+Without those lines the driver is `fake`: one scripted question for each thing the brief still needs, and a scripted builder that writes the salon example whatever the brief says. The phase checks need `fake` and say so if they find Claude switched on; remove the `AI_DRIVER` line and deploy again before running them.
 
 Until the admin console exists, a Safety flag that blocks a plan is listed and dismissed from the API pod with `flag:list` and `flag:dismiss <id>`, run the same way as the app commands below.
 
+## Building
+
+Approving a plan gives the app its address and queues its first step. A run is one piece of work for the builder: a plan step, a change asked for in chat, a question in Plan mode, or bringing an old version back. One run at a time per app, and one sandbox at a time on the local cluster (`MAX_SANDBOXES`); the rest wait in the queue.
+
+Each run gets a Job in the `bmslab-sandbox` namespace, which can reach the API's run endpoints, the model proxy, the package mirror and PgBouncer, and nothing else. Inside it the runner fetches the app's code as a git bundle, lets the Claude Agent SDK work on it, runs the nine gates (the builder gets one more try if they fail), and hands back a commit and a built app. The API stores them, applies the schema change to Test, starts the Test pod on the new version and charges the credits. A question for the owner, or a step that runs out of credits, ends the sandbox with the work saved; the answer starts a new one that carries the same session on.
+
+What the builder may do is decided by code in `apps/runner/src`: `guards.ts` (which files and shell commands), `agent.ts` (the hook every tool call passes, the tools each mode has, and the tools Plan mode is denied), and the gates.
+
+```bash
+kubectl --context k3d-bmslab -n bmslab exec deployment/api -- node api/ops.cjs run:events <app id>
+```
+
+prints what an app's builds reported, newest first.
+
 ## Client apps
 
-An app is a copy of `template/` plus a locked copy of `packages/sdk`. Its builder writes only `apps/web`, `apps/server`, `packages/schema`, `packages/shared`, `tests` and `manifest.json`; `examples/salon` holds just those. `pnpm sync-app examples/salon` copies the locked parts in.
+An app is a copy of `template/` plus a locked copy of `packages/sdk`. Sign-in comes from the SDK, built on Better Auth: email and password, a code by SMS, Google and Facebook, each off until the app's manifest lists it under `signIn`. Its builder writes only `apps/web`, `apps/server`, `packages/schema`, `packages/shared`, `tests` and `manifest.json`; `examples/salon` holds just those. `pnpm sync-app examples/salon` copies the locked parts in.
 
-Until the studio drives it, an app is created and deployed from the API pod:
+Apps the studio builds are created when their plan is approved. One can also be created and deployed by hand from the API pod, as the phase 2 check does:
 
 ```bash
 kubectl --context k3d-bmslab -n bmslab exec deployment/api -- node api/ops.cjs app:create salon --name "Lerato's Hair Studio"

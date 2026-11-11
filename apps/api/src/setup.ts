@@ -1,7 +1,7 @@
 import { createDb, runMigrations, schema } from '@bms/db'
 import { GarageAdmin, ensureDatabase, ensurePgBouncerAuth } from '@bms/orchestrator'
 import { retry } from '@bms/shared'
-import { setupConfig } from './config'
+import { setupConfig } from './core/config'
 
 /**
  * Runs as a Job before every deploy. Each step is safe to repeat:

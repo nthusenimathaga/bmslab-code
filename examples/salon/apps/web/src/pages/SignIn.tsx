@@ -6,6 +6,15 @@ import manifest from '../../../../manifest.json'
 import { api, type ApiError } from '../lib/api'
 import { useSession } from '../lib/session'
 
+// Sign-in names what went wrong with a code; these are the salon's words for each.
+const problems: Record<string, string> = {
+  INVALID_PHONE_NUMBER: 'Use the international form, such as +27821234567',
+  INVALID_OTP: 'That code is not right. Check it and try again.',
+  OTP_EXPIRED: 'That code has expired. Ask for a new one.',
+  OTP_NOT_FOUND: 'That code has expired. Ask for a new one.',
+  TOO_MANY_ATTEMPTS: 'Too many wrong tries. Ask for a new code.',
+}
+
 /** Sign in with a code sent by SMS. A first-time customer is asked for their name once the code checks out. */
 export default function SignIn() {
   const { user, setUser } = useSession()
@@ -24,7 +33,8 @@ export default function SignIn() {
     try {
       await work()
     } catch (err) {
-      setError((err as ApiError).message)
+      const { status, code, message } = err as ApiError
+      setError(status === 429 ? 'Too many tries. Wait a minute and try again.' : (problems[code] ?? message))
     } finally {
       setBusy(false)
     }
@@ -32,13 +42,14 @@ export default function SignIn() {
 
   const sendCode = (to: string) =>
     attempt(async () => {
-      await api('/api/auth/sms/start', { body: { phone: to } })
+      await api('/api/auth/phone-number/send-otp', { body: { phoneNumber: to } })
       setPhone(to)
     })
 
   const checkCode = (code: string) =>
     attempt(async () => {
-      const res = await api<{ user: User }>('/api/auth/sms/verify', { body: { phone, code } })
+      await api('/api/auth/phone-number/verify', { body: { phoneNumber: phone, code } })
+      const res = await api<{ user: User }>('/api/auth/me')
       setUser(res.user)
     })
 

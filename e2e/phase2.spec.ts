@@ -141,8 +141,10 @@ test('a customer signs in with a code from the message log and makes a booking',
   await page.getByRole('radio', { name: /Cut and style/ }).check()
   await page.getByRole('button', { name: 'Continue' }).click()
 
-  // Step 2: the stylist, then the first free time on the first day that has one.
+  // Step 2: the stylist, then the first free time.
   await page.getByRole('radio', { name: 'Zanele' }).check()
+  // Late in the day today has no times left, so book on the next day the salon is open.
+  await page.getByRole('radiogroup', { name: 'Day' }).getByRole('radio').nth(1).click()
   const time = page.getByRole('radiogroup', { name: 'Time' }).getByRole('radio', { disabled: false }).first()
   const bookedTime = (await time.textContent())!.trim()
   await time.click()

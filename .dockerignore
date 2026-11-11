@@ -9,6 +9,8 @@ deploy/overlays
 e2e
 test-results
 playwright-report
-examples
+# Copied into the example from the template; only what its builder wrote goes into an image.
+examples/*/packages/ui
+examples/*/packages/sdk
 **/.bundle
 **/.gates

@@ -43,6 +43,9 @@ spec:
               valueFrom: { secretKeyRef: { name: bms-secrets, key: PLATFORM_DB_PASSWORD } }
             - name: DATABASE_URL
               value: postgres://bms_platform:$(PLATFORM_DB_PASSWORD)@pgbouncer:6432/bms_platform
+            # Straight to Postgres, for LISTEN.
+            - name: DATABASE_DIRECT_URL
+              value: postgres://bms_platform:$(PLATFORM_DB_PASSWORD)@postgres:5432/bms_platform
             - name: POSTGRES_PASSWORD
               valueFrom: { secretKeyRef: { name: bms-secrets, key: POSTGRES_PASSWORD } }
             - name: POSTGRES_ADMIN_URL
@@ -72,6 +75,13 @@ spec:
               value: pgbouncer.$(PLATFORM_NAMESPACE).svc.cluster.local:6432
             - name: TENANT_GATEWAY_URL
               value: http://gateway.$(PLATFORM_NAMESPACE).svc.cluster.local:3002
+            # How a build sandbox reaches the platform from its own namespace.
+            - name: SANDBOX_API_URL
+              value: http://api.$(PLATFORM_NAMESPACE).svc.cluster.local:3001
+            - name: SANDBOX_MODEL_URL
+              value: http://gateway.$(PLATFORM_NAMESPACE).svc.cluster.local:3002/anthropic
+            - name: SANDBOX_REGISTRY_URL
+              value: http://verdaccio.$(PLATFORM_NAMESPACE).svc.cluster.local:4873
           ports:
             - containerPort: 3001
           readinessProbe:

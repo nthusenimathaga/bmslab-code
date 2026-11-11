@@ -1,10 +1,10 @@
 // The salon's database schema. The platform works out and checks every migration from this file.
-import { authUsers } from '@platform/sdk/schema'
+import { authUsers } from '@bmslab/sdk/schema'
 import { sql } from 'drizzle-orm'
 import { boolean, index, integer, pgTable, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core'
 
 // Sign-in tables, owned by the SDK.
-export * from '@platform/sdk/schema'
+export * from '@bmslab/sdk/schema'
 
 const createdAt = () => timestamp('created_at', { withTimezone: true }).notNull().defaultNow()
 

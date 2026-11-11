@@ -1,13 +1,13 @@
-import { execFileSync } from 'node:child_process'
-import { expect, test, type Browser, type Page } from '@playwright/test'
+import { expect, test, type Page } from '@playwright/test'
+import { lastMail, newPage, ops, requireScriptedAi, signIn } from './helpers'
 
 /**
  * Phase 3: an invited owner signs in, finishes setup, completes a brief both ways, removes and
  * restores a plan step, and approves the plan; the ledger shows the budgets.
  * Then the three roles, and the safety pre-check.
  *
- * Runs against the local cluster with the fake email driver and the scripted briefing agent,
- * so sign-in codes are read from the platform's message log.
+ * Runs against the local cluster with the fake email driver and the scripted stand-ins for the
+ * model, so sign-in codes are read from the platform's message log.
  */
 
 const run = Date.now()
@@ -15,33 +15,6 @@ const OWNER = `lerato+${run}@example.co.za`
 const VIEWER = `thabo+${run}@example.co.za`
 const BUSINESS = "Lerato's Hair Studio"
 const ONE_PIXEL_PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==', 'base64')
-
-/** Run an operator command in the API pod and read its JSON answer. */
-function ops<T>(...args: string[]): T {
-  const out = execFileSync(
-    'kubectl',
-    ['--context', 'k3d-bmslab', '-n', 'bmslab', 'exec', 'deployment/api', '--', 'node', 'api/ops.cjs', ...args],
-    { encoding: 'utf8' },
-  )
-  return JSON.parse(out) as T
-}
-
-const lastMail = (to: string) => ops<{ subject: string; body: string } | null>('mail:last', to)
-
-/** Sign in through the sign-in page, reading the emailed code from the message log. */
-async function signIn(page: Page, email: string, inviteCode?: string) {
-  await page.goto('/signin')
-  await page.getByLabel('Email').fill(email)
-  if (inviteCode) await page.getByLabel('Invite code').fill(inviteCode)
-  await page.getByRole('button', { name: 'Continue' }).click()
-  await expect(page.getByRole('heading', { name: 'Check your email' })).toBeVisible()
-  const code = /^(\d{6}) /.exec(lastMail(email)?.subject ?? '')?.[1]
-  expect(code, 'a sign-in code was emailed').toBeTruthy()
-  await page.getByLabel('Code').fill(code!)
-  await page.getByRole('button', { name: 'Sign in' }).click()
-}
-
-const newPage = async (browser: Browser) => (await browser.newContext({ ignoreHTTPSErrors: true })).newPage()
 
 /** The plan page's steps as [title, credits]; a removed step has no credits. */
 const planSteps = (page: Page) =>
@@ -61,14 +34,7 @@ let owner: Page
 let chatAppId = ''
 
 test.beforeAll(async ({ browser }) => {
-  const driver = execFileSync('kubectl', ['--context', 'k3d-bmslab', '-n', 'bmslab', 'exec', 'deployment/api', '--', 'printenv', 'AI_DRIVER'], {
-    encoding: 'utf8',
-  }).trim()
-  if (driver !== 'fake') {
-    throw new Error(
-      `This check needs the scripted briefing agent, but AI_DRIVER is "${driver}". Remove the AI_DRIVER line from deploy/overlays/local/secrets.env and run "make deploy ENV=local".`,
-    )
-  }
+  requireScriptedAi()
   owner = await newPage(browser)
 })
 
@@ -209,9 +175,10 @@ test('the owner approves the plan, and the ledger shows the budgets', async () =
   await expect(owner.getByRole('button', { name: 'Restore Change or cancel' })).toBeVisible()
   const total = await planTotal(owner)
 
+  // Approving goes straight to the builder, which starts on the first step.
   await owner.getByRole('button', { name: 'Approve and build' }).click()
-  await expect(owner.getByText('Approved. Each step has its credit budget.')).toBeVisible()
-  await expect(owner.getByRole('button', { name: /^Remove / })).toHaveCount(0)
+  await expect(owner).toHaveURL(new RegExp(`/apps/${chatAppId}(\\?|$)`))
+  await expect(owner.getByTestId('plan-card')).toContainText('Plan · 0 of 8')
 
   type Step = { key: string; removed: boolean; estimate: number; budget: number | null }
   const plan = (await (await owner.request.get(`/api/apps/${chatAppId}/plan`)).json()) as { status: string; steps: Step[]; total: number }
@@ -235,8 +202,17 @@ test('the owner approves the plan, and the ledger shows the budgets', async () =
   })
   expect(edit.status()).toBe(409)
 
-  await owner.getByRole('link', { name: 'Back to your apps' }).click()
-  await expect(owner.getByRole('link', { name: /Lerato App/ })).toContainText('Plan approved')
+  // An approved plan can no longer be trimmed.
+  await owner.goto(`/apps/${chatAppId}/plan`)
+  await expect(owner.getByText('Approved. Each step has its credit budget.')).toBeVisible()
+  await expect(owner.getByRole('button', { name: /^Remove / })).toHaveCount(0)
+
+  await owner.goto('/')
+  await expect(owner.getByRole('link', { name: /Lerato App/ })).toContainText(/Building|Waiting to build/)
+
+  // Building is the next phase's check. Take the app away so its build does not hold up the queue.
+  const apps = (await (await owner.request.get('/api/apps')).json()) as { id: string; slug: string }[]
+  expect(ops<{ deleted: boolean }>('app:delete', apps.find((a) => a.id === chatAppId)!.slug).deleted).toBe(true)
 })
 
 test('the owner completes a brief one question at a time', async () => {

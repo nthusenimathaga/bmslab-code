@@ -1,0 +1,22 @@
+{
+  "name": "@bms/runner",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@anthropic-ai/claude-agent-sdk": "^0.3.322",
+    "@anthropic-ai/sdk": "^1.7.0",
+    "@bms/gates": "workspace:*",
+    "@bms/shared": "workspace:*",
+    "@modelcontextprotocol/sdk": "^1.29.0",
+    "@bmslab/sdk": "workspace:*",
+    "pg": "^8.23.1",
+    "tsx": "^4.23.15",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/pg": "^8.23.1"
+  }
+}

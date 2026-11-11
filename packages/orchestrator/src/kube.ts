@@ -19,6 +19,7 @@ const plurals: Record<string, string> = {
   Secret: 'secrets',
   Service: 'services',
   Deployment: 'deployments',
+  Job: 'jobs',
 }
 
 function pathOf(ref: Ref): string {
@@ -70,8 +71,14 @@ export class Kube {
     return (await this.call('GET', pathOf(ref))) as T | null
   }
 
-  /** Delete the resource. Does nothing if it is already gone. */
+  /** Delete every resource of one kind in a namespace that carries a label, with whatever they own. */
+  async deleteLabelled(kind: Pick<Resource, 'apiVersion' | 'kind'>, namespace: string, label: string, value: string) {
+    const collection = pathOf({ ...kind, metadata: { name: '', namespace } }).replace(/\/$/, '')
+    await this.call('DELETE', `${collection}?labelSelector=${encodeURIComponent(`${label}=${value}`)}&propagationPolicy=Background`)
+  }
+
+  /** Delete the resource and whatever it owns, such as a Job's pod. Does nothing if it is already gone. */
   async delete(ref: Ref) {
-    await this.call('DELETE', pathOf(ref))
+    await this.call('DELETE', `${pathOf(ref)}?propagationPolicy=Background`)
   }
 }

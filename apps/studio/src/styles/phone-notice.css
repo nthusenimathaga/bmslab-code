@@ -1,0 +1,10 @@
+/* The phone notice */
+.phone-notice { min-height: 100vh; display: flex; flex-direction: column; padding: 56px 28px 36px; font-size: 15px; }
+.phone-notice .logo { height: 26px; width: auto; align-self: flex-start; }
+.phone-notice .body { flex: 1; display: flex; flex-direction: column; justify-content: center; padding: 32px 0; }
+.phone-notice .glyph { width: 56px; height: 56px; border-radius: 16px; background: var(--surface); color: var(--navy); display: flex; align-items: center; justify-content: center; }
+.phone-notice h1 { margin-top: 24px; font-size: 26px; line-height: 1.2; font-weight: 600; letter-spacing: -0.025em; }
+.phone-notice .b { height: 48px; border-radius: 10px; font-size: 15px; width: 100%; }
+.phone-notice ul { list-style: none; margin: 16px 0 0; padding: 0; }
+.phone-notice li { display: flex; justify-content: space-between; gap: 12px; padding: 12px 0; border-top: 1px solid var(--line); }
+.phone-notice .foot { font-size: 13px; line-height: 1.5; color: var(--subtle); text-align: center; }

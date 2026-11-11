@@ -1,4 +1,5 @@
 import type { Brief, BriefMessage } from '@bms/shared/brief'
+import type { AppStatus } from '@bms/shared/workspace'
 
 /** Talks to the platform API, which is served under /api on the studio's own address. */
 
@@ -46,7 +47,7 @@ export const loadMe = () =>
   })
 
 export type Stage = 'brief' | 'plan' | 'approved'
-export type AppSummary = { id: string; name: string; slug: string | null; stage: Stage; updatedAt: string }
+export type AppSummary = { id: string; name: string; slug: string | null; stage: Stage; status: AppStatus; updatedAt: string }
 export type AppDetail = {
   id: string
   name: string

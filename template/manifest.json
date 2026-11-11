@@ -2,5 +2,6 @@
   "name": "New app",
   "theme": { "accent": "#18181B", "radius": 8, "font": "Inter" },
   "layout": "sidebar",
-  "capabilities": []
+  "capabilities": ["auth"],
+  "signIn": []
 }

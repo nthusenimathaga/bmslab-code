@@ -1,53 +1,93 @@
-import { boolean, index, integer, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core'
+import { bigint, boolean, index, integer, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core'
 
 /**
  * The sign-in tables. They live in the app's own database and belong to the SDK:
- * an app's schema re-exports them and never changes them.
+ * an app's schema re-exports them and never changes them. Better Auth reads and writes
+ * them, so the fields are the ones it documents, under its names.
  */
 
-const createdAt = () => timestamp('created_at', { withTimezone: true }).notNull().defaultNow()
+const id = () => uuid('id').primaryKey().defaultRandom()
+const at = (name: string) => timestamp(name, { withTimezone: true })
+const createdAt = () => at('created_at').notNull().defaultNow()
+const updatedAt = () => at('updated_at').notNull().defaultNow()
 
 /** Everyone who can sign in to the app: customers, staff and the owner. */
 export const authUsers = pgTable('auth_users', {
-  id: uuid('id').primaryKey().defaultRandom(),
+  id: id(),
+  /** Empty until the person gives it, for people who signed in with a code sent by SMS. */
+  name: text('name').notNull(),
+  /** Lowercase. Someone who signed in by SMS has a placeholder here, which the SDK hides. */
+  email: text('email').notNull().unique(),
+  emailVerified: boolean('email_verified').notNull().default(false),
+  image: text('image'),
   /** E.164, for people who sign in with a code sent by SMS. */
-  phone: text('phone').unique(),
-  /** Lowercase, for people who sign in with email and password. */
-  email: text('email').unique(),
-  passwordHash: text('password_hash'),
-  name: text('name'),
+  phoneNumber: text('phone_number').unique(),
+  phoneNumberVerified: boolean('phone_number_verified'),
   role: text('role').notNull().default('customer'),
-  blocked: boolean('blocked').notNull().default(false),
   createdAt: createdAt(),
-  lastSeenAt: timestamp('last_seen_at', { withTimezone: true }),
+  updatedAt: updatedAt(),
 })
-
-/** One-time codes: sign-in codes sent by SMS and password-reset codes sent by email. */
-export const authCodes = pgTable(
-  'auth_codes',
-  {
-    id: uuid('id').primaryKey().defaultRandom(),
-    /** The phone number or email address the code was sent to. */
-    destination: text('destination').notNull(),
-    purpose: text('purpose', { enum: ['sign_in', 'reset'] }).notNull(),
-    codeHash: text('code_hash').notNull(),
-    attempts: integer('attempts').notNull().default(0),
-    expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
-    createdAt: createdAt(),
-  },
-  (t) => [index('auth_codes_destination_idx').on(t.destination, t.purpose)],
-)
 
 export const authSessions = pgTable(
   'auth_sessions',
   {
-    /** SHA-256 of the session token. The token itself exists only in the person's cookie. */
-    id: text('id').primaryKey(),
+    id: id(),
     userId: uuid('user_id')
       .notNull()
       .references(() => authUsers.id, { onDelete: 'cascade' }),
-    expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+    token: text('token').notNull().unique(),
+    expiresAt: at('expires_at').notNull(),
+    ipAddress: text('ip_address'),
+    userAgent: text('user_agent'),
     createdAt: createdAt(),
+    updatedAt: updatedAt(),
   },
   (t) => [index('auth_sessions_user_idx').on(t.userId)],
 )
+
+/** One row for each way a person signs in: a password, Google or Facebook. */
+export const authAccounts = pgTable(
+  'auth_accounts',
+  {
+    id: id(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => authUsers.id, { onDelete: 'cascade' }),
+    /** "credential" for a password, otherwise the provider's name. */
+    providerId: text('provider_id').notNull(),
+    accountId: text('account_id').notNull(),
+    /** The password's hash. The password itself is never kept. */
+    password: text('password'),
+    accessToken: text('access_token'),
+    refreshToken: text('refresh_token'),
+    idToken: text('id_token'),
+    accessTokenExpiresAt: at('access_token_expires_at'),
+    refreshTokenExpiresAt: at('refresh_token_expires_at'),
+    scope: text('scope'),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [index('auth_accounts_user_idx').on(t.userId)],
+)
+
+/** One-time codes and links: sign-in codes sent by SMS, email verification and password reset. */
+export const authVerifications = pgTable(
+  'auth_verifications',
+  {
+    id: id(),
+    identifier: text('identifier').notNull(),
+    value: text('value').notNull(),
+    expiresAt: at('expires_at').notNull(),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [index('auth_verifications_identifier_idx').on(t.identifier)],
+)
+
+/** How often each address has called each sign-in route. Kept here so every pod counts together. */
+export const authRateLimits = pgTable('auth_rate_limits', {
+  id: id(),
+  key: text('key').notNull().unique(),
+  count: integer('count').notNull(),
+  lastRequest: bigint('last_request', { mode: 'number' }).notNull(),
+})

@@ -1,5 +1,5 @@
 {
-  "name": "@platform/sdk",
+  "name": "@bmslab/sdk",
   "private": true,
   "type": "module",
   "exports": {
@@ -12,6 +12,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "better-auth": "^1.7.14",
     "drizzle-orm": "^0.45.4",
     "fastify": "^5.12.8",
     "pg": "^8.23.1",

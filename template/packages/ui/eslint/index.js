@@ -152,7 +152,7 @@ export function kitConfig(appRoot = '') {
           'error',
           {
             patterns: [
-              { group: ['@platform/sdk', '@platform/sdk/*'], message: 'The SDK is for the server. The web app calls its own /api routes.' },
+              { group: ['@bmslab/sdk', '@bmslab/sdk/*'], message: 'The SDK is for the server. The web app calls its own /api routes.' },
               { group: ['*.css', '!@app/ui/app.css'], message: 'Apps add no stylesheets. Styling comes from @app/ui.' },
               { group: ['@app/server', '@app/server/*', '@app/schema', '@app/schema/*'], message: 'The web app shares code with the server only through @app/shared.' },
             ],
@@ -178,7 +178,7 @@ export function kitConfig(appRoot = '') {
           'error',
           {
             selector: "MemberExpression[object.name='process'][property.name='env']",
-            message: 'Settings reach the app through @platform/sdk, not process.env.',
+            message: 'Settings reach the app through @bmslab/sdk, not process.env.',
           },
         ],
       },

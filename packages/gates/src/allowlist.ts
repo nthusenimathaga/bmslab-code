@@ -9,7 +9,7 @@ export const allowedPackages = new Set([
   '@app/shared',
   '@app/ui',
   '@app/web',
-  '@platform/sdk',
+  '@bmslab/sdk',
 
   // Web.
   'react',

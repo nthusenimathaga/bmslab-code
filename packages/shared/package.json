@@ -5,7 +5,8 @@
   "exports": {
     ".": "./src/index.ts",
     "./brief": "./src/brief.ts",
-    "./studio": "./src/studio.ts"
+    "./studio": "./src/studio.ts",
+    "./workspace": "./src/workspace.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit"

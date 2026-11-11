@@ -1,5 +1,6 @@
 import { sql } from 'drizzle-orm'
 import type { FastifyInstance } from 'fastify'
+import { auth } from './auth'
 import { db } from './db'
 
 /** The app's API. The platform's runner registers this and serves the web app beside it. */
@@ -9,4 +10,6 @@ export default async function routes(app: FastifyInstance) {
     await db.execute(sql`select 1`)
     return { ok: true }
   })
+
+  await app.register(auth.routes)
 }

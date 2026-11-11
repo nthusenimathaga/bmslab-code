@@ -11,7 +11,7 @@
   },
   "dependencies": {
     "@bms/app-runner": "workspace:*",
-    "@platform/sdk": "workspace:*",
+    "@bmslab/sdk": "workspace:*",
     "esbuild": "^0.28.2",
     "pg": "^8.23.1",
     "tsx": "^4.23.15"

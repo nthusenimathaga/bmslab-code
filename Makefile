@@ -1,5 +1,5 @@
 # BMS Lab. Local: `make up`. Real servers: `make deploy ENV=prod`.
-.PHONY: up down reset deploy trust status logs check e2e gates gallery invite mail
+.PHONY: up down reset deploy trust status logs check e2e gates gallery invite mail builds build-log
 
 up:        ## Create or start the local cluster, build images and deploy
 	./scripts/local-up.sh
@@ -40,6 +40,12 @@ OPS = kubectl --context k3d-bmslab -n bmslab exec deployment/api -- node api/ops
 
 invite:    ## Create an invite code: make invite EMAIL=lerato@example.co.za BUSINESS="Lerato's Hair Studio"
 	$(OPS) invite:create $(if $(EMAIL),--email "$(EMAIL)") $(if $(BUSINESS),--business "$(BUSINESS)")
+
+builds:    ## List the build sandboxes that are running
+	kubectl --context k3d-bmslab -n bmslab-sandbox get pods
+
+build-log: ## Tail the build sandbox that is running
+	kubectl --context k3d-bmslab -n bmslab-sandbox logs -f -l app=sandbox -c runner --tail=200
 
 mail:      ## Show the newest email the platform sent to an address: make mail TO=lerato@example.co.za
 	$(OPS) mail:last "$(TO)"

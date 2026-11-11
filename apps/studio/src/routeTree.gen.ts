@@ -16,6 +16,8 @@ import { Route as AppIndexRouteImport } from './routes/_app.index'
 import { Route as AppAccountRouteImport } from './routes/_app.account'
 import { Route as AppNewRouteImport } from './routes/_app.new'
 import { Route as AppTeamRouteImport } from './routes/_app.team'
+import { Route as AppAppsAppIdIndexRouteImport } from './routes/_app.apps.$appId.index'
+import { Route as AppAppsAppIdHistoryRouteImport } from './routes/_app.apps.$appId.history'
 import { Route as AppAppsAppIdPlanRouteImport } from './routes/_app.apps.$appId.plan'
 import { Route as AppAppsAppIdBriefIndexRouteImport } from './routes/_app.apps.$appId.brief.index'
 import { Route as AppAppsAppIdBriefChatRouteImport } from './routes/_app.apps.$appId.brief.chat'
@@ -55,6 +57,16 @@ const AppTeamRoute = AppTeamRouteImport.update({
   path: '/team',
   getParentRoute: () => AppRoute,
 } as any)
+const AppAppsAppIdIndexRoute = AppAppsAppIdIndexRouteImport.update({
+  id: '/apps/$appId/',
+  path: '/apps/$appId/',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppAppsAppIdHistoryRoute = AppAppsAppIdHistoryRouteImport.update({
+  id: '/apps/$appId/history',
+  path: '/apps/$appId/history',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppAppsAppIdPlanRoute = AppAppsAppIdPlanRouteImport.update({
   id: '/apps/$appId/plan',
   path: '/apps/$appId/plan',
@@ -83,7 +95,9 @@ export interface FileRoutesByFullPath {
   '/account': typeof AppAccountRoute
   '/new': typeof AppNewRoute
   '/team': typeof AppTeamRoute
+  '/apps/$appId/history': typeof AppAppsAppIdHistoryRoute
   '/apps/$appId/plan': typeof AppAppsAppIdPlanRoute
+  '/apps/$appId/': typeof AppAppsAppIdIndexRoute
   '/apps/$appId/brief/chat': typeof AppAppsAppIdBriefChatRoute
   '/apps/$appId/brief/guided': typeof AppAppsAppIdBriefGuidedRoute
   '/apps/$appId/brief/': typeof AppAppsAppIdBriefIndexRoute
@@ -95,7 +109,9 @@ export interface FileRoutesByTo {
   '/new': typeof AppNewRoute
   '/team': typeof AppTeamRoute
   '/': typeof AppIndexRoute
+  '/apps/$appId/history': typeof AppAppsAppIdHistoryRoute
   '/apps/$appId/plan': typeof AppAppsAppIdPlanRoute
+  '/apps/$appId': typeof AppAppsAppIdIndexRoute
   '/apps/$appId/brief/chat': typeof AppAppsAppIdBriefChatRoute
   '/apps/$appId/brief/guided': typeof AppAppsAppIdBriefGuidedRoute
   '/apps/$appId/brief': typeof AppAppsAppIdBriefIndexRoute
@@ -109,7 +125,9 @@ export interface FileRoutesById {
   '/_app/new': typeof AppNewRoute
   '/_app/team': typeof AppTeamRoute
   '/_app/': typeof AppIndexRoute
+  '/_app/apps/$appId/history': typeof AppAppsAppIdHistoryRoute
   '/_app/apps/$appId/plan': typeof AppAppsAppIdPlanRoute
+  '/_app/apps/$appId/': typeof AppAppsAppIdIndexRoute
   '/_app/apps/$appId/brief/chat': typeof AppAppsAppIdBriefChatRoute
   '/_app/apps/$appId/brief/guided': typeof AppAppsAppIdBriefGuidedRoute
   '/_app/apps/$appId/brief/': typeof AppAppsAppIdBriefIndexRoute
@@ -123,7 +141,9 @@ export interface FileRouteTypes {
     | '/account'
     | '/new'
     | '/team'
+    | '/apps/$appId/history'
     | '/apps/$appId/plan'
+    | '/apps/$appId/'
     | '/apps/$appId/brief/chat'
     | '/apps/$appId/brief/guided'
     | '/apps/$appId/brief/'
@@ -135,7 +155,9 @@ export interface FileRouteTypes {
     | '/new'
     | '/team'
     | '/'
+    | '/apps/$appId/history'
     | '/apps/$appId/plan'
+    | '/apps/$appId'
     | '/apps/$appId/brief/chat'
     | '/apps/$appId/brief/guided'
     | '/apps/$appId/brief'
@@ -148,7 +170,9 @@ export interface FileRouteTypes {
     | '/_app/new'
     | '/_app/team'
     | '/_app/'
+    | '/_app/apps/$appId/history'
     | '/_app/apps/$appId/plan'
+    | '/_app/apps/$appId/'
     | '/_app/apps/$appId/brief/chat'
     | '/_app/apps/$appId/brief/guided'
     | '/_app/apps/$appId/brief/'
@@ -211,6 +235,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppTeamRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/apps/$appId/': {
+      id: '/_app/apps/$appId/'
+      path: '/apps/$appId'
+      fullPath: '/apps/$appId/'
+      preLoaderRoute: typeof AppAppsAppIdIndexRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/apps/$appId/history': {
+      id: '/_app/apps/$appId/history'
+      path: '/apps/$appId/history'
+      fullPath: '/apps/$appId/history'
+      preLoaderRoute: typeof AppAppsAppIdHistoryRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/apps/$appId/plan': {
       id: '/_app/apps/$appId/plan'
       path: '/apps/$appId/plan'
@@ -247,7 +285,9 @@ interface AppRouteChildren {
   AppNewRoute: typeof AppNewRoute
   AppTeamRoute: typeof AppTeamRoute
   AppIndexRoute: typeof AppIndexRoute
+  AppAppsAppIdHistoryRoute: typeof AppAppsAppIdHistoryRoute
   AppAppsAppIdPlanRoute: typeof AppAppsAppIdPlanRoute
+  AppAppsAppIdIndexRoute: typeof AppAppsAppIdIndexRoute
   AppAppsAppIdBriefChatRoute: typeof AppAppsAppIdBriefChatRoute
   AppAppsAppIdBriefGuidedRoute: typeof AppAppsAppIdBriefGuidedRoute
   AppAppsAppIdBriefIndexRoute: typeof AppAppsAppIdBriefIndexRoute
@@ -258,7 +298,9 @@ const AppRouteChildren: AppRouteChildren = {
   AppNewRoute: AppNewRoute,
   AppTeamRoute: AppTeamRoute,
   AppIndexRoute: AppIndexRoute,
+  AppAppsAppIdHistoryRoute: AppAppsAppIdHistoryRoute,
   AppAppsAppIdPlanRoute: AppAppsAppIdPlanRoute,
+  AppAppsAppIdIndexRoute: AppAppsAppIdIndexRoute,
   AppAppsAppIdBriefChatRoute: AppAppsAppIdBriefChatRoute,
   AppAppsAppIdBriefGuidedRoute: AppAppsAppIdBriefGuidedRoute,
   AppAppsAppIdBriefIndexRoute: AppAppsAppIdBriefIndexRoute,

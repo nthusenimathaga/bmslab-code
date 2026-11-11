@@ -1,4 +1,4 @@
-import { testApp } from '@platform/sdk/testing'
+import { testApp } from '@bmslab/sdk/testing'
 import { expect, test } from 'vitest'
 import routes from '../apps/server/src/index'
 

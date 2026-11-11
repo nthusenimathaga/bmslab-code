@@ -1,5 +1,5 @@
 import { authUsers } from '@app/schema'
-import { HttpError } from '@platform/sdk'
+import { HttpError } from '@bmslab/sdk'
 import { eq, sql } from 'drizzle-orm'
 import type { FastifyInstance } from 'fastify'
 import { z } from 'zod'

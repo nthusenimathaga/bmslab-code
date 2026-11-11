@@ -1,0 +1,621 @@
+import { GetObjectCommand, PutObjectCommand, type S3Client } from '@aws-sdk/client-s3'
+import { schema, type Db } from '@bms/db'
+import { Kube, removeSandbox, sandboxJob, sandboxNamespaceResources, sandboxState } from '@bms/orchestrator'
+import { hashToken, randomToken } from '@bms/shared'
+import { briefSchema } from '@bms/shared/brief'
+import type { AppStatus } from '@bms/shared/workspace'
+import { and, asc, desc, eq, inArray, isNull, lt, sql } from 'drizzle-orm'
+import type { FastifyBaseLogger } from 'fastify'
+import type { AppsConfig, BuildConfig } from '../../core/config'
+import type { Mailer } from '../../core/mail'
+import type { AppService } from '../apps/service'
+import { charge, creditsFor, usdFor } from '../credits/service'
+import type { Events } from './events'
+
+/**
+ * The run service. A run is one piece of work for the builder: a plan step, a change the owner
+ * asked for, a question in Plan mode, or bringing an old version back. Runs wait in a queue,
+ * one at a time per app, and each gets a sandbox of its own. Whatever a sandbox reports
+ * (a question, a pause for credits, a finished version, a failure) is decided here, by code.
+ */
+
+/** Credits a change the owner asks for in chat may use before they are asked. */
+export const CHANGE_BUDGET = 60
+/** The same for a question in Plan mode. */
+export const QUESTION_BUDGET = 10
+
+type Run = typeof schema.runs.$inferSelect
+export type Gate = NonNullable<Run['gates']>[number]
+
+/** What a sandbox says when it stops. */
+export type Outcome = { sessionId: string | null; costUsd: number } & (
+  | { kind: 'asked'; toolUseId: string; asked: schema.AskedQuestion[] }
+  | { kind: 'overran' }
+  | {
+      kind: 'finished'
+      /** What the builder said it did. */
+      summary: string
+      /** A short name for the version. */
+      label: string
+      gates: Gate[]
+      /** The commit holding the new code; null when nothing changed. */
+      commit: string | null
+    }
+  | { kind: 'failed'; summary: string; gates: Gate[] }
+)
+
+const unfinished = ['queued', 'running', 'waiting', 'paused'] as const
+
+/** The app's run that is not finished yet, if it has one. The oldest is the one being worked on. */
+export async function openRun(db: Db, appId: string): Promise<Run | null> {
+  const [run] = await db
+    .select()
+    .from(schema.runs)
+    .where(and(eq(schema.runs.appId, appId), inArray(schema.runs.status, [...unfinished])))
+    .orderBy(asc(schema.runs.createdAt))
+    .limit(1)
+  return run ?? null
+}
+
+const runStatus = { queued: 'queued', running: 'building', waiting: 'waiting', paused: 'paused' } as const
+
+/** Where an app is, for the apps list. */
+export async function appStatus(db: Db, appId: string, plan: { id: string; status: 'draft' | 'approved' } | null): Promise<AppStatus> {
+  if (plan?.status !== 'approved') return 'draft'
+  const run = await openRun(db, appId)
+  if (run) return runStatus[run.status as keyof typeof runStatus]
+  const [failed] = await db
+    .select({ key: schema.planSteps.key })
+    .from(schema.planSteps)
+    .where(and(eq(schema.planSteps.planId, plan.id), eq(schema.planSteps.status, 'failed'), eq(schema.planSteps.removed, false)))
+    .limit(1)
+  return failed ? 'attention' : 'ready'
+}
+
+export const codeKeys = {
+  /** The app's repo: every version's code as one git bundle. */
+  repo: (appId: string) => `apps/${appId}/repo.bundle`,
+  /** What a sandbox uploads before it reports: the repo with its new commit, and the built app. */
+  runRepo: (runId: string) => `runs/${runId}/repo.bundle`,
+  runBundle: (runId: string) => `runs/${runId}/bundle.tgz`,
+}
+
+export function createRunService(deps: {
+  db: Db
+  config: BuildConfig & AppsConfig
+  apps: AppService
+  events: Events
+  storage: S3Client
+  mail: Mailer
+  log: FastifyBaseLogger
+}) {
+  const { db, config, apps, events, storage, mail, log } = deps
+  const kube = new Kube()
+  const jobName = (run: Pick<Run, 'id' | 'launches'>) => `run-${run.id.slice(0, 8)}-${run.launches}`
+
+  const getObject = async (key: string): Promise<Buffer | null> => {
+    const object = await storage.send(new GetObjectCommand({ Bucket: config.S3_PLATFORM_BUCKET, Key: key })).catch((err: Error) => {
+      if (err.name === 'NoSuchKey') return null
+      throw err
+    })
+    return object?.Body ? Buffer.from(await object.Body.transformToByteArray()) : null
+  }
+  const putObject = (key: string, body: Buffer) =>
+    storage.send(new PutObjectCommand({ Bucket: config.S3_PLATFORM_BUCKET, Key: key, Body: body }))
+
+  const say = (run: Pick<Run, 'id' | 'chatId'>, kind: 'text' | 'version' | 'question' | 'failed' | 'overrun', text: string, data: Record<string, unknown> = {}) =>
+    db.insert(schema.chatMessages).values({ chatId: run.chatId, runId: run.id, role: 'assistant', kind, text, data })
+
+  async function approvedPlan(appId: string) {
+    const [plan] = await db
+      .select()
+      .from(schema.plans)
+      .where(and(eq(schema.plans.appId, appId), eq(schema.plans.status, 'approved')))
+      .orderBy(desc(schema.plans.createdAt))
+      .limit(1)
+    if (!plan) return null
+    const steps = await db
+      .select()
+      .from(schema.planSteps)
+      .where(and(eq(schema.planSteps.planId, plan.id), eq(schema.planSteps.removed, false)))
+      .orderBy(asc(schema.planSteps.position))
+    return { ...plan, steps }
+  }
+
+  const setStep = async (run: Pick<Run, 'appId' | 'stepKey'>, status: 'pending' | 'building' | 'done' | 'failed') => {
+    if (!run.stepKey) return
+    const plan = await approvedPlan(run.appId)
+    if (plan) await db.update(schema.planSteps).set({ status }).where(and(eq(schema.planSteps.planId, plan.id), eq(schema.planSteps.key, run.stepKey)))
+  }
+
+  /** The run's title: its step's name, or the start of what the owner asked. */
+  const titleOf = (run: Pick<Run, 'prompt' | 'restores'>) =>
+    run.restores ? `Restoring version ${run.restores}` : run.prompt.length > 60 ? `${run.prompt.slice(0, 57).trimEnd()}…` : run.prompt
+
+  // ---------------------------------------------------------------------------------------
+  // The queue
+
+  async function enqueue(input: {
+    appId: string
+    chatId: string
+    mode: schema.RunMode
+    prompt: string
+    budget: number
+    stepKey?: string
+    restores?: number
+    context?: schema.RunContext
+    sessionId?: string | null
+    userId: string | null
+  }) {
+    const [run] = await db
+      .insert(schema.runs)
+      .values({
+        appId: input.appId,
+        chatId: input.chatId,
+        mode: input.mode,
+        prompt: input.prompt,
+        budget: input.budget,
+        stepKey: input.stepKey,
+        restores: input.restores,
+        context: input.context ?? {},
+        sessionId: input.sessionId,
+        createdBy: input.userId,
+      })
+      .returning()
+    await db.update(schema.chats).set({ updatedAt: new Date() }).where(eq(schema.chats.id, input.chatId))
+    await events.emit(run!.appId, run!.id, 'queued', { ahead: await ahead(run!) })
+    kick()
+    return run!
+  }
+
+  /** Unfinished runs of the same app that were asked for first. */
+  async function ahead(run: Pick<Run, 'appId' | 'createdAt' | 'id'>) {
+    const [row] = await db
+      .select({ n: sql<number>`count(*)::int` })
+      .from(schema.runs)
+      .where(and(eq(schema.runs.appId, run.appId), inArray(schema.runs.status, [...unfinished]), lt(schema.runs.createdAt, run.createdAt)))
+    return row?.n ?? 0
+  }
+
+  /** Start the next plan step, if the plan has one left. */
+  async function nextStep(appId: string, chatId: string, userId: string | null) {
+    const plan = await approvedPlan(appId)
+    const step = plan?.steps.find((s) => s.status === 'pending')
+    if (!step) return null
+    return enqueue({ appId, chatId, mode: 'build', prompt: step.title, stepKey: step.key, budget: step.budget ?? step.estimate, userId })
+  }
+
+  /** Give queued runs a sandbox, oldest first, while there is room and their app is free. */
+  async function dispatch() {
+    const [busy] = await db.select({ n: sql<number>`count(*)::int` }).from(schema.runs).where(eq(schema.runs.status, 'running'))
+    let room = config.MAX_SANDBOXES - (busy?.n ?? 0)
+    if (room <= 0) return
+    const queued = await db.select().from(schema.runs).where(eq(schema.runs.status, 'queued')).orderBy(asc(schema.runs.createdAt)).limit(50)
+    for (const run of queued) {
+      if (room <= 0) return
+      // One update decides who has the app. A run that paused for the owner still holds it.
+      const claimed = await db
+        .update(schema.apps)
+        .set({ activeRunId: run.id })
+        .where(and(eq(schema.apps.id, run.appId), sql`(${schema.apps.activeRunId} is null or ${schema.apps.activeRunId} = ${run.id})`))
+        .returning({ id: schema.apps.id })
+      if (!claimed.length) continue
+      await launch(run).catch(async (err: Error) => {
+        log.error(err)
+        await fail({ ...run, status: 'running' }, 'We couldn’t start the builder. Nothing was changed; please try again.', [])
+      })
+      room--
+    }
+  }
+
+  async function launch(queued: Run) {
+    const token = randomToken()
+    const now = new Date()
+    const [run] = await db
+      .update(schema.runs)
+      .set({
+        status: 'running',
+        tokenHash: hashToken(token),
+        launches: queued.launches + 1,
+        startedAt: queued.startedAt ?? now,
+        launchedAt: now,
+      })
+      .where(and(eq(schema.runs.id, queued.id), eq(schema.runs.status, 'queued')))
+      .returning()
+    if (!run) return
+    await setStep(run, 'building')
+    // An old version on show would be using the pod's share of the namespace.
+    await apps.unview(run.appId).catch((err: unknown) => log.error(err))
+    await kube.apply(
+      sandboxJob({
+        name: jobName(run),
+        appId: run.appId,
+        image: config.SANDBOX_IMAGE,
+        scratchImage: config.SCRATCH_IMAGE,
+        deadlineSeconds: config.SANDBOX_MINUTES * 60,
+        env: {
+          RUN_API_URL: config.SANDBOX_API_URL,
+          RUN_TOKEN: token,
+          MODEL_URL: config.SANDBOX_MODEL_URL,
+          REGISTRY_URL: config.SANDBOX_REGISTRY_URL,
+        },
+      }),
+    )
+    await events.emit(run.appId, run.id, 'started', { title: titleOf(run) })
+  }
+
+  /** A sandbox that ended without reporting has crashed or run out of time: its run has failed. */
+  async function reap() {
+    const running = await db
+      .select()
+      .from(schema.runs)
+      .where(and(eq(schema.runs.status, 'running'), lt(schema.runs.launchedAt, new Date(Date.now() - 30_000))))
+    for (const run of running) {
+      if ((await sandboxState(kube, jobName(run))) === 'running') continue
+      // Give a report that is on its way a moment to land.
+      await new Promise((r) => setTimeout(r, 5000))
+      await fail(run, 'The builder stopped unexpectedly. Nothing was charged and your last working version is still in place.', [])
+    }
+  }
+
+  let turning = false
+  let again = false
+  /** Run the queue now. Calls made while it is running are folded into one more pass. */
+  function kick() {
+    if (turning) {
+      again = true
+      return
+    }
+    turning = true
+    void (async () => {
+      try {
+        do {
+          again = false
+          await dispatch()
+        } while (again)
+      } catch (err) {
+        log.error(err)
+      } finally {
+        turning = false
+      }
+    })()
+  }
+
+  // ---------------------------------------------------------------------------------------
+  // What a sandbox reported
+
+  /** Take the run out of its sandbox: only the first report for a launch gets through. */
+  async function leave(run: Run, outcome: { sessionId: string | null; costUsd: number }, status: schema.RunState, more: Partial<Run> = {}) {
+    const [left] = await db
+      .update(schema.runs)
+      .set({
+        status,
+        tokenHash: null,
+        sessionId: outcome.sessionId ?? run.sessionId,
+        costMicroUsd: run.costMicroUsd + Math.round(outcome.costUsd * 1_000_000),
+        workedMs: run.workedMs + (run.launchedAt ? Date.now() - run.launchedAt.getTime() : 0),
+        finishedAt: status === 'done' || status === 'failed' ? new Date() : null,
+        ...more,
+      })
+      .where(and(eq(schema.runs.id, run.id), eq(schema.runs.status, 'running')))
+      .returning()
+    if (left) await removeSandbox(kube, jobName(run)).catch((err: unknown) => log.error(err))
+    return left ?? null
+  }
+
+  /** Let go of the app, and carry a chat's session on to its next message. */
+  async function release(run: Run) {
+    await db.update(schema.apps).set({ activeRunId: null, updatedAt: new Date() }).where(and(eq(schema.apps.id, run.appId), eq(schema.apps.activeRunId, run.id)))
+    if (!run.stepKey && !run.restores && run.sessionId) await db.update(schema.chats).set({ sessionId: run.sessionId }).where(eq(schema.chats.id, run.chatId))
+    await db.update(schema.chats).set({ updatedAt: new Date() }).where(eq(schema.chats.id, run.chatId))
+    kick()
+  }
+
+  async function workspaceOf(appId: string) {
+    const [row] = await db.select({ workspaceId: schema.apps.workspaceId, name: schema.apps.name }).from(schema.apps).where(eq(schema.apps.id, appId)).limit(1)
+    return row ?? null
+  }
+
+  /** Email the workspace's owners about something that needs them, unless they turned that off. */
+  async function tell(run: Run, event: 'question' | 'step', subject: string, text: string) {
+    const app = await workspaceOf(run.appId)
+    if (!app?.workspaceId) return
+    const owners = await db
+      .select({ id: schema.users.id, email: schema.users.email })
+      .from(schema.memberships)
+      .innerJoin(schema.users, eq(schema.users.id, schema.memberships.userId))
+      .where(and(eq(schema.memberships.workspaceId, app.workspaceId), eq(schema.memberships.role, 'owner')))
+    for (const owner of owners) {
+      const [pref] = await db
+        .select()
+        .from(schema.notificationPrefs)
+        .where(and(eq(schema.notificationPrefs.userId, owner.id), eq(schema.notificationPrefs.event, event)))
+        .limit(1)
+      if (pref && !pref.email) continue
+      await mail
+        .send({ to: owner.email, subject: `${app.name}: ${subject}`, text: `${text}\n\n${config.STUDIO_URL}/apps/${run.appId}?chat=${run.chatId}` })
+        .catch((err: unknown) => log.error(err))
+    }
+  }
+
+  async function fail(run: Run, summary: string, gates: Gate[], outcome = { sessionId: run.sessionId, costUsd: 0 }) {
+    const failed = await leave(run, outcome, 'failed', { summary, gates, charged: 0 })
+    if (!failed) return
+    await setStep(failed, 'failed')
+    const title = failed.mode === 'plan' ? 'That question couldn’t be answered' : `${titleOf(failed)} didn’t pass its checks`
+    await say(failed, 'failed', summary, { title, open: true })
+    await events.emit(failed.appId, failed.id, 'failed')
+    await release(failed)
+    if (failed.stepKey) await tell(failed, 'step', `${failed.prompt} needs attention`, summary)
+  }
+
+  async function report(run: Run, outcome: Outcome) {
+    if (outcome.kind === 'failed') return fail(run, outcome.summary, outcome.gates, outcome)
+
+    if (outcome.kind === 'asked') {
+      const waiting = await leave(run, outcome, 'waiting')
+      if (!waiting) return
+      const [question] = await db.insert(schema.questions).values({ runId: run.id, toolUseId: outcome.toolUseId, asked: outcome.asked }).returning({ id: schema.questions.id })
+      await say(waiting, 'question', outcome.asked.map((q) => q.question).join('\n'), { questionId: question!.id })
+      await events.emit(run.appId, run.id, 'question')
+      await tell(waiting, 'question', 'the builder has a question', outcome.asked.map((q) => q.question).join('\n'))
+      return
+    }
+
+    if (outcome.kind === 'overran') {
+      const paused = await leave(run, outcome, 'paused')
+      if (!paused) return
+      const used = creditsFor(paused.costMicroUsd / 1_000_000, config)
+      // Nobody knows how much more a step needs. Half of what was planned is a fair first ask.
+      const needs = Math.max(5, Math.ceil(paused.budget / 2 / 5) * 5)
+      await say(paused, 'overrun', `${titleOf(paused)} is turning out bigger than planned. I’ve paused until you decide.`, { planned: paused.budget, used, needs, choice: null })
+      await events.emit(run.appId, run.id, 'paused')
+      await tell(paused, 'question', 'a step needs more credits', `${titleOf(paused)} needs more credits than planned. Nothing more is spent until you decide.`)
+      return
+    }
+
+    // Finished. A version only counts once it is running in Test, so a deploy that fails is a failed run.
+    let version: number | null = null
+    if (outcome.commit && run.mode === 'build') {
+      try {
+        version = await saveVersion(run, outcome)
+      } catch (err) {
+        log.error(err)
+        return fail(run, `The checks passed, but the new version would not start in Test: ${(err as Error).message}`, outcome.gates, outcome)
+      }
+    }
+    const credits = creditsFor((run.costMicroUsd + Math.round(outcome.costUsd * 1_000_000)) / 1_000_000, config)
+    const done = await leave(run, outcome, 'done', { summary: outcome.summary, gates: outcome.gates, version, charged: credits })
+    if (!done) return
+    const app = await workspaceOf(run.appId)
+    if (app?.workspaceId) await charge(db, app.workspaceId, credits, { appId: run.appId, reason: titleOf(run) })
+    await setStep(done, 'done')
+    await say(done, 'text', outcome.summary, { workedMs: done.workedMs, ...(done.mode === 'plan' && { readOnly: true }) })
+    if (version) {
+      await say(done, 'version', outcome.label, { version, checks: outcome.gates.filter((g) => g.ok).length })
+      await events.emit(run.appId, run.id, 'version', { version, label: outcome.label })
+    }
+    await events.emit(run.appId, run.id, 'done')
+    await release(done)
+    // The first build carries on by itself, one step after another.
+    if (done.stepKey) await nextStep(done.appId, done.chatId, done.createdBy)
+  }
+
+  /** Make the code a sandbox uploaded the app's next version and start it in Test. */
+  async function saveVersion(run: Run, outcome: Extract<Outcome, { kind: 'finished' }>) {
+    const [repo, bundle] = await Promise.all([getObject(codeKeys.runRepo(run.id)), getObject(codeKeys.runBundle(run.id))])
+    if (!repo || !bundle) throw new Error('the sandbox did not upload its code')
+    const [last] = await db.select({ n: schema.versions.n }).from(schema.versions).where(eq(schema.versions.appId, run.appId)).orderBy(desc(schema.versions.n)).limit(1)
+    const n = (last?.n ?? 0) + 1
+    await apps.deployVersion(run.appId, n, bundle, { keepExtra: run.restores !== null })
+    await putObject(codeKeys.repo(run.appId), repo)
+    await db.insert(schema.versions).values({
+      appId: run.appId,
+      n,
+      label: outcome.label,
+      madeBy: run.restores ? 'owner' : 'builder',
+      userId: run.createdBy,
+      runId: run.id,
+      restores: run.restores,
+      checks: outcome.gates.filter((g) => g.ok).length,
+      commit: outcome.commit!,
+    })
+    return n
+  }
+
+  // ---------------------------------------------------------------------------------------
+  // What the owner decided
+
+  /** Put a run that was waiting on the owner back in the queue. */
+  async function requeue(run: Run, from: 'waiting' | 'paused', resume: schema.RunResume, more: Partial<Run> = {}) {
+    const [queued] = await db
+      .update(schema.runs)
+      .set({ status: 'queued', resume, ...more })
+      .where(and(eq(schema.runs.id, run.id), eq(schema.runs.status, from)))
+      .returning()
+    if (!queued) return false
+    await events.emit(run.appId, run.id, 'queued', { ahead: 0 })
+    kick()
+    return true
+  }
+
+  return {
+    enqueue,
+    nextStep,
+    report,
+    titleOf,
+    kick,
+
+    /** The run a sandbox's token belongs to, while that sandbox is running. */
+    async byToken(token: string) {
+      const [run] = await db
+        .select()
+        .from(schema.runs)
+        .where(and(eq(schema.runs.tokenHash, hashToken(token)), eq(schema.runs.status, 'running')))
+        .limit(1)
+      return run ?? null
+    },
+
+    /** Everything a sandbox needs to know to do its run. */
+    async spec(run: Run) {
+      const [app] = await db.select().from(schema.apps).where(eq(schema.apps.id, run.appId)).limit(1)
+      const plan = await approvedPlan(run.appId)
+      const [brief] = await db.select().from(schema.briefs).where(eq(schema.briefs.appId, run.appId)).orderBy(desc(schema.briefs.version)).limit(1)
+      const versions = await db.select().from(schema.versions).where(eq(schema.versions.appId, run.appId)).orderBy(asc(schema.versions.n))
+      const current = versions.at(-1) ?? null
+      const step = plan?.steps.find((s) => s.key === run.stepKey) ?? null
+      const restored = run.restores ? versions.find((v) => v.n === run.restores) : null
+      const spent = run.costMicroUsd / 1_000_000
+      const [session] = run.sessionId
+        ? await db.select({ micro: sql<number>`coalesce(sum(${schema.runs.costMicroUsd}), 0)::int` }).from(schema.runs).where(eq(schema.runs.sessionId, run.sessionId))
+        : []
+      return {
+        runId: run.id,
+        mode: run.mode,
+        model: run.mode === 'plan' ? config.PLAN_MODEL : config.BUILD_MODEL,
+        app: { id: run.appId, name: app!.name },
+        task: restored
+          ? ({ kind: 'restore', version: restored.n, commit: restored.commit, label: `Version ${restored.n} restored` } as const)
+          : step
+            ? ({ kind: 'step', key: step.key, title: step.title, detail: step.detail, recipe: step.recipe, n: plan!.steps.indexOf(step) + 1, of: plan!.steps.length } as const)
+            : ({ kind: run.mode === 'plan' ? 'question' : 'change', text: run.prompt } as const),
+        context: run.context,
+        sessionId: run.sessionId,
+        resume: run.resume,
+        /** What the run may still spend at the model, in US dollars. */
+        budgetUsd: Math.max(0.01, usdFor(run.budget, config) - spent),
+        /** What the run's session has cost so far, over every run that used it. */
+        sessionSpentUsd: (session?.micro ?? 0) / 1_000_000,
+        brief: brief ? briefSchema.parse(brief.data) : null,
+        plan: plan?.steps.map((s) => ({ title: s.title, detail: s.detail, status: s.status })) ?? [],
+        versions: versions.map((v) => ({ n: v.n, label: v.label })),
+        /** Whether there is code to start from: the app's repo, or this run's own work in progress. */
+        hasCode: current !== null || run.launches > 1,
+        currentSchemaSql: current ? await apps.schemaOf(run.appId, current.n) : null,
+        /** The Test database, read only, for answering questions about data. */
+        databaseUrl: run.mode === 'plan' && current ? await apps.readOnlyDatabaseUrl(run.appId) : null,
+      }
+    },
+
+    /** The code a sandbox starts from: its own work in progress if it was paused, else the app's repo. */
+    async code(run: Run) {
+      return (run.launches > 1 ? await getObject(codeKeys.runRepo(run.id)) : null) ?? (await getObject(codeKeys.repo(run.appId)))
+    },
+
+    putObject,
+    getObject,
+
+    /** Keep the entries a sandbox sends from a session's transcript. An entry sent twice is stored once. */
+    async saveTranscript(run: Run, transcript: { sessionId: string; subpath: string; entries: Record<string, unknown>[] }) {
+      if (!transcript.entries.length) return
+      await db
+        .insert(schema.agentSessions)
+        .values(
+          transcript.entries.map((entry) => ({
+            appId: run.appId,
+            sessionId: transcript.sessionId,
+            subpath: transcript.subpath,
+            uuid: typeof entry.uuid === 'string' ? entry.uuid : null,
+            entry,
+          })),
+        )
+        .onConflictDoNothing()
+    },
+
+    /** A session's entries in the order they were written. Empty when there is no such session. */
+    async transcript(run: Run, sessionId: string, subpath: string) {
+      const rows = await db
+        .select({ entry: schema.agentSessions.entry })
+        .from(schema.agentSessions)
+        .where(and(eq(schema.agentSessions.appId, run.appId), eq(schema.agentSessions.sessionId, sessionId), eq(schema.agentSessions.subpath, subpath)))
+        .orderBy(asc(schema.agentSessions.seq))
+      return rows.map((r) => r.entry)
+    },
+
+    /** The file the owner attached to this request. Null when the run has none. */
+    async attachment(run: Run) {
+      const attachment = run.context.attachment
+      if (!attachment) return null
+      const object = await storage.send(new GetObjectCommand({ Bucket: config.S3_PLATFORM_BUCKET, Key: attachment.key }))
+      return { type: attachment.type, body: Buffer.from(await object.Body!.transformToByteArray()) }
+    },
+
+    /** The owner answered the builder's question. */
+    async answer(questionId: string, appId: string, answers: Record<string, string>) {
+      const [row] = await db
+        .select({ question: schema.questions, run: schema.runs })
+        .from(schema.questions)
+        .innerJoin(schema.runs, eq(schema.runs.id, schema.questions.runId))
+        .where(and(eq(schema.questions.id, questionId), eq(schema.runs.appId, appId)))
+        .limit(1)
+      if (!row) return 'missing' as const
+      const answered = await db
+        .update(schema.questions)
+        .set({ answers, answeredAt: new Date() })
+        .where(and(eq(schema.questions.id, questionId), isNull(schema.questions.answeredAt)))
+        .returning({ id: schema.questions.id })
+      if (!answered.length) return 'answered' as const
+      await requeue(row.run, 'waiting', { kind: 'answer', toolUseId: row.question.toolUseId, answers })
+      return 'ok' as const
+    },
+
+    /** The owner chose what to do about a step that needs more credits. */
+    async decide(run: Run, message: { id: string; data: Record<string, unknown> }, choice: 'approve' | 'simple' | 'stop') {
+      if (run.status !== 'paused') return false
+      await db.update(schema.chatMessages).set({ data: { ...message.data, choice } }).where(eq(schema.chatMessages.id, message.id))
+      if (choice === 'stop') {
+        const [stopped] = await db
+          .update(schema.runs)
+          .set({ status: 'failed', summary: 'Stopped before it finished.', charged: 0, finishedAt: new Date() })
+          .where(and(eq(schema.runs.id, run.id), eq(schema.runs.status, 'paused')))
+          .returning()
+        if (!stopped) return false
+        await setStep(stopped, 'failed')
+        await say(stopped, 'failed', 'You stopped this step before it finished. Try again when you are ready; it starts from your last working version.', { title: `${titleOf(stopped)} is stopped`, open: true })
+        await events.emit(run.appId, run.id, 'failed')
+        await release(stopped)
+        return true
+      }
+      // "Keep it simple" still needs a little room to wrap up what is half done.
+      const extra = choice === 'approve' ? Number(message.data.needs) : Math.max(5, Math.ceil(run.budget * 0.15))
+      return requeue(run, 'paused', { kind: 'budget', choice }, { budget: run.budget + extra })
+    },
+
+    /** Start a failed run's work again from the last working version. */
+    async retry(run: Run, userId: string) {
+      if (run.status !== 'failed') return null
+      await db
+        .update(schema.chatMessages)
+        .set({ data: sql`${schema.chatMessages.data} || '{"open": false}'::jsonb` })
+        .where(and(eq(schema.chatMessages.runId, run.id), inArray(schema.chatMessages.kind, ['failed', 'overrun'])))
+      await setStep(run, 'pending')
+      const plan = run.stepKey ? await approvedPlan(run.appId) : null
+      const step = plan?.steps.find((s) => s.key === run.stepKey)
+      return enqueue({
+        appId: run.appId,
+        chatId: run.chatId,
+        mode: run.mode,
+        prompt: run.prompt,
+        stepKey: run.stepKey ?? undefined,
+        restores: run.restores ?? undefined,
+        context: run.context,
+        budget: step?.budget ?? run.budget,
+        userId,
+      })
+    },
+
+    /** Make sure the sandboxes' namespace exists, then keep the queue turning. */
+    async start() {
+      for (const resource of sandboxNamespaceResources(config.PLATFORM_NAMESPACE)) await kube.apply(resource)
+      const timer = setInterval(() => {
+        kick()
+        reap().catch((err: unknown) => log.error(err))
+      }, 5000)
+      kick()
+      return () => clearInterval(timer)
+    },
+  }
+}
+
+export type RunService = ReturnType<typeof createRunService>
+export { unfinished }

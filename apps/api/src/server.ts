@@ -1,18 +1,30 @@
 import { createDb, schema } from '@bms/db'
 import { eq } from 'drizzle-orm'
 import Fastify from 'fastify'
-import { accountRoutes } from './account'
-import { authRoutes } from './auth'
-import { createBriefAgent } from './brief-agent'
-import { briefRoutes } from './briefs'
-import { serverConfig } from './config'
-import { guardRequests, handleErrors, type Context } from './http'
-import { createMailer } from './mail'
-import { planRoutes } from './plans'
-import { createStorage, storageRoundTrip } from './storage'
-import { teamRoutes } from './team'
+import { appsConfig, buildConfig, serverConfig } from './core/config'
+import { guardRequests, handleErrors, type Context } from './core/http'
+import { createMailer } from './core/mail'
+import { createStorage, storageRoundTrip } from './core/storage'
+import { accountRoutes } from './features/account/routes'
+import { createAppService } from './features/apps/service'
+import { authRoutes } from './features/auth/routes'
+import { createBriefAgent } from './features/briefs/agent'
+import { briefRoutes } from './features/briefs/routes'
+import { createBriefService } from './features/briefs/service'
+import { createEvents } from './features/builds/events'
+import { workspaceRoutes } from './features/builds/routes'
+import { runApiRoutes } from './features/builds/sandbox.routes'
+import { createRunService } from './features/builds/service'
+import { createWorkspaceViews } from './features/builds/views'
+import { createWorkspaceService } from './features/builds/workspace'
+import { creditRoutes } from './features/credits/routes'
+import { planRoutes } from './features/plans/routes'
+import { createPlanService } from './features/plans/service'
+import { teamRoutes } from './features/team/routes'
+import { createTeamService } from './features/team/service'
 
 const config = serverConfig()
+const building = { ...appsConfig(), ...buildConfig() }
 const { db, pool } = createDb(config.DATABASE_URL)
 const s3 = createStorage(config)
 // Caddy is in front, so the caller's address is in X-Forwarded-For.
@@ -49,15 +61,38 @@ const context: Context = { db, config, mail: createMailer(db, config) }
 const agent = createBriefAgent(config)
 app.log.info(`briefing agent: ${config.AI_DRIVER}`)
 
+const apps = createAppService(db, building)
+const events = createEvents(db, building.DATABASE_DIRECT_URL, app.log)
+const runs = createRunService({ db, config: building, apps, events, storage: s3, mail: context.mail, log: app.log })
+const team = createTeamService(context)
+const briefs = createBriefService({ db, agent, storage: s3, bucket: config.S3_PLATFORM_BUCKET })
+const plans = createPlanService({ db, agent, apps, runs })
+const workspace = createWorkspaceService({ db, runs, apps, storage: s3, bucket: config.S3_PLATFORM_BUCKET })
+const views = createWorkspaceViews({ db, runs, apps })
+
 handleErrors(app)
 guardRequests(app, context)
 authRoutes(app, context)
 accountRoutes(app, context)
-teamRoutes(app, context)
-briefRoutes(app, context, { agent, storage: s3, bucket: config.S3_PLATFORM_BUCKET })
-planRoutes(app, context, { agent })
+creditRoutes(app, context)
+teamRoutes(app, team)
+briefRoutes(app, briefs)
+planRoutes(app, plans)
+workspaceRoutes(app, context, { workspace, views, events })
+runApiRoutes(app, { runs, events })
+
+let stopQueue = () => {}
+runs
+  .start()
+  .then((stop) => (stopQueue = stop))
+  .catch((err) => {
+    app.log.error(err)
+    process.exit(1)
+  })
 
 async function shutdown() {
+  stopQueue()
+  await events.close()
   await app.close()
   await pool.end()
   process.exit(0)

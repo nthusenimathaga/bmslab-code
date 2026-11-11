@@ -1,0 +1,169 @@
+import { randomUUID } from 'node:crypto'
+import { GetObjectCommand, PutObjectCommand, type S3Client } from '@aws-sdk/client-s3'
+import { schema, type Db } from '@bms/db'
+import { newId } from '@bms/shared'
+import { briefSchema, emptyBrief, type Brief, type BriefMessage } from '@bms/shared/brief'
+import { and, desc, eq } from 'drizzle-orm'
+import type { FastifyBaseLogger } from 'fastify'
+import { refuse, type Member } from '../../core/http'
+import { appStatus } from '../builds/service'
+import type { BriefAgent } from './agent'
+
+/**
+ * Apps and their briefs. An app starts as a draft with an empty brief; the conversation (as a chat
+ * or one question at a time) and the summary page's Edit all write to that same brief until a plan is approved.
+ */
+
+export const MAX_ATTACHMENT_BYTES = 10 * 1024 * 1024
+export const attachmentTypes = ['image/jpeg', 'image/png', 'image/gif', 'image/webp', 'application/pdf']
+
+type Tx = Parameters<Parameters<Db['transaction']>[0]>[0]
+
+/** An app in the person's current workspace, or a 404. */
+export async function findApp(db: Db, viewer: Member, appId: string) {
+  const [app] = await db
+    .select()
+    .from(schema.apps)
+    .where(and(eq(schema.apps.id, appId), eq(schema.apps.workspaceId, viewer.workspace.id)))
+    .limit(1)
+  if (!app) throw refuse(404, 'not_found', 'We can’t find that app.')
+  return app
+}
+
+export async function latestBrief(db: Db | Tx, appId: string) {
+  const [brief] = await db.select().from(schema.briefs).where(eq(schema.briefs.appId, appId)).orderBy(desc(schema.briefs.version)).limit(1)
+  if (!brief) throw refuse(404, 'not_found', 'That app has no brief.')
+  return { ...brief, data: briefSchema.parse(brief.data), messages: brief.messages as BriefMessage[] }
+}
+
+export async function latestPlan(db: Db | Tx, appId: string) {
+  const [plan] = await db.select().from(schema.plans).where(eq(schema.plans.appId, appId)).orderBy(desc(schema.plans.createdAt)).limit(1)
+  return plan ?? null
+}
+
+/** Where an app is on the way from brief to build. */
+const stage = (plan: { status: 'draft' | 'approved' } | null) => (plan ? (plan.status === 'approved' ? 'approved' : 'plan') : 'brief')
+
+export function createBriefService(deps: { db: Db; agent: BriefAgent; storage: S3Client; bucket: string }) {
+  const { db } = deps
+
+  /** The brief as it can still be changed, or a refusal once its plan is approved. */
+  async function openBrief(viewer: Member, appId: string) {
+    await findApp(db, viewer, appId)
+    const brief = await latestBrief(db, appId)
+    if (brief.lockedAt) throw refuse(409, 'locked', 'This brief is locked because its plan was approved.')
+    return brief
+  }
+
+  /** Save a changed brief. A plan drafted from the old one no longer matches, so it goes. */
+  async function saveBrief(appId: string, briefId: string, data: Brief, messages?: BriefMessage[]) {
+    const checked = briefSchema.parse(data)
+    await db.transaction(async (tx) => {
+      await tx
+        .update(schema.briefs)
+        .set({ data: checked, ...(messages && { messages }), updatedAt: new Date() })
+        .where(eq(schema.briefs.id, briefId))
+      await tx.delete(schema.plans).where(and(eq(schema.plans.appId, appId), eq(schema.plans.status, 'draft')))
+      await tx
+        .update(schema.apps)
+        .set({ ...(checked.appName && { name: checked.appName }), updatedAt: new Date() })
+        .where(eq(schema.apps.id, appId))
+    })
+    return checked
+  }
+
+  return {
+    /** The workspace's apps, the one changed last first. */
+    async list(viewer: Member) {
+      const apps = await db.select().from(schema.apps).where(eq(schema.apps.workspaceId, viewer.workspace.id)).orderBy(desc(schema.apps.updatedAt))
+      return Promise.all(
+        apps.map(async (a) => {
+          const plan = await latestPlan(db, a.id)
+          return { id: a.id, name: a.name, slug: a.slug, stage: stage(plan), status: await appStatus(db, a.id, plan), updatedAt: a.updatedAt }
+        }),
+      )
+    },
+
+    /** Start an app: a draft with an empty brief. */
+    async create(viewer: Member) {
+      const { workspace, user } = viewer
+      const id = newId()
+      await db.transaction(async (tx) => {
+        await tx.insert(schema.apps).values({ id, name: 'New app', workspaceId: workspace.id, createdBy: user.id })
+        await tx.insert(schema.briefs).values({
+          appId: id,
+          version: 1,
+          data: emptyBrief({ name: workspace.name, type: workspace.businessType, town: workspace.town }),
+        })
+      })
+      return { id }
+    },
+
+    /** An app with its brief and the briefing conversation so far. */
+    async get(viewer: Member, appId: string) {
+      const found = await findApp(db, viewer, appId)
+      const [brief, plan] = await Promise.all([latestBrief(db, found.id), latestPlan(db, found.id)])
+      return {
+        id: found.id,
+        name: found.name,
+        stage: stage(plan),
+        canEdit: viewer.role !== 'viewer',
+        brief: { data: brief.data, messages: brief.messages, locked: brief.lockedAt !== null },
+      }
+    },
+
+    /** One turn of the briefing chat: the owner says something, the agent updates the brief and answers. */
+    async say(
+      viewer: Member,
+      appId: string,
+      said: { text: string; guided?: boolean; attachment?: NonNullable<BriefMessage['attachment']> },
+      log: FastifyBaseLogger,
+    ) {
+      const brief = await openBrief(viewer, appId)
+      if (said.attachment && !said.attachment.key.startsWith(`briefs/${brief.appId}/`)) {
+        throw refuse(400, 'invalid', 'That file does not belong to this app.')
+      }
+
+      const message: BriefMessage = { role: 'user', text: said.text, ...(said.attachment && { attachment: said.attachment }) }
+      const turn = await deps.agent
+        .turn({
+          brief: brief.data,
+          history: brief.messages,
+          message,
+          guided: said.guided,
+          loadAttachment: async (key) => {
+            const object = await deps.storage.send(new GetObjectCommand({ Bucket: deps.bucket, Key: key }))
+            return Buffer.from(await object.Body!.transformToByteArray())
+          },
+        })
+        .catch((err: unknown) => {
+          // The model is unreachable, out of quota or misconfigured. Nothing was saved; the owner can send again.
+          log.error(err)
+          throw refuse(503, 'assistant_down', 'Our assistant can’t answer right now. Nothing was lost: please send that again in a minute.')
+        })
+      const messages = [...brief.messages, message, turn.reply]
+      const data = await saveBrief(brief.appId, brief.id, turn.brief, messages)
+      return { data, messages }
+    },
+
+    /** Keep a photo of a price list or an old form for the briefing agent, and say where it was put. */
+    async attach(viewer: Member, appId: string, type: string, body: unknown) {
+      const brief = await openBrief(viewer, appId)
+      if (!attachmentTypes.includes(type) || !Buffer.isBuffer(body)) {
+        throw refuse(415, 'bad_file', 'Attach an image or a PDF, up to 10 MB.')
+      }
+      const key = `briefs/${brief.appId}/${randomUUID()}`
+      await deps.storage.send(new PutObjectCommand({ Bucket: deps.bucket, Key: key, Body: body, ContentType: type }))
+      return key
+    },
+
+    /** Edit on the summary page. */
+    async edit(viewer: Member, appId: string, data: Brief) {
+      const brief = await openBrief(viewer, appId)
+      // The business comes from the workspace, not from this form.
+      return { data: await saveBrief(brief.appId, brief.id, { ...data, business: brief.data.business }) }
+    },
+  }
+}
+
+export type BriefService = ReturnType<typeof createBriefService>

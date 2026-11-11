@@ -3,8 +3,8 @@ import { parseArgs } from 'node:util'
 import { createDb, schema } from '@bms/db'
 import { newInviteCode } from '@bms/shared'
 import { desc, eq } from 'drizzle-orm'
-import { createAppService } from './apps'
-import { appsConfig } from './config'
+import { appsConfig } from './core/config'
+import { createAppService } from './features/apps/service'
 
 /**
  * Operator commands, run inside the API pod until the admin console drives the same code:
@@ -23,7 +23,8 @@ const usage = `Usage:
   app:create <name> --name "<business name>" [--owner <phone or email>]...
   app:deploy <name>            reads the bundle (.tgz) from standard input
   app:messages <name> [--limit <n>]
-  app:delete <name>`
+  app:delete <name>
+  run:events <app id> [--limit <n>]   what an app's builds reported, newest first`
 
 async function main() {
   const { positionals, values } = parseArgs({
@@ -91,6 +92,13 @@ async function main() {
       'app:deploy': async () => apps.deploy(need(), await buffer(process.stdin)),
       'app:messages': () => apps.messages(need(), Number(values.limit ?? 20)),
       'app:delete': () => apps.delete(need()),
+      'run:events': () =>
+        db
+          .select({ runId: schema.runEvents.runId, type: schema.runEvents.type, data: schema.runEvents.data, at: schema.runEvents.createdAt })
+          .from(schema.runEvents)
+          .where(eq(schema.runEvents.appId, need()))
+          .orderBy(desc(schema.runEvents.id))
+          .limit(Number(values.limit ?? 50)),
     }
     const run = commands[command]
     if (!run) throw new Error(usage)

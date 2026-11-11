@@ -1,3 +1,4 @@
+import { randomInt } from 'node:crypto'
 import Fastify, { type FastifyInstance } from 'fastify'
 import { gateway } from './gateway'
 
@@ -19,16 +20,18 @@ export type TestResponse<T = unknown> = { status: number; body: T }
 
 /**
  * Start the app's routes in memory and call them like a browser would.
- * Each test app keeps its own cookies, so two of them act as two different people.
+ * Each test app keeps its own cookies and calls from its own address, so two of them act as
+ * two different people, and sign-in's rate limits count them apart.
  */
 export async function testApp(routes: (app: FastifyInstance) => Promise<void>) {
   const app = Fastify()
   await app.register(routes)
   await app.ready()
   let cookie = ''
+  const remoteAddress = `10.${randomInt(256)}.${randomInt(256)}.${randomInt(1, 255)}`
 
   async function request<T = unknown>(method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE', url: string, body?: object) {
-    const res = await app.inject({ method, url, payload: body, headers: cookie ? { cookie } : {} })
+    const res = await app.inject({ method, url, payload: body, headers: cookie ? { cookie } : {}, remoteAddress })
     const set = res.headers['set-cookie']
     if (set) cookie = (Array.isArray(set) ? set[0]! : set).split(';')[0]!
     // Most answers are JSON; an empty or plain-text answer is passed through as it is.
