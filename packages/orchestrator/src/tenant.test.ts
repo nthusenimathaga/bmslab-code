@@ -77,3 +77,26 @@ describe('workloadResources', () => {
     expect(at(alias, 'spec.externalName')).toBe('test.app-abc123.svc.cluster.local')
   })
 })
+
+describe('a Live workload', () => {
+  const live = { appId: 'abc123', slug: 'salon', env: 'live' as const, version: 3, image: 'bmslab/app-runner:dev', platformNamespace: 'bmslab' }
+
+  it('carries the labels Sablier finds it by, so it can sleep and be woken', () => {
+    const resources = workloadResources(live)
+    expect(resources).toHaveLength(2)
+    expect(resources[0]?.metadata.labels).toEqual({ app: 'live', 'sablierapp.dev/enable': 'true', 'sablierapp.dev/group': 'app-abc123' })
+    // The pod's own labels stay as they were: the Service selects on them.
+    expect(at(resources[0], 'spec.template.metadata.labels')).toEqual({ app: 'live' })
+  })
+
+  it('is left alone by Sablier while the owner has it paused', () => {
+    const [deployment] = workloadResources({ ...live, stopped: true })
+    expect(deployment?.metadata.labels).toEqual({ app: 'live' })
+    expect(at(deployment, 'spec.replicas')).toBe(0)
+  })
+
+  it('starts a fresh pod when asked to, by changing the pod’s description', () => {
+    const [deployment] = workloadResources({ ...live, restart: '2026-11-11T12:00:00Z' })
+    expect(at(deployment, 'spec.template.metadata.annotations')).toEqual({ 'bmslab.co.za/restart': '2026-11-11T12:00:00Z' })
+  })
+})

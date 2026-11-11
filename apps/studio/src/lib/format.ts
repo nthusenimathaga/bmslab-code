@@ -30,6 +30,8 @@ export const statusDot: Record<AppStatus, string> = {
   paused: 'dot orange',
   attention: 'dot orange',
   ready: 'dot green',
+  review: 'dot orange',
+  live: 'dot green',
 }
 
 /** "412 KB", "2.4 MB", "1 GB". */

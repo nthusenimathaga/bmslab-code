@@ -46,21 +46,23 @@ export async function currentColumnTypes(dbUrl: string): Promise<ColumnTypes> {
 }
 
 /**
- * Ask pg-schema-diff for the statements that bring the database at fromUrl to schemaSql.
- * It validates the plan on a temporary database it creates on the same server.
+ * Ask pg-schema-diff for the statements that bring the database at fromUrl to schemaSql, or to
+ * the schema another database has now. It validates the plan on a temporary database it
+ * creates on the same server.
  */
-export async function planMigration(options: {
-  fromUrl: string
-  schemaSql: string
-  /** Path to the pg-schema-diff binary. Defaults to the one on PATH. */
-  bin?: string
-}): Promise<PlannedStatement[]> {
+export async function planMigration(
+  options: {
+    fromUrl: string
+    /** Path to the pg-schema-diff binary. Defaults to the one on PATH. */
+    bin?: string
+  } & ({ schemaSql: string } | { toUrl: string }),
+): Promise<PlannedStatement[]> {
   const dir = await mkdtemp(join(tmpdir(), 'schema-'))
   try {
-    await writeFile(join(dir, 'schema.sql'), options.schemaSql)
+    if ('schemaSql' in options) await writeFile(join(dir, 'schema.sql'), options.schemaSql)
     const result = await exec(
       options.bin ?? 'pg-schema-diff',
-      ['plan', '--from-dsn', options.fromUrl, '--to-dir', dir, '--output-format', 'json'],
+      ['plan', '--from-dsn', options.fromUrl, ...('schemaSql' in options ? ['--to-dir', dir] : ['--to-dsn', options.toUrl]), '--output-format', 'json'],
       { cwd: dir },
     )
     if (result.code !== 0) throw new Error(`pg-schema-diff could not plan the change:\n${result.output}`)
@@ -192,4 +194,10 @@ export function refused(plan: ClassifiedStatement[]): ClassifiedStatement[] {
 export function describePlan(plan: ClassifiedStatement[]): string {
   if (plan.length === 0) return 'No schema changes.'
   return plan.map((s) => `${s.class.padEnd(11)} ${flat(s.ddl).slice(0, 110)}\n            ${s.reason}`).join('\n')
+}
+
+/** The table a statement changes, where it names one. */
+export function tableOf(ddl: string): string | null {
+  const text = flat(ddl)
+  return (alterTable.exec(text)?.[1] ?? createIndex.exec(text)?.[3] ?? createTable.exec(text)?.[1] ?? /^DROP TABLE (?:"?public"?\.)?"?([A-Za-z_][\w$]*)"?/i.exec(text)?.[1]) || null
 }

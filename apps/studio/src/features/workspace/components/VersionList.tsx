@@ -35,6 +35,7 @@ export function VersionList({
                 {v.label}
               </button>
               {v.current && <span className="tag">Current</span>}
+              {v.live && <span className="tag live">Live</span>}
             </span>
             <small>
               {when(v.at)} · {v.madeBy === 'owner' ? 'you' : 'builder'}

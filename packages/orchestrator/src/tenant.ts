@@ -137,6 +137,8 @@ export type Workload = {
   platformNamespace: string
   /** True while the owner has the app paused: everything stays in place, with no pod. */
   stopped?: boolean
+  /** Changing this starts a fresh pod on the same version, which is how a pod picks up new settings. */
+  restart?: string
 }
 
 /** The Secret holding an environment's settings. Its values reach the pod as environment variables. */
@@ -149,7 +151,7 @@ export function settingsSecret(appId: string, env: Env, settings: Record<string,
   }
 }
 
-/** One environment's pod, its Service, and the name the edge finds it by. */
+/** One environment's pod and its Service, and for Test the name the edge finds it by. Live's route names its Service outright. */
 export function workloadResources(w: Workload): Resource[] {
   const namespace = namespaceOf(w.appId)
   const labels = { app: w.env }
@@ -157,12 +159,14 @@ export function workloadResources(w: Workload): Resource[] {
     {
       apiVersion: 'apps/v1',
       kind: 'Deployment',
-      metadata: { name: w.env, namespace, labels },
+      // A Live pod sleeps when nobody has called it for a while and wakes on the next call:
+      // Sablier, which the edge asks before it passes a request on, finds it by these labels.
+      metadata: { name: w.env, namespace, labels: w.env === 'live' && !w.stopped ? { ...labels, ...sleeps(w.appId) } : labels },
       spec: {
         replicas: w.stopped ? 0 : 1,
         selector: { matchLabels: labels },
         template: {
-          metadata: { labels },
+          metadata: { labels, ...(w.restart && { annotations: { 'bmslab.co.za/restart': w.restart } }) },
           spec: {
             // gVisor in production; the normal runtime on a local cluster.
             runtimeClassName: 'sandboxed',
@@ -210,24 +214,27 @@ export function workloadResources(w: Workload): Resource[] {
       metadata: { name: w.env, namespace, labels },
       spec: { selector: labels, ports: [{ port: APP_PORT }] },
     },
-    edgeAlias(w),
+    ...(w.env === 'test' ? [edgeAlias(w)] : []),
   ]
 }
 
+/** The name the edge gives Sablier for an app's Live pod. */
+export const sleepGroup = (appId: string) => `app-${appId}`
+const sleeps = (appId: string) => ({ 'sablierapp.dev/enable': 'true', 'sablierapp.dev/group': sleepGroup(appId) })
+
+/** Where the edge reaches an app's Live pod. */
+export const liveUpstream = (appId: string) => `live.${namespaceOf(appId)}.svc.cluster.local:${APP_PORT}`
+
 /**
- * A name in the platform namespace that points at the app's Service, so the edge can route
+ * A name in the platform namespace that points at the app's Test Service, so the edge can route
  * salon.preview.<domain> to preview-salon without knowing the app's ID.
  */
-function edgeAlias(w: Pick<Workload, 'appId' | 'slug' | 'env' | 'platformNamespace'>): Resource {
+function edgeAlias(w: Pick<Workload, 'appId' | 'slug' | 'platformNamespace'>): Resource {
   return {
     apiVersion: 'v1',
     kind: 'Service',
-    metadata: {
-      name: `${w.env === 'test' ? 'preview' : 'live'}-${w.slug}`,
-      namespace: w.platformNamespace,
-      labels: { 'bmslab.co.za/app': w.appId },
-    },
-    spec: { type: 'ExternalName', externalName: `${w.env}.${namespaceOf(w.appId)}.svc.cluster.local` },
+    metadata: { name: `preview-${w.slug}`, namespace: w.platformNamespace, labels: { 'bmslab.co.za/app': w.appId } },
+    spec: { type: 'ExternalName', externalName: `test.${namespaceOf(w.appId)}.svc.cluster.local` },
   }
 }
 
@@ -262,7 +269,22 @@ export async function runWorkload(kube: Kube, w: Workload, timeoutMs = 180_000) 
   throw new Error(`The ${w.env} pod of app ${w.appId} did not become ready in ${timeoutMs / 1000}s`)
 }
 
-/** Whether an environment's pod is up: running, starting, or stopped (paused, or never started). */
+/**
+ * Watch a pod that has just taken over for a little while. False if it stops answering its
+ * health check in that time, which is what a version that crashes under real use does.
+ */
+export async function staysUp(kube: Kube, appId: string, env: Env, forMs: number) {
+  const deployment = { apiVersion: 'apps/v1', kind: 'Deployment', metadata: { name: env, namespace: namespaceOf(appId) } }
+  for (const until = Date.now() + forMs; Date.now() < until; await sleep(2000)) {
+    const now = await kube.get<DeploymentStatus & { spec?: { replicas?: number } }>(deployment)
+    // Asleep is not down: nobody called it, so it was stopped on purpose.
+    if (now?.spec?.replicas === 0) return true
+    if (!now?.status?.availableReplicas) return false
+  }
+  return true
+}
+
+/** Whether an environment's pod is up: running, starting, or stopped (paused, asleep, or never started). */
 export async function workloadState(kube: Kube, appId: string, env: Env): Promise<'running' | 'starting' | 'stopped'> {
   const now = await kube.get<DeploymentStatus & { spec?: { replicas?: number } }>({
     apiVersion: 'apps/v1',
@@ -275,7 +297,7 @@ export async function workloadState(kube: Kube, appId: string, env: Env): Promis
 
 /** Remove everything the app has in Kubernetes and wait until the namespace is gone. */
 export async function deleteTenant(kube: Kube, app: { appId: string; slug: string; platformNamespace: string }) {
-  for (const env of ['test', 'live'] as const) await kube.delete(edgeAlias({ ...app, env }))
+  await kube.delete(edgeAlias(app))
   const namespace = { apiVersion: 'v1', kind: 'Namespace', metadata: { name: namespaceOf(app.appId) } }
   await kube.delete(namespace)
   for (let i = 0; i < 120 && (await kube.get(namespace)); i++) await sleep(1000)

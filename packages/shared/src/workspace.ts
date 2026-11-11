@@ -16,6 +16,8 @@ export type AppStatus =
   | 'paused' // a step needs more credits
   | 'attention' // a step failed its checks twice
   | 'ready' // built; nothing running
+  | 'review' // submitted; someone at BMS Lab is looking
+  | 'live' // published
 
 export const appStatusLabel: Record<AppStatus, string> = {
   draft: 'Draft',
@@ -25,6 +27,8 @@ export const appStatusLabel: Record<AppStatus, string> = {
   paused: 'Needs more credits',
   attention: 'Needs attention',
   ready: 'In Test',
+  review: 'In review',
+  live: 'Live',
 }
 
 export type Attachment = { key: string; name: string; type: string }
@@ -141,8 +145,11 @@ export type WorkspaceView = {
   version: number | null
   /** Whether this person last looked at Test or Live. */
   env: 'test' | 'live'
-  /** The published app: where it is served, and the version it runs, null until something is published. */
-  live: { url: string; version: number | null; paused: boolean }
+  /**
+   * The published app: where it is served, the version it runs (null until something is
+   * published), the version Roll back would return to, and the release that is under way.
+   */
+  live: { url: string; version: number | null; paused: boolean; previous: number | null; release: 'review' | 'rolling' | null }
   plan: PlanProgress | null
   chats: ChatSummary[]
   /** The app's unfinished run, in whichever chat it belongs to. */
@@ -159,6 +166,8 @@ export type VersionSummary = {
   checks: number
   at: string
   current: boolean
+  /** The version Live runs now. */
+  live: boolean
 }
 
 /** One check of a run, for "See details". */

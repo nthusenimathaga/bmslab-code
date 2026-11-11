@@ -33,6 +33,8 @@ export const users = pgTable('users', {
   name: text('name'),
   /** E.164, such as +27825550142. */
   phone: text('phone'),
+  /** One of the BMS Lab team: may review what owners publish. Set by an operator command. */
+  operator: boolean('operator').notNull().default(false),
   createdAt: createdAt(),
 })
 
@@ -203,6 +205,10 @@ export const apps = pgTable(
     businessName: text('business_name'),
     /** Set while the owner has the Live app paused. Its data is kept and its pod is stopped. */
     pausedAt: at('paused_at'),
+    /** The address customers are sent to: one of the app's verified domains. Empty means its own bmslab address. */
+    primaryHost: text('primary_host'),
+    /** Set when the owner deleted the app. It is offline from then on, and purged 30 days later. */
+    deletedAt: at('deleted_at'),
     /**
      * The run that is building this app now. Claimed in one update that only succeeds while it
      * is empty, so two runs can never work on the same app at once.
@@ -232,9 +238,99 @@ export const appEnvs = pgTable(
     version: integer('version'),
     /** That version's manifest.json, which the dashboard reads its figures and key slots from. */
     manifest: jsonb('manifest'),
+    /** Live only: the version it ran before this one, which Roll back returns to. Empty when there is none to go back to. */
+    previous: integer('previous'),
     createdAt: createdAt(),
   },
   (t) => [primaryKey({ columns: [t.appId, t.env] })],
+)
+
+/**
+ * review: waiting for someone at BMS Lab. changes: the reviewer asked for changes. rejected, cancelled: over.
+ * rolling: being put in Live now. live: it went live. failed: the rollout stopped and Live was left as it was.
+ */
+export const releaseStates = ['review', 'changes', 'rejected', 'cancelled', 'rolling', 'live', 'failed'] as const
+export type ReleaseState = (typeof releaseStates)[number]
+
+/** One line of Publish's checklist. A check that blocks stops the publish; a warning only informs. */
+export type ReleaseCheck = { id: string; text: string; state: 'pass' | 'warn' | 'block'; fix?: string }
+
+export type ReviewMessage = { from: 'owner' | 'reviewer'; name: string; text: string; at: string }
+
+/** Every time an owner pressed Publish or Roll back: the version, the review if there was one, and how it ended. */
+export const releases = pgTable(
+  'releases',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    appId: text('app_id')
+      .notNull()
+      .references(() => apps.id, { onDelete: 'cascade' }),
+    /** The version that was submitted. A review looks at this one, whatever is built in Test afterwards. */
+    version: integer('version').notNull(),
+    status: text('status', { enum: releaseStates }).notNull(),
+    /** Why a person has to look first. Empty when the release went straight out. */
+    reasons: jsonb('reasons').$type<string[]>().notNull().default([]),
+    /** The checklist as it stood when the owner pressed Publish. */
+    checks: jsonb('checks').$type<ReleaseCheck[]>().notNull().default([]),
+    /** True when this is a roll back to the version before. */
+    rollback: boolean('rollback').notNull().default(false),
+    submittedBy: uuid('submitted_by').references(() => users.id, { onDelete: 'set null' }),
+    reviewedBy: uuid('reviewed_by').references(() => users.id, { onDelete: 'set null' }),
+    /** What the reviewer wrote, and the things they want changed. */
+    note: text('note'),
+    items: jsonb('items').$type<string[]>().notNull().default([]),
+    /** The owner's replies and the reviewer's answers, oldest first. */
+    thread: jsonb('thread').$type<ReviewMessage[]>().notNull().default([]),
+    /** Why the rollout stopped, in plain words. */
+    error: text('error'),
+    createdAt: createdAt(),
+    decidedAt: at('decided_at'),
+    liveAt: at('live_at'),
+  },
+  (t) => [index('releases_app_idx').on(t.appId, t.createdAt), index('releases_status_idx').on(t.status, t.createdAt)],
+)
+
+/** The DNS record an owner adds where they bought their domain, so that it points at their app. */
+export type DnsRecord = { type: 'CNAME' | 'A'; name: string; value: string }
+
+/**
+ * A domain connected to an app, beside its own bmslab address. It serves nothing until its
+ * DNS record is seen to point at the app; a domain bought here is pointed by the platform.
+ */
+export const domains = pgTable(
+  'domains',
+  {
+    /** Lowercase, such as book.leratohair.co.za. A host belongs to one app at a time. */
+    host: text('host').primaryKey(),
+    appId: text('app_id')
+      .notNull()
+      .references(() => apps.id, { onDelete: 'cascade' }),
+    record: jsonb('record').$type<DnsRecord>().notNull(),
+    verifiedAt: at('verified_at'),
+    lastCheckedAt: at('last_checked_at'),
+    /** Bought through BMS Lab: what a year costs, in cents, and when the registration runs out. */
+    bought: boolean('bought').notNull().default(false),
+    priceCents: integer('price_cents'),
+    expiresAt: at('expires_at'),
+    createdBy: uuid('created_by').references(() => users.id, { onDelete: 'set null' }),
+    createdAt: createdAt(),
+  },
+  (t) => [index('domains_app_idx').on(t.appId)],
+)
+
+/**
+ * The stand-in for the outside world's DNS and domain registry, used by the fake drivers:
+ * records that "exist", whether the fake registrar set them or an operator command did in
+ * place of an owner. A row of type REGISTERED marks a name as taken.
+ */
+export const fakeDns = pgTable(
+  'fake_dns',
+  {
+    host: text('host').notNull(),
+    type: text('type').notNull(),
+    value: text('value').notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.host, t.type] })],
 )
 
 /**

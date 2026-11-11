@@ -87,7 +87,7 @@ test('the salon is built, then put in Test and in Live', async ({ request }) => 
   const deployed = JSON.parse(execFileSync('kubectl', [...kubectl, 'app:deploy', SLUG], { input: bundle, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 })) as { version: number; url: string }
   expect(deployed).toMatchObject({ version: 1, url: TEST_URL })
 
-  // Until publishing exists, an operator command places a version in Live.
+  // An operator command places a version in Live without a review. Publishing has its own check, in phase 6.
   expect(ops('app:release', SLUG)).toMatchObject({ version: 1, url: LIVE_URL })
   expect(await (await request.get(`${LIVE_URL}/api/health`)).json()).toEqual({ ok: true })
   expect(await (await request.get(LIVE_URL)).text()).toContain('<div id="root">')
@@ -105,7 +105,8 @@ test('the Test version is private until its test link is on', async ({ browser }
   await expect(customer.getByRole('heading', { name: 'This test version is private' })).toBeVisible()
 
   // Share: the link is off until the owner switches it on.
-  await owner.getByRole('button', { name: 'Share' }).click()
+  await owner.getByRole('button', { name: 'More publish options' }).click()
+  await owner.getByRole('menuitem', { name: 'Share' }).click()
   const share = owner.getByRole('dialog', { name: 'Share Lerato Bookings' })
   const toggle = share.getByRole('switch', { name: 'Turn test link on or off' })
   await expect(toggle).toHaveAttribute('aria-checked', 'false')
@@ -291,7 +292,8 @@ test('Live shows the same app with its own data, to look at and not to change', 
   await expect(panel().getByText('Testers')).toHaveCount(0)
   await panel().getByRole('link', { name: 'Overview' }).click()
   await expect(panel().getByTestId('kpis')).toContainText(/Bookings \(7 days\)\s*0/)
-  await expect(panel().getByRole('listitem').filter({ hasText: 'Live app' })).toContainText('Running')
+  // Nobody has called the Live app for a while, so it may have been put to sleep.
+  await expect(panel().getByRole('listitem').filter({ hasText: 'Live app' })).toContainText(/Running|Asleep/)
 
   // The preview is the published app, at its own address.
   await owner.getByRole('navigation', { name: 'View' }).getByRole('link', { name: 'Preview' }).click()
@@ -357,7 +359,7 @@ test('pausing takes the Live app off its address, and resuming brings it back', 
   await panel().getByRole('button', { name: 'Pause' }).click()
   await expect(panel().getByText('The app is paused')).toBeVisible()
   await expect.poll(async () => (await request.get(`${LIVE_URL}/api/health`)).status(), { timeout: MINUTE }).toBe(503)
-  expect(await (await request.get(LIVE_URL)).text()).toContain('not available right now')
+  expect(await (await request.get(LIVE_URL)).text()).toContain('We’re taking a short break')
   // Test carries on while Live is paused.
   await request.get(testLink)
   expect((await request.get(`${TEST_URL}/api/health`)).status()).toBe(200)

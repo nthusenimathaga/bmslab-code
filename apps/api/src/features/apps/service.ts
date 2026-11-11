@@ -1,16 +1,17 @@
 import { execFile } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { extname, join, relative } from 'node:path'
 import { promisify } from 'node:util'
-import { DeleteObjectCommand, GetObjectCommand, ListObjectsV2Command, PutObjectCommand, type S3Client } from '@aws-sdk/client-s3'
+import { DeleteObjectCommand, GetObjectCommand, HeadObjectCommand, ListObjectsV2Command, PutObjectCommand, type S3Client } from '@aws-sdk/client-s3'
 import { schema, type Db } from '@bms/db'
-import { classifyPlan, currentColumnTypes, describePlan, planMigration, refused } from '@bms/gates/schema-guard'
+import { classifyPlan, currentColumnTypes, describePlan, planMigration, refused, tableOf, type ClassifiedStatement } from '@bms/gates/schema-guard'
 import {
   GarageAdmin,
   Kube,
   applyMigration,
+  createEmptyDatabase,
   deleteTenant,
   dropAppDatabase,
   ensureAppDatabase,
@@ -19,15 +20,18 @@ import {
   removeAppSandboxes,
   runWorkload,
   settingsSecret,
+  staysUp,
+  tryMigration,
   workloadResources,
   workloadState,
   type Env,
 } from '@bms/orchestrator'
 import { hashToken, newId, open, randomToken, seal } from '@bms/shared'
 import { validateManifest, type Manifest } from '@bmslab/sdk/manifest'
-import { and, desc, eq, sql } from 'drizzle-orm'
+import { and, desc, eq, isNotNull, lt, sql } from 'drizzle-orm'
 import pg from 'pg'
 import type { AppsConfig } from '../../core/config'
+import { createEdge } from '../edge/service'
 import { slugProblem } from './slugs'
 import { createStorage } from '../../core/storage'
 
@@ -36,6 +40,70 @@ import { createStorage } from '../../core/storage'
  * and deleting it. The platform database says what should exist; the orchestrator makes
  * Kubernetes, Postgres and Garage match. Every step is safe to repeat.
  */
+
+/** A version cannot go to Live, for reasons an owner can read. Live is as it was. */
+export class NotPublished extends Error {
+  constructor(readonly problems: string[]) {
+    super(problems.join(' '))
+  }
+}
+
+/** How long a version that has just gone live is watched before it counts as settled. */
+const WATCH_MS = 20_000
+/** How long a deleted app's data is kept before it is purged. */
+export const PURGE_DAYS = 30
+
+/** What the edge tells a browser a web file is. */
+const contentTypes: Record<string, string> = {
+  '.html': 'text/html; charset=utf-8',
+  '.js': 'text/javascript; charset=utf-8',
+  '.mjs': 'text/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.json': 'application/json',
+  '.map': 'application/json',
+  '.webmanifest': 'application/manifest+json',
+  '.txt': 'text/plain; charset=utf-8',
+  '.xml': 'application/xml',
+  '.svg': 'image/svg+xml',
+  '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.gif': 'image/gif',
+  '.webp': 'image/webp',
+  '.avif': 'image/avif',
+  '.ico': 'image/x-icon',
+  '.woff': 'font/woff',
+  '.woff2': 'font/woff2',
+  '.ttf': 'font/ttf',
+  '.pdf': 'application/pdf',
+}
+
+/** Why a statement the schema guard refuses cannot go to Live, for the owner. */
+const refusal = (s: ClassifiedStatement) => {
+  const table = tableOf(s.ddl)
+  return `${table ? `The change to “${table}”` : 'A change to your data'} cannot go to Live. ${s.reason}.`
+}
+
+/** Why Live's own records stop a change, from what Postgres said when the change was tried on them. */
+function dataProblem(err: Error & { code?: string; table?: string; detail?: string }) {
+  const table = err.table ? `“${err.table}”` : 'one of your tables'
+  const columns = /Key \(([^)]+)\)/.exec(err.detail ?? '')?.[1]
+  const fix = 'Put those records right in your live app, then publish again.'
+  switch (err.code) {
+    case '23505':
+      return `Live has records in ${table} that share the same ${columns ?? 'value'}, and this version needs each one to be different. ${fix}`
+    case '23503':
+      return `Live has records in ${table} that point at something that is not there${columns ? ` (${columns})` : ''}. ${fix}`
+    case '23502':
+    case '23514':
+      return `Live has records in ${table} that this version’s rules do not allow. ${fix}`
+    case '55P03':
+    case '57014':
+      return 'Live was too busy to check this change. Nothing was changed; try again in a minute.'
+    default:
+      return `Live’s records do not fit this version: ${err.message}.`
+  }
+}
 
 /** How much each environment's bucket may hold. */
 export const BUCKET_BYTES = 1_000_000_000
@@ -58,6 +126,7 @@ export function createAppService(db: Db, config: AppsConfig) {
   const kube = new Kube()
   const garage = new GarageAdmin(config.GARAGE_ADMIN_URL, config.GARAGE_ADMIN_TOKEN)
   const platformStorage = createStorage(config)
+  const edge = createEdge(db, config)
 
   async function findApp(slug: string) {
     const [app] = await db.select().from(schema.apps).where(eq(schema.apps.slug, slug)).limit(1)
@@ -98,57 +167,182 @@ export function createAppService(db: Db, config: AppsConfig) {
   const bundleKey = (appId: string, version: number) => `apps/${appId}/bundles/${version}.tgz`
   const schemaKey = (appId: string, version: number) => `apps/${appId}/bundles/${version}.schema.sql`
 
-  /**
-   * Put a bundle in one of an app's environments as the given version: check and apply the
-   * schema change, store the bundle, then start the pod on it.
-   *
-   * keepExtra is for bringing an old version back: tables and columns added since then stay,
-   * because dropping them would lose the owner's test records and the old code runs without them.
-   */
-  async function deployBundle(
-    app: { id: string; slug: string; pausedAt?: Date | null },
-    env: Env,
-    version: number,
-    bundle: Buffer,
-    { keepExtra = false } = {},
-  ) {
+  /** Unpack a bundle for as long as fn runs: its files, its manifest and the schema it was built for. */
+  async function withBundle<T>(bundle: Buffer, fn: (unpacked: { dir: string; manifest: Manifest; schemaSql: string }) => Promise<T>): Promise<T> {
     const dir = await mkdtemp(join(tmpdir(), 'bundle-'))
-    let plan
-    let schemaSql
-    let manifest
     try {
       await writeFile(join(dir, 'bundle.tgz'), bundle)
       await promisify(execFile)('tar', ['-xzf', join(dir, 'bundle.tgz'), '-C', dir])
-      manifest = validateManifest(JSON.parse(await readFile(join(dir, 'manifest.json'), 'utf8')))
+      const manifest = validateManifest(JSON.parse(await readFile(join(dir, 'manifest.json'), 'utf8')))
       if (!manifest.ok) throw new Error(`The bundle's manifest is not valid:\n${manifest.errors.join('\n')}`)
+      return await fn({ dir, manifest: manifest.manifest, schemaSql: await readFile(join(dir, 'schema.sql'), 'utf8') })
+    } finally {
+      await rm(dir, { recursive: true, force: true })
+    }
+  }
 
-      const database = withDatabase(config.POSTGRES_ADMIN_URL, names(app.id, env).database)
-      schemaSql = await readFile(join(dir, 'schema.sql'), 'utf8')
-      plan = classifyPlan(await planMigration({ fromUrl: database, schemaSql }), await currentColumnTypes(database))
+  async function storedBundle(appId: string, version: number): Promise<Buffer> {
+    const object = await platformStorage.send(new GetObjectCommand({ Bucket: config.S3_PLATFORM_BUCKET, Key: bundleKey(appId, version) })).catch((err: Error) => {
+      if (err.name === 'NoSuchKey') throw new Error(`Version ${version} of app ${appId} is not in storage`)
+      throw err
+    })
+    return Buffer.from(await object.Body!.transformToByteArray())
+  }
+
+  /**
+   * Put a bundle in an app's Test environment as the given version: check and apply the
+   * schema change, store the bundle, then start the pod on it.
+   *
+   * keepExtra leaves tables and columns in place that this version no longer declares. A version
+   * a run made has already been through the schema guard gate, which compares it with the
+   * version before it and refuses one that drops anything; what is still extra in the database
+   * then was left by restoring an old version, and dropping it would lose the owner's test
+   * records for no gain.
+   */
+  async function deployBundle(app: { id: string; slug: string; pausedAt?: Date | null }, version: number, bundle: Buffer, { keepExtra = false } = {}) {
+    const plan = await withBundle(bundle, async ({ manifest, schemaSql }) => {
+      const database = withDatabase(config.POSTGRES_ADMIN_URL, names(app.id, 'test').database)
+      let plan = classifyPlan(await planMigration({ fromUrl: database, schemaSql }), await currentColumnTypes(database))
       if (keepExtra) plan = plan.filter((statement) => statement.class !== 'destructive')
       if (refused(plan).length) {
         throw new Error(`This version's schema change is not allowed:\n${describePlan(refused(plan))}`)
       }
-      await applyMigration(config.POSTGRES_ADMIN_URL, names(app.id, env).database, plan)
+      await applyMigration(config.POSTGRES_ADMIN_URL, names(app.id, 'test').database, plan)
+
+      const put = (Key: string, Body: Buffer | string, ContentType: string) =>
+        platformStorage.send(new PutObjectCommand({ Bucket: config.S3_PLATFORM_BUCKET, Key, Body, ContentType }))
+      await put(bundleKey(app.id, version), bundle, 'application/gzip')
+      await put(schemaKey(app.id, version), schemaSql, 'application/sql')
+      await db
+        .update(schema.appEnvs)
+        .set({ version, manifest })
+        .where(and(eq(schema.appEnvs.appId, app.id), eq(schema.appEnvs.env, 'test')))
+      return plan
+    })
+    await runWorkload(kube, workload(app, 'test', version))
+    return { version, url: previewUrl(app.slug), migration: plan.map((s) => ({ class: s.class, ddl: s.ddl })) }
+  }
+
+  /**
+   * Put a version's web files where the edge serves them from, under <app>/<version>/. A
+   * version never changes, so files that are already there are left alone; index.html goes
+   * up last and is the sign that the rest is in place.
+   */
+  async function publishWeb(appId: string, version: number, dir: string) {
+    const prefix = `${appId}/${version}/`
+    const there = await platformStorage.send(new HeadObjectCommand({ Bucket: config.S3_WEB_BUCKET, Key: `${prefix}index.html` })).then(
+      () => true,
+      () => false,
+    )
+    if (there) return
+    const root = join(dir, 'web')
+    const files = (await readdir(root, { recursive: true, withFileTypes: true }))
+      .filter((entry) => entry.isFile())
+      .map((entry) => relative(root, join(entry.parentPath, entry.name)))
+      .sort((a, b) => Number(a === 'index.html') - Number(b === 'index.html'))
+    for (const file of files) {
+      await platformStorage.send(
+        new PutObjectCommand({
+          Bucket: config.S3_WEB_BUCKET,
+          Key: prefix + file,
+          Body: await readFile(join(root, file)),
+          ContentType: contentTypes[extname(file).toLowerCase()] ?? 'application/octet-stream',
+        }),
+      )
+    }
+  }
+
+  /**
+   * The schema guard for Live: what a version's schema would change there, and anything that
+   * stops it. Nothing is applied.
+   *
+   * Live never loses data to a publish. A table or column the version no longer declares is
+   * left where it is, which is also what keeps the version before it working after a roll back.
+   * Every other statement must be one the guard allows, must run on a shadow database built
+   * from Live's own schema, and, where it could fail on existing rows, must go through on
+   * Live's real rows in a transaction that is rolled back.
+   */
+  async function liveChange(appId: string, schemaSql: string): Promise<{ plan: ClassifiedStatement[]; problems: string[] }> {
+    const name = names(appId, 'live').database
+    const database = withDatabase(config.POSTGRES_ADMIN_URL, name)
+    const planned = classifyPlan(await planMigration({ fromUrl: database, schemaSql }), await currentColumnTypes(database))
+    const plan = planned.filter((statement) => statement.class !== 'destructive')
+    if (refused(plan).length) return { plan, problems: refused(plan).map(refusal) }
+    if (!plan.length) return { plan, problems: [] }
+
+    const shadow = `shadow_${appId}_${randomBytes(3).toString('hex')}`
+    await createEmptyDatabase(config.POSTGRES_ADMIN_URL, shadow)
+    try {
+      await applyMigration(config.POSTGRES_ADMIN_URL, shadow, await planMigration({ fromUrl: withDatabase(config.POSTGRES_ADMIN_URL, shadow), toUrl: database }))
+      await applyMigration(config.POSTGRES_ADMIN_URL, shadow, plan)
+    } catch (err) {
+      return { plan, problems: [`This version’s change to your data did not run on a copy of Live’s structure: ${(err as Error).message}.`] }
     } finally {
-      await rm(dir, { recursive: true, force: true })
+      await dropAppDatabase(config.POSTGRES_ADMIN_URL, { database: shadow, roles: [] })
     }
 
-    const put = (Key: string, Body: Buffer | string, ContentType: string) =>
-      platformStorage.send(new PutObjectCommand({ Bucket: config.S3_PLATFORM_BUCKET, Key, Body, ContentType }))
-    await put(bundleKey(app.id, version), bundle, 'application/gzip')
-    await put(schemaKey(app.id, version), schemaSql, 'application/sql')
+    if (plan.some((statement) => statement.class === 'risky')) {
+      const failed = await tryMigration(config.POSTGRES_ADMIN_URL, name, plan)
+      if (failed) return { plan, problems: [dataProblem(failed)] }
+    }
+    return { plan, problems: [] }
+  }
+
+  /** Point Live at a version that is already in place: its pod, what the platform records, then the edge. */
+  async function pointLive(app: { id: string; slug: string; pausedAt?: Date | null }, version: number, manifest: Manifest, previous: number | null) {
+    await runWorkload(kube, workload(app, 'live', version))
     await db
       .update(schema.appEnvs)
-      .set({ version, manifest: manifest.manifest })
-      .where(and(eq(schema.appEnvs.appId, app.id), eq(schema.appEnvs.env, env)))
+      .set({ version, manifest, previous })
+      .where(and(eq(schema.appEnvs.appId, app.id), eq(schema.appEnvs.env, 'live')))
+    await edge.sync()
+  }
 
-    await runWorkload(kube, workload(app, env, version))
-    return { version, url: urlOf(app.slug, env), migration: plan.map((s) => ({ class: s.class, ddl: s.ddl })) }
+  /**
+   * Put a version in Live.
+   *   1. Its web files go where the edge serves them from.
+   *   2. Its schema change is checked by the guard and applied, each statement with a lock timeout.
+   *   3. A pod of the new version starts beside the current one. Kubernetes moves the app's
+   *      Service over only when the new pod answers its health check, and the old pod serves
+   *      until then; a pod that never answers is taken away and Live stays as it was.
+   *   4. The edge's route moves to the new version's web files.
+   *   5. The new pod is watched for a short while. If it stops answering, Live goes back to
+   *      the version before, by itself.
+   * Anything that stops this is a NotPublished with reasons an owner can read.
+   */
+  async function rollout(appId: string, version: number) {
+    const app = await byId(appId)
+    if (!(await envRow(app.id, 'live'))) await ensureEnvironments(app, await ownersOf(app.workspaceId))
+    const before = (await envRow(app.id, 'live'))!
+    return withBundle(await storedBundle(app.id, version), async ({ dir, manifest, schemaSql }) => {
+      await publishWeb(app.id, version, dir)
+
+      const change = await liveChange(app.id, schemaSql)
+      if (change.problems.length) throw new NotPublished(change.problems)
+      await applyMigration(config.POSTGRES_ADMIN_URL, names(app.id, 'live').database, change.plan).catch((err: Error) => {
+        throw new NotPublished([`Live’s data could not be changed for this version, so Live was left as it was: ${err.message}.`])
+      })
+
+      // The version to go back to. Publishing the same version again changes nothing here.
+      const previous = before.version === version ? before.previous : before.version
+      try {
+        await pointLive(app, version, manifest, previous)
+      } catch (err) {
+        if (before.version && before.version !== version) await runWorkload(kube, workload(app, 'live', before.version)).catch(() => undefined)
+        throw new NotPublished([`Version ${version} did not start in Live, so Live was left as it was. (${(err as Error).message})`])
+      }
+
+      if (before.version && before.version !== version && !(await staysUp(kube, app.id, 'live', WATCH_MS))) {
+        const old = validateManifest(before.manifest)
+        await pointLive(app, before.version, old.ok ? old.manifest : manifest, null)
+        throw new NotPublished([`Version ${version} stopped working just after it went live, so Live was put back on version ${before.version}.`])
+      }
+      return { version, url: liveUrl(app.slug), migration: change.plan.map((s) => ({ class: s.class, ddl: s.ddl })) }
+    })
   }
 
   /** An environment's pod. Live has none while the owner has the app paused. */
-  const workload = (app: { id: string; slug: string; pausedAt?: Date | null }, env: Env, version: number) => ({
+  const workload = (app: { id: string; slug: string; pausedAt?: Date | null }, env: Env, version: number, restart?: string) => ({
     appId: app.id,
     slug: app.slug,
     env,
@@ -156,11 +350,23 @@ export function createAppService(db: Db, config: AppsConfig) {
     image: config.APP_RUNNER_IMAGE,
     platformNamespace: config.PLATFORM_NAMESPACE,
     stopped: env === 'live' && Boolean(app.pausedAt),
+    restart,
   })
 
   const previewUrl = (slug: string) => `https://${slug}.preview.${config.APPS_DOMAIN}`
+  /** The app's own bmslab address, which it always has. */
   const liveUrl = (slug: string) => `https://${slug}.${config.APPS_DOMAIN}`
-  const urlOf = (slug: string, env: Env) => (env === 'test' ? previewUrl(slug) : liveUrl(slug))
+
+  /** Where customers are sent: the domain the owner made primary, once it is verified, else the app's own address. */
+  async function primaryUrl(app: { id: string; slug: string; primaryHost?: string | null }) {
+    if (!app.primaryHost) return liveUrl(app.slug)
+    const [domain] = await db
+      .select({ host: schema.domains.host })
+      .from(schema.domains)
+      .where(and(eq(schema.domains.host, app.primaryHost), eq(schema.domains.appId, app.id), isNotNull(schema.domains.verifiedAt)))
+      .limit(1)
+    return domain ? `https://${domain.host}` : liveUrl(app.slug)
+  }
 
   async function envRow(appId: string, env: Env) {
     const [row] = await db
@@ -224,13 +430,13 @@ export function createAppService(db: Db, config: AppsConfig) {
     ) as { accessKeyId: string; secretAccessKey: string }
 
   /** What an environment's pod is told about itself. */
-  async function settingsOf(app: { id: string; slug: string; name: string; businessName?: string | null }, env: Env, owners: string[]) {
+  async function settingsOf(app: { id: string; slug: string; name: string; businessName?: string | null; primaryHost?: string | null }, env: Env, owners: string[]) {
     const n = names(app.id, env)
     return settingsSecret(app.id, env, {
       APP_ID: app.id,
       APP_ENV: env,
       APP_NAME: app.businessName ?? app.name,
-      APP_URL: urlOf(app.slug, env),
+      APP_URL: env === 'test' ? previewUrl(app.slug) : await primaryUrl(app),
       OWNERS: owners.join(','),
       STUDIO_URL: config.STUDIO_URL,
       DATABASE_URL: `postgres://${n.readWrite}:${await secret(app.id, env, 'db_rw_password', () => randomToken(24))}@${config.TENANT_PGBOUNCER}/${n.database}`,
@@ -310,20 +516,47 @@ export function createAppService(db: Db, config: AppsConfig) {
         .where(and(eq(schema.appEnvs.appId, app.id), eq(schema.appEnvs.env, 'test')))
         .limit(1)
       if (!current) throw new Error(`App "${slug}" has no test environment`)
-      return deployBundle(app, 'test', (current.version ?? 0) + 1, bundle)
+      return deployBundle(app, (current.version ?? 0) + 1, bundle)
     },
 
     /**
-     * Put a version in Live, as it is in the platform's storage: the Test version unless another
-     * is named. Used by the operator command until publishing does it.
+     * Put a version in Live without a review, as an operator: the Test version unless another
+     * is named. The same rollout a publish runs.
      */
     async release(slug: string, version?: number) {
       const app = await findApp(slug)
       const n = version ?? (await envRow(app.id, 'test'))?.version
       if (!n) throw new Error(`App "${slug}" has no Test version to release`)
-      if (!(await envRow(app.id, 'live'))) await ensureEnvironments(app, await ownersOf(app.workspaceId))
-      const object = await platformStorage.send(new GetObjectCommand({ Bucket: config.S3_PLATFORM_BUCKET, Key: bundleKey(app.id, n) }))
-      return deployBundle(app, 'live', n, Buffer.from(await object.Body!.transformToByteArray()))
+      return rollout(app.id, n)
+    },
+
+    rollout,
+    edge,
+    primaryUrl,
+
+    /** The manifest a version was built with, read from its bundle. */
+    manifestOf: async (appId: string, version: number) => withBundle(await storedBundle(appId, version), async (bundle) => bundle.manifest),
+
+    /** Whether Live can take a version's schema change, and why not when it cannot. */
+    async liveCheck(appId: string, version: number): Promise<string[]> {
+      const schemaSql = await this.schemaOf(appId, version)
+      if (schemaSql === null) return [`Version ${version} is not in storage.`]
+      if (!(await envRow(appId, 'live'))) return []
+      return (await liveChange(appId, schemaSql)).problems
+    },
+
+    /**
+     * Roll back: point Live at the version it ran before, in one step. Its web files and its
+     * bundle are still in place, and Live's schema is left alone: a publish only ever adds to
+     * it, so the older version runs on it as it is.
+     */
+    async rollback(appId: string) {
+      const app = await byId(appId)
+      const live = await envRow(app.id, 'live')
+      if (!live?.version || !live.previous) throw new NotPublished(['There is no earlier version in Live to go back to.'])
+      const manifest = await withBundle(await storedBundle(app.id, live.previous), async (bundle) => bundle.manifest)
+      await pointLive(app, live.previous, manifest, null)
+      return { version: live.previous, from: live.version }
     },
 
     /**
@@ -342,16 +575,16 @@ export function createAppService(db: Db, config: AppsConfig) {
     liveUrl,
 
     /** Put a run's bundle in Test as the given version. */
-    async deployVersion(appId: string, version: number, bundle: Buffer, options?: { keepExtra?: boolean }) {
-      return deployBundle(await byId(appId), 'test', version, bundle, options)
+    async deployVersion(appId: string, version: number, bundle: Buffer) {
+      return deployBundle(await byId(appId), version, bundle, { keepExtra: true })
     },
 
     /** What an environment runs: its version and that version's manifest. Null until it has one. */
-    async running(appId: string, env: Env): Promise<{ version: number; manifest: Manifest | null } | null> {
+    async running(appId: string, env: Env): Promise<{ version: number; manifest: Manifest | null; previous: number | null } | null> {
       const row = await envRow(appId, env)
       if (!row?.version) return null
       const manifest = validateManifest(row.manifest)
-      return { version: row.version, manifest: manifest.ok ? manifest.manifest : null }
+      return { version: row.version, manifest: manifest.ok ? manifest.manifest : null, previous: row.previous }
     },
 
     databaseUrl,
@@ -404,12 +637,16 @@ export function createAppService(db: Db, config: AppsConfig) {
     /** Whether an environment's pod is up. */
     state: (appId: string, env: Env) => workloadState(kube, appId, env),
 
-    /** Stop the Live pod, or start it again. The app's data and address stay as they are. */
+    /**
+     * Pause: stop the Live pod and have the edge show the "taking a break" page at the app's
+     * addresses. Resume starts the pod and puts the routes back. Data and addresses stay as they are.
+     */
     async setPaused(appId: string, paused: boolean) {
       const pausedAt = paused ? new Date() : null
       await db.update(schema.apps).set({ pausedAt }).where(eq(schema.apps.id, appId))
       const live = await envRow(appId, 'live')
       if (live?.version) await runWorkload(kube, workload({ ...(await byId(appId)), pausedAt }, 'live', live.version))
+      await edge.sync()
     },
 
     /** Tell an app's pods its new name. Each picks it up the next time it starts. */
@@ -417,6 +654,43 @@ export function createAppService(db: Db, config: AppsConfig) {
       const app = await byId(appId)
       const owners = await ownersOf(app.workspaceId)
       for (const env of ['test', 'live'] as const) if (await envRow(appId, env)) await kube.apply(await settingsOf(app, env, owners))
+    },
+
+    /**
+     * The app's addresses changed: a domain was verified, removed or made primary. The edge
+     * gets its new routes, and the Live pod starts afresh so the app knows its own address.
+     */
+    async addressesChanged(appId: string) {
+      const app = await byId(appId)
+      const live = await envRow(appId, 'live')
+      if (live) await kube.apply(await settingsOf(app, 'live', await ownersOf(app.workspaceId)))
+      if (live?.version && !app.pausedAt) await runWorkload(kube, workload(app, 'live', live.version, new Date().toISOString()))
+      await edge.sync()
+    },
+
+    /**
+     * The owner deleted the app: it goes offline at once. Its pods and its routes are removed
+     * and its domains are let go; its databases, files and code stay until purge() removes them.
+     */
+    async takeOffline(appId: string) {
+      const app = await byId(appId)
+      await db.update(schema.apps).set({ deletedAt: new Date(), activeRunId: null }).where(eq(schema.apps.id, app.id))
+      await db.delete(schema.domains).where(eq(schema.domains.appId, app.id))
+      await db.delete(schema.testLinks).where(eq(schema.testLinks.appId, app.id))
+      await edge.sync()
+      for (const resource of historyResources(app, 0)) await kube.delete(resource)
+      await removeAppSandboxes(kube, app.id)
+      await deleteTenant(kube, { appId: app.id, slug: app.slug, platformNamespace: config.PLATFORM_NAMESPACE })
+    },
+
+    /** Remove for good every app that was deleted more than 30 days ago. */
+    async purge() {
+      const due = await db
+        .select({ slug: schema.apps.slug })
+        .from(schema.apps)
+        .where(and(isNotNull(schema.apps.slug), lt(schema.apps.deletedAt, new Date(Date.now() - PURGE_DAYS * 24 * 60 * 60 * 1000))))
+      for (const app of due) await this.delete(app.slug!)
+      return due.length
     },
 
     /** Read one of the keys the owner supplied for an app, or null. */
@@ -517,9 +791,11 @@ export function createAppService(db: Db, config: AppsConfig) {
         if (env === 'live') await garage.deleteKey((await bucketKey(app.id, env, 'bucket_ro_key')).accessKeyId)
       }
       await emptyBucket(platformStorage, config.S3_PLATFORM_BUCKET, `apps/${app.id}/`)
+      await emptyBucket(platformStorage, config.S3_WEB_BUCKET, `${app.id}/`)
 
-      // Its environments, secrets and message log go with it.
+      // Its environments, secrets, domains and message log go with it.
       await db.delete(schema.apps).where(eq(schema.apps.id, app.id))
+      await edge.sync().catch(() => undefined)
       return { deleted: true }
     },
   }

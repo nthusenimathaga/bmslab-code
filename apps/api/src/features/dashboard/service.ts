@@ -10,7 +10,6 @@ import {
   type Connections,
   type DataRows,
   type DataTables,
-  type Domain,
   type Env,
   type ExportState,
   type FileEntry,
@@ -29,7 +28,7 @@ import { z } from 'zod'
 import type { AppsConfig } from '../../core/config'
 import { refuse, type Member } from '../../core/http'
 import { zipWriter } from '../../core/zip'
-import { BUCKET_BYTES, type AppService } from '../apps/service'
+import { BUCKET_BYTES, PURGE_DAYS, type AppService } from '../apps/service'
 import { findApp } from '../briefs/service'
 import { addRow, changeRow, changeUser, figure, listTables, listUsers, readRows, series, tableCsv, withDatabase } from './database'
 import type { Logs, LogType } from './logs'
@@ -165,7 +164,7 @@ export function createDashboard(deps: { db: Db; apps: AppService; logs: Logs; co
       const state = await apps.state(at.app.id, env)
       const paused = env === 'live' && Boolean(at.app.pausedAt)
       return {
-        visits: await logs.visits(config.PLATFORM_NAMESPACE, new URL(env === 'live' ? apps.liveUrl(at.app.slug) : apps.previewUrl(at.app.slug)).host),
+        visits: await logs.visits(config.PLATFORM_NAMESPACE, new URL(env === 'live' ? await apps.primaryUrl(at.app) : apps.previewUrl(at.app.slug)).host),
         errors: await logs.errors(at.app.id, env),
         figures,
         series: metrics?.series && points ? { label: metrics.series.label, points } : null,
@@ -173,7 +172,12 @@ export function createDashboard(deps: { db: Db; apps: AppService; logs: Logs; co
         health: [
           ...(version ? [{ label: 'Automatic checks', value: `${version.checks} passed`, ok: true }] : []),
           { label: 'Version', value: String(at.version), ok: true },
-          { label: env === 'live' ? 'Live app' : 'Test app', value: paused ? 'Paused' : state === 'running' ? 'Running' : state === 'starting' ? 'Starting' : 'Stopped', ok: state === 'running' },
+          // A Live app nobody has called for a while is put to sleep, and wakes on the next call.
+          {
+            label: env === 'live' ? 'Live app' : 'Test app',
+            value: paused ? 'Paused' : state === 'running' ? 'Running' : state === 'starting' ? 'Starting' : env === 'live' ? 'Asleep · wakes on the next visit' : 'Stopped',
+            ok: state === 'running' || (env === 'live' && !paused && state === 'stopped'),
+          },
         ],
       }
     },
@@ -292,20 +296,6 @@ export function createDashboard(deps: { db: Db; apps: AppService; logs: Logs; co
       return { used: Boolean(manifest?.capabilities.includes('payments')), providers: providers.map((name) => ({ name, connected: false })) }
     },
 
-    async domain(viewer: Member, appId: string): Promise<Domain> {
-      const app = await findApp(db, viewer, appId)
-      if (!app.slug) return { addresses: [] }
-      const live = await apps.running(app.id, 'live')
-      const test = await apps.running(app.id, 'test')
-      const address = (url: string, kind: Env, status: string, ok: boolean) => ({ host: new URL(url).host, url, kind, status, ok })
-      return {
-        addresses: [
-          address(apps.liveUrl(app.slug), 'live', app.pausedAt ? 'Paused' : live ? 'Live and secure' : 'Not published yet', Boolean(live) && !app.pausedAt),
-          address(apps.previewUrl(app.slug), 'test', test ? 'Test version · private' : 'Not built yet', Boolean(test)),
-        ],
-      }
-    },
-
     /** What the app talks to, and the keys its builder asked the owner for. Each environment keeps its own values. */
     async connections(viewer: Member, appId: string, env: Env): Promise<Connections> {
       const app = await findApp(db, viewer, appId)
@@ -354,6 +344,7 @@ export function createDashboard(deps: { db: Db; apps: AppService; logs: Logs; co
         published: Boolean(await apps.running(app.id, 'live')),
         canManage: viewer.role === 'owner',
         export: latest ? exportState(latest) : null,
+        purgeDays: PURGE_DAYS,
       }
     },
 
@@ -367,6 +358,17 @@ export function createDashboard(deps: { db: Db; apps: AppService; logs: Logs; co
       const app = await findApp(db, viewer, appId)
       if (!app.slug) throw refuse(409, 'not_built', 'There is nothing to pause yet.')
       await apps.setPaused(app.id, paused)
+    },
+
+    /**
+     * Delete the app. It goes offline at once and leaves the apps list; its data is kept for
+     * 30 days, in case this was a mistake, and then purged.
+     */
+    async deleteApp(viewer: Member, appId: string, typedName: string) {
+      const app = await findApp(db, viewer, appId)
+      if (typedName.trim() !== app.name) throw refuse(400, 'invalid', 'Type the app’s name exactly to delete it.')
+      if (app.slug) await apps.takeOffline(app.id)
+      else await db.update(schema.apps).set({ deletedAt: new Date() }).where(eq(schema.apps.id, app.id))
     },
 
     /** Start writing a copy of everything in one environment. It is ready when its state says done. */

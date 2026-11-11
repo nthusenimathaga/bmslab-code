@@ -1,0 +1,70 @@
+# Sablier puts a published app's pod to sleep when nobody has called it for a while and wakes
+# it on the next call. The edge asks it before passing a call on to an app. It finds the pods
+# it may stop and start by a label the API puts on each Live deployment.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: sablier
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: bmslab-sablier
+rules:
+  - apiGroups: [apps]
+    resources: [deployments, statefulsets]
+    verbs: [get, list, watch, patch]
+  - apiGroups: [apps]
+    resources: [deployments/scale, statefulsets/scale]
+    verbs: [get, patch, update]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: bmslab-sablier
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: bmslab-sablier
+subjects:
+  - kind: ServiceAccount
+    name: sablier
+    namespace: bmslab
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: sablier
+spec:
+  selector: { app: sablier }
+  ports:
+    - port: 10000
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: sablier
+spec:
+  replicas: 1
+  selector:
+    matchLabels: { app: sablier }
+  template:
+    metadata:
+      labels: { app: sablier }
+    spec:
+      serviceAccountName: sablier
+      enableServiceLinks: false
+      nodeSelector: { bmslab.co.za/platform: "true" }
+      containers:
+        - name: sablier
+          image: sablierapp/sablier:1.20.0
+          args: ["start", "--provider.name=kubernetes"]
+          ports:
+            - containerPort: 10000
+          readinessProbe:
+            tcpSocket: { port: 10000 }
+            periodSeconds: 5
+          resources:
+            requests: { cpu: 25m, memory: 64Mi }
+            limits: { memory: 128Mi }
+          securityContext: { allowPrivilegeEscalation: false, readOnlyRootFilesystem: true }

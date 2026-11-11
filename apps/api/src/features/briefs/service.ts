@@ -3,7 +3,7 @@ import { GetObjectCommand, PutObjectCommand, type S3Client } from '@aws-sdk/clie
 import { schema, type Db } from '@bms/db'
 import { newId } from '@bms/shared'
 import { briefSchema, emptyBrief, type Brief, type BriefMessage } from '@bms/shared/brief'
-import { and, desc, eq } from 'drizzle-orm'
+import { and, desc, eq, isNull } from 'drizzle-orm'
 import type { FastifyBaseLogger } from 'fastify'
 import { refuse, type Member } from '../../core/http'
 import { appStatus } from '../builds/service'
@@ -24,7 +24,7 @@ export async function findApp(db: Db, viewer: Member, appId: string) {
   const [app] = await db
     .select()
     .from(schema.apps)
-    .where(and(eq(schema.apps.id, appId), eq(schema.apps.workspaceId, viewer.workspace.id)))
+    .where(and(eq(schema.apps.id, appId), eq(schema.apps.workspaceId, viewer.workspace.id), isNull(schema.apps.deletedAt)))
     .limit(1)
   if (!app) throw refuse(404, 'not_found', 'We can’t find that app.')
   return app
@@ -75,7 +75,11 @@ export function createBriefService(deps: { db: Db; agent: BriefAgent; storage: S
   return {
     /** The workspace's apps, the one changed last first. */
     async list(viewer: Member) {
-      const apps = await db.select().from(schema.apps).where(eq(schema.apps.workspaceId, viewer.workspace.id)).orderBy(desc(schema.apps.updatedAt))
+      const apps = await db
+        .select()
+        .from(schema.apps)
+        .where(and(eq(schema.apps.workspaceId, viewer.workspace.id), isNull(schema.apps.deletedAt)))
+        .orderBy(desc(schema.apps.updatedAt))
       return Promise.all(
         apps.map(async (a) => {
           const plan = await latestPlan(db, a.id)

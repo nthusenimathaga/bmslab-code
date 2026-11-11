@@ -7,6 +7,7 @@ dxflrs/garage:v2.5.0
 verdaccio/verdaccio:6
 victoriametrics/victoria-logs:v1.53.0
 victoriametrics/vlagent:v1.53.0
+sablierapp/sablier:1.20.0
 
 # k3s's own system images. They belong to the k3s version in overlays/local/k3d.yaml;
 # update both together.

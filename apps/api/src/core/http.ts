@@ -109,7 +109,8 @@ async function loadViewer(db: Db, req: FastifyRequest): Promise<Viewer | null> {
 export function guardRequests(app: FastifyInstance, { db, config }: Context) {
   app.decorateRequest('viewer', null)
   app.addHook('onRequest', async (req) => {
-    if (!req.url.startsWith('/api/') || req.url.startsWith('/api/health')) return
+    // The edge's own questions carry requests from the public, of any kind, and no session.
+    if (!req.url.startsWith('/api/') || req.url.startsWith('/api/health') || req.url.startsWith('/api/edge/')) return
     if (req.method !== 'GET' && req.method !== 'HEAD' && req.headers.origin !== config.STUDIO_URL) {
       throw refuse(403, 'bad_origin', 'This request did not come from the studio.')
     }
@@ -134,6 +135,13 @@ export function member(req: FastifyRequest, atLeast: schema.Role = 'viewer'): Me
     throw refuse(403, 'not_allowed', `${needs} can do that.`)
   }
   return viewer as Member
+}
+
+/** The signed-in person as one of the BMS Lab team. To anyone else the admin routes do not exist. */
+export function operator(req: FastifyRequest): Viewer {
+  const viewer = signedIn(req)
+  if (!viewer.user.operator) throw refuse(404, 'not_found', 'There is nothing here.')
+  return viewer
 }
 
 export const clientIp = (req: FastifyRequest) => req.ip

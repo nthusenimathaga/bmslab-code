@@ -6,6 +6,7 @@ import { api } from '../../../lib/api'
 import { useAction } from '../../../lib/hooks'
 import type { SectionProps } from '../sections'
 import { useLoad } from '../useLoad'
+import { Popup } from '../../workspace/components/Popup'
 import { Head, Waiting } from './parts'
 
 /** The app's names, a copy of its data, and pausing it. These belong to the app, not to Test or Live. */
@@ -28,6 +29,7 @@ function SettingsForm(props: { path: string; env: 'test' | 'live'; canEdit: bool
   const [saved, setSaved] = useState(false)
   const general = useAction()
   const action = useAction()
+  const [deleting, setDeleting] = useState(false)
   const exported = settings.export
   const envName = env === 'live' ? 'Live' : 'Test'
 
@@ -130,10 +132,55 @@ function SettingsForm(props: { path: string; env: 'test' | 'live'; canEdit: bool
                 {settings.paused ? 'Resume' : 'Pause'}
               </button>
             </div>
+            <div className="srow">
+              <span>
+                <b>Delete the app</b>
+                <span className="sub">
+                  It goes offline at once. Its data is kept for {settings.purgeDays} days, then removed for good. Export first if you want a copy.
+                </span>
+              </span>
+              <button className="b bad" onClick={() => setDeleting(true)}>
+                Delete
+              </button>
+            </div>
           </section>
+          {deleting && <DeleteApp path={path} name={settings.name} days={settings.purgeDays} onClose={() => setDeleting(false)} />}
         </>
       )}
     </>
+  )
+}
+
+/** Deleting takes the app away from customers at once, so the owner types its name to mean it. */
+function DeleteApp({ path, name, days, onClose }: { path: string; name: string; days: number; onClose: () => void }) {
+  const router = useRouter()
+  const [typed, setTyped] = useState('')
+  const action = useAction()
+  const remove = async (e: FormEvent) => {
+    e.preventDefault()
+    if (await action.run(() => api(`${path}/delete`, { body: { name: typed } }))) await router.navigate({ to: '/' })
+  }
+  return (
+    <Popup title={`Delete ${name}?`} slim onClose={onClose}>
+      <form onSubmit={remove}>
+        <p className="mut" style={{ lineHeight: 1.6 }}>
+          Customers lose the app straight away, at every address it has. Its data is kept for {days} days and then removed for good.
+        </p>
+        <label className="lab">
+          Type the app’s name to confirm
+          <input className="in" autoComplete="off" value={typed} onChange={(e) => setTyped(e.target.value)} />
+        </label>
+        <Problem>{action.error}</Problem>
+        <div className="row end">
+          <button type="button" className="b" onClick={onClose}>
+            Cancel
+          </button>
+          <button className="b bp" style={{ background: 'var(--danger)', borderColor: 'var(--danger)' }} disabled={typed.trim() !== name || action.busy}>
+            Delete app
+          </button>
+        </div>
+      </form>
+    </Popup>
   )
 }
 

@@ -5,6 +5,7 @@ import { newInviteCode } from '@bms/shared'
 import { desc, eq } from 'drizzle-orm'
 import { appsConfig } from './core/config'
 import { createAppService } from './features/apps/service'
+import { createDomainService } from './features/domains/service'
 import { createShareService } from './features/share/service'
 
 /**
@@ -23,7 +24,13 @@ const usage = `Usage:
   flag:dismiss <id>
   app:create <name> --name "<business name>" [--owner <phone or email>]... [--workspace <a member's email>]
   app:deploy <name>            reads the bundle (.tgz) from standard input
-  app:release <name> [--version <n>]   put a version in Live: the Test version unless one is named
+  app:release <name> [--version <n>]   put a version in Live without a review: the Test version unless one is named
+  app:rollback <name>                  put Live back on the version it ran before
+  operator:add <email>                 make someone one of the BMS Lab team, who review what owners publish
+  operator:remove <email>
+  dns:fake <host> <CNAME|A> <value>    with the fake DNS driver: add a record, as an owner would where they bought the domain
+  edge:routes                          the address of every app and what the edge does with it
+  apps:purge                           remove for good the apps deleted more than 30 days ago
   app:test-link <name> [--off]         switch the test link on and print it, or switch it off
   app:probe-live <name>        try to change Live as the studio's database role; shows each refusal
   app:live-reads <name> [--limit <n>]  who looked at Live data in the studio, newest first
@@ -47,7 +54,7 @@ async function main() {
       off: { type: 'boolean' },
     },
   })
-  const [command, arg] = positionals
+  const [command, arg, ...rest] = positionals
   if (!command) throw new Error(usage)
   /** The command's one argument: an app's name, an email address or an id. */
   const need = () => {
@@ -63,6 +70,11 @@ async function main() {
     const [app] = await db.select().from(schema.apps).where(eq(schema.apps.slug, slug)).limit(1)
     if (!app) throw new Error(`There is no app called "${slug}"`)
     return app
+  }
+  const setOperator = async (operator: boolean) => {
+    const changed = await db.update(schema.users).set({ operator }).where(eq(schema.users.email, need().toLowerCase())).returning({ email: schema.users.email })
+    if (!changed.length) throw new Error(`Nobody has signed in as ${need()} yet`)
+    return { email: changed[0]!.email, operator }
   }
   try {
     const commands: Record<string, () => Promise<unknown>> = {
@@ -118,6 +130,19 @@ async function main() {
       },
       'app:deploy': async () => apps.deploy(need(), await buffer(process.stdin)),
       'app:release': () => apps.release(need(), values.version ? Number(values.version) : undefined),
+      'app:rollback': async () => apps.rollback((await appNamed(need())).id),
+      'operator:add': () => setOperator(true),
+      'operator:remove': () => setOperator(false),
+      'dns:fake': async () => {
+        const [type, value] = rest
+        if (!value || (type !== 'CNAME' && type !== 'A')) throw new Error(usage)
+        if (config.DNS_DRIVER !== 'fake') throw new Error('dns:fake only works with the fake DNS driver')
+        const log = { warn: console.warn, error: console.error } as never
+        await createDomainService({ db, config, apps, log }).fakeRecord(need().toLowerCase(), type, value.toLowerCase())
+        return { host: need().toLowerCase(), type, value: value.toLowerCase() }
+      },
+      'edge:routes': () => apps.edge.routes(),
+      'apps:purge': async () => ({ purged: await apps.purge() }),
       'app:test-link': async () => ({ testLink: await share.switchLink(await appNamed(need()), !values.off) }),
       'app:probe-live': () => apps.probeLive(need()),
       'app:live-reads': async () =>

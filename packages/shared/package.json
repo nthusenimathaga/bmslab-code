@@ -6,6 +6,7 @@
     ".": "./src/index.ts",
     "./brief": "./src/brief.ts",
     "./dashboard": "./src/dashboard.ts",
+    "./publish": "./src/publish.ts",
     "./studio": "./src/studio.ts",
     "./workspace": "./src/workspace.ts"
   },

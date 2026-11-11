@@ -7,6 +7,8 @@ spec:
   ports:
     - name: s3
       port: 3900
+    - name: web
+      port: 3902
     - name: admin
       port: 3903
 ---
@@ -35,6 +37,7 @@ spec:
               valueFrom: { secretKeyRef: { name: bms-secrets, key: GARAGE_ADMIN_TOKEN } }
           ports:
             - containerPort: 3900
+            - containerPort: 3902
             - containerPort: 3903
           # Garage only reports healthy once it has a layout, which the setup job applies
           # through this Service, so readiness checks the port instead.

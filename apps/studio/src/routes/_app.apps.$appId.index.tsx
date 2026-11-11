@@ -4,6 +4,7 @@ import { Link, createFileRoute, useRouter } from '@tanstack/react-router'
 import { Icon } from '../components/Icon'
 import { Problem } from '../components/Problem'
 import { DashboardPanel } from '../features/dashboard/components/DashboardPanel'
+import { PublishButton } from '../features/publish/components/PublishButton'
 import { Activity } from '../features/workspace/components/Activity'
 import { AddressBar } from '../features/workspace/components/AddressBar'
 import { AppName } from '../features/workspace/components/AppName'
@@ -13,7 +14,6 @@ import { EnvSwitch, LiveNotice, LiveStrip } from '../features/workspace/componen
 import { Message } from '../features/workspace/components/Message'
 import { PlanCard } from '../features/workspace/components/PlanCard'
 import { PreviewPane } from '../features/workspace/components/PreviewPane'
-import { ShareMenu } from '../features/workspace/components/ShareMenu'
 import { useWorkspace } from '../features/workspace/useWorkspace'
 import { api } from '../lib/api'
 
@@ -63,11 +63,7 @@ function Workspace() {
           </nav>
           {dashboard ? <span className="gap" /> : <AddressBar preview={preview} />}
           <EnvSwitch env={env} onPick={setEnv} />
-          <ShareMenu appId={appId} name={ws.app.name} />
-          <Link className="b b-sm" to="/apps/$appId/history" params={{ appId }}>
-            <Icon name="history" size={15} />
-            History
-          </Link>
+          <PublishButton appId={appId} name={ws.app.name} env={env} live={ws.live} canEdit={ws.app.canEdit} />
         </div>
       </header>
 

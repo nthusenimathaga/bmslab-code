@@ -2,6 +2,12 @@
 	# Certificates from Caddy's own local authority. Run `make trust` once to trust it.
 	local_certs
 	skip_install_trust
+	# The platform loads this file again through this port, with the apps' routes filled in at
+	# the two marked places below. The port is reachable from inside the cluster only, and
+	# Caddy takes a config only from a caller that names itself as this origin.
+	admin :2019 {
+		origins caddy-admin:2019
+	}
 }
 
 # What is kept of each request to an app: enough to count visits and see errors, and nothing
@@ -20,6 +26,67 @@
 			resp_headers>Set-Cookie delete
 		}
 	}
+}
+
+# A published app's web files, which a publish puts in storage under <app>/<version>/.
+(web_files) {
+	reverse_proxy garage:3902 {
+		# Garage's web endpoint picks the bucket by this name.
+		header_up Host {$S3_WEB_BUCKET:bms-web}
+	}
+}
+
+# A published app. {args[0]} is its id and {args[1]} the version Live runs.
+# Pages and files come from storage, so they load whether or not the app's pod is awake.
+# Only calls to the app's API need the pod: Sablier wakes it for the first call and puts it
+# back to sleep when none has come for a while.
+(live_app) {
+	@api path /api/*
+	handle @api {
+		route {
+			sablier http://sablier:10000 {
+				group app-{args[0]}
+				session_duration {$APP_SLEEP_AFTER:30m}
+				blocking {
+					timeout 60s
+				}
+			}
+			reverse_proxy live.app-{args[0]}.svc.cluster.local:8080 {
+				lb_try_duration 5s
+				lb_try_interval 250ms
+			}
+		}
+	}
+	# The web app routes in the browser, so every address that is not a file gets index.html.
+	@page not path_regexp \.[A-Za-z0-9]+$
+	handle @page {
+		# The studio shows the app in a frame. No other site may.
+		header >Content-Security-Policy "frame-ancestors 'self' {$STUDIO_URL}"
+		header >Cache-Control no-cache
+		rewrite * /{args[0]}/{args[1]}/index.html
+		import web_files
+	}
+	handle {
+		# Built files carry a hash in their name, so they can be kept for good.
+		@built path /assets/*
+		header @built >Cache-Control "public, max-age=31536000, immutable"
+		rewrite * /{args[0]}/{args[1]}{path}
+		import web_files
+	}
+}
+
+# An address with no running app behind it: the platform answers with the page that fits
+# (taking a break, or nothing here yet).
+(platform_page) {
+	rewrite * /api/edge/page
+	reverse_proxy api:3001
+}
+
+# What every client's own domain gets. On real servers this is also where its certificate is
+# asked for on demand, after the platform confirms the domain at /api/edge/tls.
+(client_site) {
+	encode zstd gzip
+	import access_log
 }
 
 {$STUDIO_HOST} {
@@ -49,16 +116,16 @@
 	}
 }
 
-# A published app, at live-<name>. An app that is paused or was never published has no pod
-# to answer.
+# Published apps. The platform writes one route here for each app that is live, from its
+# database; any other name under the apps domain gets the platform's page.
 *.{$APPS_DOMAIN} {
 	encode zstd gzip
 	import access_log
-	reverse_proxy live-{labels.2}:8080 {
-		lb_try_duration 5s
-		lb_try_interval 250ms
-	}
-	handle_errors {
-		respond "This app is not available right now. Please come back soon." 503
+	# <apps>
+	handle {
+		import platform_page
 	}
 }
+
+# Clients' own domains, one site each, written by the platform once a domain is verified.
+# <domains>

@@ -21,8 +21,13 @@ import { creditRoutes } from './features/credits/routes'
 import { createLogs } from './features/dashboard/logs'
 import { dashboardRoutes } from './features/dashboard/routes'
 import { createDashboard } from './features/dashboard/service'
+import { domainRoutes } from './features/domains/routes'
+import { createDomainService } from './features/domains/service'
+import { edgeRoutes } from './features/edge/routes'
 import { planRoutes } from './features/plans/routes'
 import { createPlanService } from './features/plans/service'
+import { publishRoutes } from './features/publish/routes'
+import { createPublishService } from './features/publish/service'
 import { shareRoutes } from './features/share/routes'
 import { createShareService } from './features/share/service'
 import { teamRoutes } from './features/team/routes'
@@ -74,8 +79,11 @@ const briefs = createBriefService({ db, agent, storage: s3, bucket: config.S3_PL
 const plans = createPlanService({ db, agent, apps, runs })
 const workspace = createWorkspaceService({ db, runs, apps, storage: s3, bucket: config.S3_PLATFORM_BUCKET })
 const share = createShareService({ db, config: building, apps })
-const views = createWorkspaceViews({ db, runs, apps, share })
-const dashboard = createDashboard({ db, apps, logs: createLogs(building.LOGS_URL, app.log), config: building, storage: s3, log: app.log })
+const logs = createLogs(building.LOGS_URL, app.log)
+const publish = createPublishService({ db, config: building, apps, logs, share, mail: context.mail, log: app.log })
+const domains = createDomainService({ db, config: building, apps, log: app.log })
+const views = createWorkspaceViews({ db, runs, apps, share, publish })
+const dashboard = createDashboard({ db, apps, logs, config: building, storage: s3, log: app.log })
 
 handleErrors(app)
 guardRequests(app, context)
@@ -89,10 +97,14 @@ workspaceRoutes(app, context, { workspace, views, events })
 runApiRoutes(app, { runs, events })
 shareRoutes(app, share)
 dashboardRoutes(app, dashboard)
+publishRoutes(app, publish)
+domainRoutes(app, domains)
+edgeRoutes(app, { db, config: building, edge: apps.edge, domains })
 
 let stopQueue = () => {}
 dashboard
   .start()
+  .then(() => publish.start())
   .then(() => runs.start())
   .then((stop) => (stopQueue = stop))
   .catch((err) => {
@@ -100,8 +112,17 @@ dashboard
     process.exit(1)
   })
 
+// Housekeeping that follows the clock: the edge's routes, domains waiting for their DNS record,
+// and deleted apps whose 30 days are up.
+const stopEdge = apps.edge.start(app.log)
+const minutely = setInterval(() => void domains.tick().catch((err: unknown) => app.log.error(err)), 60_000)
+const hourly = setInterval(() => void apps.purge().catch((err: unknown) => app.log.error(err)), 60 * 60_000)
+
 async function shutdown() {
   stopQueue()
+  stopEdge()
+  clearInterval(minutely)
+  clearInterval(hourly)
   await events.close()
   await app.close()
   await pool.end()

@@ -16,7 +16,7 @@ STAGE=bmslab.co.za/stage
 
 echo "==> backing services"
 k apply -k "$OVERLAY" -l "$STAGE notin (jobs,apps)"
-for workload in statefulset/postgres statefulset/garage statefulset/verdaccio statefulset/victoria-logs daemonset/vlagent deployment/pgbouncer daemonset/caddy; do
+for workload in statefulset/postgres statefulset/garage statefulset/verdaccio statefulset/victoria-logs daemonset/vlagent deployment/pgbouncer deployment/sablier daemonset/caddy; do
   kn rollout status "$workload" --timeout=300s
 done
 

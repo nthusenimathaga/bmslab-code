@@ -88,8 +88,6 @@ export type Payments = {
   providers: { name: string; connected: boolean }[]
 }
 
-export type Domain = { addresses: { host: string; url: string; kind: Env; status: string; ok: boolean }[] }
-
 export type KeySlot = {
   name: string
   kind: 'server' | 'browser'
@@ -120,6 +118,8 @@ export type Settings = {
   published: boolean
   canManage: boolean
   export: ExportState | null
+  /** How long a deleted app's data is kept, in days. */
+  purgeDays: number
 }
 
 export type Share = {

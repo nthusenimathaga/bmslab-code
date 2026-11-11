@@ -1,3 +1,14 @@
+# Every Caddy's admin port, by one name. The API loads the apps' routes into each of them here.
+apiVersion: v1
+kind: Service
+metadata:
+  name: caddy-admin
+spec:
+  clusterIP: None
+  selector: { app: caddy }
+  ports:
+    - port: 2019
+---
 # The edge. One Caddy on every public node, bound straight to that node's ports 80 and 443.
 apiVersion: apps/v1
 kind: DaemonSet

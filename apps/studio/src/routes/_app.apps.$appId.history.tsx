@@ -48,6 +48,12 @@ function History() {
     })
   }
 
+  // Roll back: Live returns to the version it ran before, in one step.
+  const rollBack = async () => {
+    const ok = await action.run(() => api(`/apps/${appId}/rollback`, { method: 'POST' }))
+    if (ok) await router.navigate({ to: '/apps/$appId/release', params: { appId } })
+  }
+
   const restore = async (n: number) => {
     const ok = await action.run(() => api(`/apps/${appId}/versions/${n}/restore`, { method: 'POST' }))
     if (ok) await router.navigate({ to: '/apps/$appId', params: { appId } })
@@ -76,6 +82,19 @@ function History() {
               {versions.length} {versions.length === 1 ? 'version' : 'versions'}
             </span>
           </div>
+          {ws.live.version !== null && (
+            <div className="vers-live" data-testid="live-version">
+              <span>
+                Live is on <b>version {ws.live.version}</b>
+                {ws.live.previous !== null && <small className="sub"> · rolling back changes what customers see, at once</small>}
+              </span>
+              {ws.live.previous !== null && ws.app.canEdit && (
+                <button className="b" disabled={action.busy} onClick={rollBack}>
+                  Roll back to version {ws.live.previous}
+                </button>
+              )}
+            </div>
+          )}
           <VersionList versions={versions} picked={picked} canEdit={ws.app.canEdit} busy={action.busy} onLook={look} onRestore={restore} />
           <Problem>{action.error}</Problem>
           <p className="sub vers-note">Restoring makes a new version from the old one. Nothing is lost.</p>

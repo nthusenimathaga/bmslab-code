@@ -26,7 +26,7 @@ export function AppsList({ apps }: { apps: AppSummary[] }) {
               <span className="letter">{a.name.charAt(0).toUpperCase()}</span>
               <span style={{ minWidth: 0 }}>
                 <b>{a.name}</b>
-                <small>Not published</small>
+                <small>{a.status === 'live' ? 'Published' : a.status === 'review' ? 'Waiting for review' : 'Not published'}</small>
               </span>
             </span>
             <span className="status">

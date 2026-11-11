@@ -85,7 +85,6 @@ export function dashboardRoutes(app: FastifyInstance, dashboard: Dashboard) {
   })
 
   app.get<AppRoute>(`${at}/payments`, async (req) => dashboard.payments(member(req), req.params.id))
-  app.get<AppRoute>(`${at}/domain`, async (req) => dashboard.domain(member(req), req.params.id))
 
   // Connections: the keys the builder asked the owner for.
   app.get<AppRoute>(`${at}/connections`, async (req) => dashboard.connections(member(req), req.params.id, envOf(req)))
@@ -122,6 +121,11 @@ export function dashboardRoutes(app: FastifyInstance, dashboard: Dashboard) {
   app.post<AppRoute>(`${at}/pause`, async (req) => {
     await dashboard.setPaused(member(req, 'owner'), req.params.id, z.object({ paused: z.boolean() }).parse(req.body).paused)
     return dashboard.settings(member(req), req.params.id)
+  })
+  // Deleting is the owner's alone, and they type the app's name to mean it.
+  app.post<AppRoute>(`${at}/delete`, async (req) => {
+    await dashboard.deleteApp(member(req, 'owner'), req.params.id, z.object({ name: z.string().max(60) }).parse(req.body).name)
+    return { ok: true }
   })
   app.post<AppRoute>(`${at}/export`, async (req) => dashboard.startExport(member(req, 'editor'), req.params.id, envOf(req)))
   app.get<AppRoute>(`${at}/exports/:exportId`, async (req, reply) => {

@@ -53,7 +53,11 @@ async function main() {
     attempts: 10,
   })
   await garage.allow(bucketId, cfg.S3_ACCESS_KEY_ID, { read: true, write: true, owner: true })
-  console.log('garage: layout, platform bucket and key ready')
+  // Published apps' web files. The edge reads them through Garage's web endpoint.
+  const webId = await garage.ensureBucket(cfg.S3_WEB_BUCKET)
+  await garage.allow(webId, cfg.S3_ACCESS_KEY_ID, { read: true, write: true, owner: true })
+  await garage.serveAsWebsite(webId)
+  console.log('garage: layout, platform and web buckets and key ready')
 }
 
 main().catch((err) => {

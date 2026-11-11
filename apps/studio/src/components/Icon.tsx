@@ -3,6 +3,7 @@ const paths = {
   chevronDown: 'm7 10 5 5 5-5',
   chevronUp: 'm7 14 5-5 5 5',
   chevronRight: 'm9 6 6 6-6 6',
+  chevronLeft: 'm15 6-6 6 6 6',
   up: 'M12 19V5M6 11l6-6 6 6',
   clip: 'm21 11-8.5 8.5a5 5 0 0 1-7-7L14 4a3.5 3.5 0 0 1 5 5l-8.5 8.5a2 2 0 0 1-3-3L15 7',
   check: 'M20 6 9 17l-5-5',

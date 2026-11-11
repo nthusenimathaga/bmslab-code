@@ -36,6 +36,8 @@ make mail TO=you@example.co.za
 | `make e2e` | End-to-end checks against the running cluster |
 | `make gates APP=examples/salon` | Runs the nine build gates on an app |
 | `make invite EMAIL=… BUSINESS=…` | Creates an invite code for a new owner |
+| `make reviewer EMAIL=…` | Makes someone who has signed in one of the BMS Lab team, who review what owners publish |
+| `make release APP=…` | Puts an app's Test version in Live without a review |
 | `make mail TO=…` | Shows the newest email the platform sent to an address |
 | `make builds` | Lists build sandboxes that are running |
 | `make build-log` | Tails the build sandbox that is running |
@@ -44,14 +46,14 @@ make mail TO=you@example.co.za
 ## Layout
 
 ```
-apps/api           Fastify API (sign-in, teams, briefs, plans, credits, the run service), the setup job and the operator commands
+apps/api           Fastify API (sign-in, teams, briefs, plans, credits, the run service, publishing, domains, the edge's routes), the setup job and the operator commands
 apps/gateway       capability gateway: email, SMS, file storage and bundles for client apps, and the model proxy for build sandboxes
 apps/app-runner    the one program every client app's pod runs
 apps/runner        the agent runner, the one program every build sandbox runs
 apps/studio        TanStack Start studio: sign-in, apps, the brief, the plan, the workspace, team and account
 packages/db        platform schema and migrations
 packages/orchestrator  the only code that talks to Kubernetes, Postgres admin and Garage admin
-packages/providers email and SMS drivers; fake ones until phase 7
+packages/providers email, SMS, DNS and registrar drivers; fake ones until phase 7
 packages/gates     the nine build gates and the schema guard
 packages/sdk       @bmslab/sdk, what an app's server uses
 packages/shared    config loading, small helpers, and the brief's fields and questions
@@ -145,7 +147,7 @@ Its Test version is then at https://salon.preview.apps.localhost. `app:messages 
 
 Every app has two environments, each with its own database, bucket and pod. A Test version is private: Caddy asks the API before it serves any request to a preview address. The team's browsers carry a pass the studio gives them; anyone else needs the app's test link, switched on in Share (`app:test-link salon` prints one). In Test the gateway sends messages only to the team and to the testers listed on the dashboard's Messages page; the rest are recorded as not sent.
 
-Until publishing is built, a version reaches Live by hand:
+A version reaches Live by being published. An operator can also put one there without a review:
 
 ```bash
 make release APP=salon
@@ -156,3 +158,41 @@ The published app is then at https://salon.apps.localhost.
 The studio's dashboard reads an app's own stores: its database, its bucket, the gateway's message log and its logs. In Test it uses the app's own database role and bucket key; in Live a role that can only SELECT and a key that can only read, so a change aimed at Live is refused by Postgres or by storage, not by the API. `app:probe-live salon` tries each kind of change as that role and prints the refusals. Every look at Live is written to the Live read log (`app:live-reads salon`).
 
 Logs come from VictoriaLogs, which keeps what every pod prints for 30 days; vlagent on each node sends it there. An app's server writes a line for the owner with the SDK's `record(type, text)`, and the edge's access log is where visits are counted from.
+
+## Publishing
+
+Publish, in the workspace's top bar, releases the Test version as it is at that moment. The dialog shows a checklist: the version's build checks, errors logged in Test, a Live value for every key the app needs, and whether Live's data can take the version. A line that blocks stops the publish and says why; a warning only informs.
+
+A first publish, and a later one that adds file uploads, payments or an own domain or that has an open Safety flag, waits for someone on the BMS Lab team. The owner sees where it stands and keeps building in Test; the review is of the version that was submitted. The reviewer works at https://build.bmslab.localhost/admin/review, and can open that version, approve it, ask for changes or reject it. Make a signed-in person a reviewer with:
+
+```bash
+make reviewer EMAIL=you@example.co.za
+```
+
+Any other publish goes straight out. Either way the rollout (`rollout` in `apps/api/src/features/apps/service.ts`) runs in this order, and anything that stops it leaves Live as it was, with a reason the owner can read:
+
+1. The version's web files go to the `bms-web` bucket under `<app>/<version>/`. The edge serves them from there, so pages load whether or not the app's pod is awake.
+2. The schema guard plans the change to Live's database. A publish only ever adds to Live: a table or column the version no longer has stays where it is, which is also what keeps the version before it working after a roll back. Every other statement must be one the guard allows, must run on a shadow database built from Live's own schema, and, where it could fail on existing rows (a new unique index, say), must go through on Live's real rows in a transaction that is rolled back. Then it is applied, each statement with its own lock timeout.
+3. A pod of the new version starts beside the current one. Kubernetes moves the app's Service to it only when it answers its health check; until then the old pod serves.
+4. The edge's route moves to the new version.
+5. The new pod is watched for 20 seconds. If it stops answering, Live goes back to the version before by itself.
+
+Roll back, in History, points Live at the version it ran before in one step; `app:rollback <name>` does the same. Going further back means restoring an older version in Test and publishing it.
+
+## The edge
+
+Caddy starts from `deploy/overlays/<env>/Caddyfile`, which knows the studio and the Test previews. The API fills the same file in with one route for every live address, from its database, and loads the result into every Caddy through its admin port (2019, inside the cluster only): whenever something changes and every ten seconds besides, so a Caddy that restarted has its routes back at once. `edge:routes` prints them.
+
+A live address routes `/api/*` to the app's pod and everything else to its web files in storage. Sablier sits in front of the pod: it stops a pod nobody has called for a while (`APP_SLEEP_AFTER`, one minute locally, half an hour by default) and starts it again on the next call, which waits for it. Any other name under the apps domain gets a page from the platform: "taking a short break" with the business's contact details for a paused app, "Nothing here yet" otherwise.
+
+## Domains
+
+The dashboard's Domain page lists an app's addresses. An owner connects a domain they have by adding one DNS record where they bought it (a CNAME for a subdomain, an A record for a bare domain); the platform looks for it every few minutes in the first hour, then hourly for three days, and on "Check again". Once it is seen the domain is verified, gets a route and a certificate, and can be made the primary address; the app's other addresses then redirect to it. Buying a domain registers it in the business's name through the registrar driver and points it at the app, so it is verified at once.
+
+DNS and the registrar are drivers, fake until the real ones exist. The fake ones keep what "exists" in the `fake_dns` table. To stand in for an owner adding their record:
+
+```bash
+kubectl --context k3d-bmslab -n bmslab exec deployment/api -- node api/ops.cjs dns:fake book.example.localhost CNAME salon.apps.localhost
+```
+
+Deleting an app, in the dashboard's Settings, takes it offline at once and removes it from the studio. Its databases, files and code are kept for 30 days and then purged (`apps:purge` runs the purge by hand).

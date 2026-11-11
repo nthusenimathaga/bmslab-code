@@ -7,6 +7,8 @@ const storage = {
   S3_ACCESS_KEY_ID: z.string().min(1),
   S3_SECRET_ACCESS_KEY: z.string().min(1),
   S3_PLATFORM_BUCKET: z.string().min(1),
+  // Holds every published version's web files. Garage's web endpoint serves it to the edge.
+  S3_WEB_BUCKET: z.string().min(1).default('bms-web'),
 }
 
 const admin = {
@@ -76,6 +78,14 @@ export const appsConfig = () =>
     MAIL_DOMAIN: z.string().min(1),
     // VictoriaLogs, which keeps what apps and the edge log, for the dashboard.
     LOGS_URL: z.string().url().default('http://victoria-logs:9428'),
+    // The edge's own Caddyfile, which the platform fills in with the apps' routes, and the name
+    // that finds every Caddy's admin port, where the result is loaded.
+    EDGE_CADDYFILE: z.string().default('/etc/caddy/Caddyfile'),
+    EDGE_ADMIN: z.string().default('caddy-admin:2019'),
+    // Where a bare domain's A record must point: the public address of the edge.
+    EDGE_IP: z.string().default('127.0.0.1'),
+    DNS_DRIVER: z.string().default('fake'),
+    REGISTRAR_DRIVER: z.string().default('fake'),
   })
 
 export type AppsConfig = ReturnType<typeof appsConfig>

@@ -21,6 +21,11 @@ export function TopBar({ me, current }: TopBarProps) {
         <Link to="/team" className={`nl${current === 'team' ? ' on' : ''}`} aria-current={current === 'team' ? 'page' : undefined}>
           Team
         </Link>
+        {me.operator && (
+          <Link to="/admin/review" className="nl">
+            Admin
+          </Link>
+        )}
       </nav>
       {me.credits !== null && (
         <span className="credits" data-testid="credits">

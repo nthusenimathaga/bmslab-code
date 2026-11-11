@@ -99,6 +99,12 @@ spec:
             # before they go to storage.
             - name: tmp
               mountPath: /tmp
+            # The edge's own Caddyfile, which the API fills in with the apps' routes.
+            - name: caddyfile
+              mountPath: /etc/caddy
+              readOnly: true
       volumes:
         - name: tmp
           emptyDir: { sizeLimit: 2Gi }
+        - name: caddyfile
+          configMap: { name: caddyfile }

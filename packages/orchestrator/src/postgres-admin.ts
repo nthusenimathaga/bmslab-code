@@ -134,3 +134,34 @@ export async function applyMigration(adminUrl: string, database: string, stateme
     }
   })
 }
+
+/** An empty database with no roles of its own, for trying a migration out. Replaces one left behind. */
+export async function createEmptyDatabase(adminUrl: string, database: string) {
+  await withClient(withDatabase(adminUrl, 'postgres'), async (c) => {
+    await c.query(`DROP DATABASE IF EXISTS ${escapeIdentifier(database)} WITH (FORCE)`)
+    await c.query(`CREATE DATABASE ${escapeIdentifier(database)}`)
+  })
+}
+
+/**
+ * Try a migration against a database's real rows without keeping it: every statement runs in
+ * one transaction that is rolled back. An index is built the ordinary way here, because one
+ * built CONCURRENTLY cannot run in a transaction. Gives back the error of the statement that
+ * failed, or null when all of them would go through.
+ */
+export async function tryMigration(adminUrl: string, database: string, statements: MigrationStatement[]) {
+  return withClient(withDatabase(adminUrl, database), async (c) => {
+    await c.query('BEGIN')
+    try {
+      // Locks are held until the rollback, so give up quickly rather than hold up the app.
+      await c.query(`SET LOCAL lock_timeout = '3s'`)
+      await c.query(`SET LOCAL statement_timeout = '20s'`)
+      for (const statement of statements) await c.query(statement.ddl.replace(/\bCONCURRENTLY\b/i, ''))
+      return null
+    } catch (err) {
+      return err as Error & { code?: string; table?: string; detail?: string; constraint?: string }
+    } finally {
+      await c.query('ROLLBACK')
+    }
+  })
+}

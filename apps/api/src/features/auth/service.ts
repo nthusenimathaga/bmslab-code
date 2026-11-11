@@ -58,6 +58,8 @@ export async function describeViewer(db: Db, viewer: Viewer) {
   ])
   return {
     user: { id: user.id, email: user.email, name: user.name, phone: user.phone },
+    // One of the BMS Lab team: the studio shows them the review queue.
+    operator: user.operator,
     workspace: workspace && {
       id: workspace.id,
       name: workspace.name,

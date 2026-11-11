@@ -26,6 +26,9 @@ configMapGenerator:
       - GARAGE_CAPACITY_GB=10
       # Client apps are served at <name>.apps.localhost and <name>.preview.apps.localhost.
       - APPS_DOMAIN=apps.localhost
+      # A published app's pod sleeps after this long without a call, and wakes on the next one.
+      # Short here, so it can be seen happening; real servers leave it at half an hour.
+      - APP_SLEEP_AFTER=1m
       - MAIL_DOMAIN=mail.bmslab.localhost
       - APP_RUNNER_IMAGE=bmslab/app-runner:dev
       - SANDBOX_IMAGE=bmslab/sandbox:dev

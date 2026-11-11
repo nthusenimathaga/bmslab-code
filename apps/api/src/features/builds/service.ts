@@ -69,7 +69,15 @@ export async function appStatus(db: Db, appId: string, plan: { id: string; statu
     .from(schema.planSteps)
     .where(and(eq(schema.planSteps.planId, plan.id), eq(schema.planSteps.status, 'failed'), eq(schema.planSteps.removed, false)))
     .limit(1)
-  return failed ? 'attention' : 'ready'
+  if (failed) return 'attention'
+  const [release] = await db.select({ status: schema.releases.status }).from(schema.releases).where(eq(schema.releases.appId, appId)).orderBy(desc(schema.releases.createdAt)).limit(1)
+  if (release?.status === 'review') return 'review'
+  const [live] = await db
+    .select({ version: schema.appEnvs.version })
+    .from(schema.appEnvs)
+    .where(and(eq(schema.appEnvs.appId, appId), eq(schema.appEnvs.env, 'live')))
+    .limit(1)
+  return live?.version ? 'live' : 'ready'
 }
 
 export const codeKeys = {
@@ -407,7 +415,7 @@ export function createRunService(deps: {
     if (!repo || !bundle) throw new Error('the sandbox did not upload its code')
     const [last] = await db.select({ n: schema.versions.n }).from(schema.versions).where(eq(schema.versions.appId, run.appId)).orderBy(desc(schema.versions.n)).limit(1)
     const n = (last?.n ?? 0) + 1
-    await apps.deployVersion(run.appId, n, bundle, { keepExtra: run.restores !== null })
+    await apps.deployVersion(run.appId, n, bundle)
     await putObject(codeKeys.repo(run.appId), repo)
     await db.insert(schema.versions).values({
       appId: run.appId,

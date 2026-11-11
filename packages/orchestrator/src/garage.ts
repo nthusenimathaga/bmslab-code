@@ -65,6 +65,13 @@ export class GarageAdmin {
     })
   }
 
+  /** Let Garage's web endpoint serve a bucket's files to anyone who can reach that endpoint. */
+  async serveAsWebsite(bucketId: string) {
+    await this.call('POST', `/v2/UpdateBucket?id=${encodeURIComponent(bucketId)}`, {
+      websiteAccess: { enabled: true, indexDocument: 'index.html' },
+    })
+  }
+
   /** Remove a bucket, which must already be empty, and report whether it existed. */
   async deleteBucket(alias: string) {
     const found = await this.call<{ id: string }>('GET', `/v2/GetBucketInfo?globalAlias=${encodeURIComponent(alias)}`).catch(

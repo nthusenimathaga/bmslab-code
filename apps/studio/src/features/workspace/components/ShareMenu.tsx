@@ -5,29 +5,12 @@ import { Icon } from '../../../components/Icon'
 import { Problem } from '../../../components/Problem'
 import { api } from '../../../lib/api'
 import { initials } from '../../../lib/format'
-import { useAction, useDismiss } from '../../../lib/hooks'
+import { useAction } from '../../../lib/hooks'
 
 const access = { owner: 'Owner', editor: 'Can edit', viewer: 'Can view' } as const
 
-/** Share: the test link anyone can try the Test version with, and who works on the app. */
-export function ShareMenu({ appId, name }: { appId: string; name: string }) {
-  const [open, setOpen] = useState(false)
-  const ref = useDismiss(
-    open,
-    useCallback(() => setOpen(false), []),
-  )
-  return (
-    <div className="share" ref={ref}>
-      <button className="b b-sm" aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen(!open)}>
-        <Icon name="share" size={15} />
-        Share
-      </button>
-      {open && <SharePopup appId={appId} name={name} onClose={() => setOpen(false)} />}
-    </div>
-  )
-}
-
-function SharePopup({ appId, name, onClose }: { appId: string; name: string; onClose: () => void }) {
+/** Share: the test link anyone can try the Test version with, and who works on the app. Opened from Publish's menu. */
+export function SharePopup({ appId, name, onClose }: { appId: string; name: string; onClose: () => void }) {
   const [share, setShare] = useState<Share | null>(null)
   const [email, setEmail] = useState('')
   const [role, setRole] = useState<'editor' | 'viewer'>('editor')

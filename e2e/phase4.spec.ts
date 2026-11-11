@@ -235,7 +235,8 @@ test('a change asked for in chat becomes a version, and Undo takes it back', asy
 
 test('history shows an old version before restoring it', async () => {
   test.setTimeout(5 * MINUTE)
-  await owner.getByRole('link', { name: 'History' }).click()
+  await owner.getByRole('button', { name: 'More publish options' }).click()
+  await owner.getByRole('menuitem', { name: 'Restore a version' }).click()
   await expect(owner.getByTestId('version-row')).toHaveCount(5)
   await expect(owner.locator('[data-testid="version-row"][data-version="5"]')).toContainText('Current')
 

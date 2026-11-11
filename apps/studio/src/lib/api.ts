@@ -32,6 +32,8 @@ export type Role = 'owner' | 'editor' | 'viewer'
 
 export type Me = {
   user: { id: string; email: string; name: string | null; phone: string | null }
+  /** One of the BMS Lab team, who review what owners publish. */
+  operator: boolean
   workspace: { id: string; name: string; businessType: string | null; town: string | null; phone: string | null } | null
   role: Role | null
   workspaces: { id: string; name: string; role: Role }[]

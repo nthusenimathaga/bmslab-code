@@ -1,5 +1,5 @@
 # BMS Lab. Local: `make up`. Real servers: `make deploy ENV=prod`.
-.PHONY: up down reset deploy trust status logs check e2e gates gallery invite mail builds build-log release
+.PHONY: up down reset deploy trust status logs check e2e gates gallery invite reviewer mail builds build-log release
 
 up:        ## Create or start the local cluster, build images and deploy
 	./scripts/local-up.sh
@@ -47,7 +47,10 @@ builds:    ## List the build sandboxes that are running
 build-log: ## Tail the build sandbox that is running
 	kubectl --context k3d-bmslab -n bmslab-sandbox logs -f -l app=sandbox -c runner --tail=200
 
-release:   ## Put an app's Test version in Live: make release APP=salon
+reviewer:  ## Make someone who has signed in a reviewer: make reviewer EMAIL=you@example.co.za
+	$(OPS) operator:add "$(EMAIL)"
+
+release:   ## Put an app's Test version in Live without a review: make release APP=salon
 	$(OPS) app:release "$(APP)"
 
 mail:      ## Show the newest email the platform sent to an address: make mail TO=lerato@example.co.za

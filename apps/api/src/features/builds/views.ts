@@ -16,6 +16,7 @@ import type { Member } from '../../core/http'
 import type { AppService } from '../apps/service'
 import { findApp, latestPlan } from '../briefs/service'
 import { balance } from '../credits/service'
+import type { PublishService } from '../publish/service'
 import type { ShareService } from '../share/service'
 import { appStatus, openRun, unfinished, type RunService } from './service'
 
@@ -44,8 +45,8 @@ type MessageData = {
   choice: 'approve' | 'simple' | 'stop' | null
 }
 
-export function createWorkspaceViews(deps: { db: Db; runs: RunService; apps: AppService; share: ShareService }) {
-  const { db, runs, apps, share } = deps
+export function createWorkspaceViews(deps: { db: Db; runs: RunService; apps: AppService; share: ShareService; publish: PublishService }) {
+  const { db, runs, apps, share, publish } = deps
 
   async function runView(run: Run): Promise<RunView> {
     const [activity] = await db
@@ -112,6 +113,7 @@ export function createWorkspaceViews(deps: { db: Db; runs: RunService; apps: App
       .where(and(eq(schema.appEnvs.appId, appId), eq(schema.appEnvs.env, 'test')))
       .limit(1)
     const run = await openRun(db, appId)
+    const live = found.slug ? await apps.running(appId, 'live') : null
     return {
       app: {
         id: found.id,
@@ -125,9 +127,11 @@ export function createWorkspaceViews(deps: { db: Db; runs: RunService; apps: App
       version: env?.version ?? null,
       env: await share.envOf(viewer.user.id, appId),
       live: {
-        url: found.slug ? apps.liveUrl(found.slug) : '',
-        version: (await apps.running(appId, 'live'))?.version ?? null,
+        url: found.slug ? await apps.primaryUrl({ ...found, slug: found.slug }) : '',
+        version: live?.version ?? null,
         paused: Boolean(found.pausedAt),
+        previous: live?.previous ?? null,
+        release: await publish.pending(appId),
       },
       plan: await planProgress(appId),
       chats: await chatSummaries(appId),
@@ -195,7 +199,8 @@ export function createWorkspaceViews(deps: { db: Db; runs: RunService; apps: App
     async versions(viewer: Member, appId: string): Promise<VersionSummary[]> {
       const found = await findApp(db, viewer, appId)
       const versions = await db.select().from(schema.versions).where(eq(schema.versions.appId, found.id)).orderBy(desc(schema.versions.n))
-      return versions.map((v, i) => ({ n: v.n, label: v.label, madeBy: v.madeBy, checks: v.checks, at: v.createdAt.toISOString(), current: i === 0 }))
+      const live = found.slug ? (await apps.running(found.id, 'live'))?.version : null
+      return versions.map((v, i) => ({ n: v.n, label: v.label, madeBy: v.madeBy, checks: v.checks, at: v.createdAt.toISOString(), current: i === 0, live: v.n === live }))
     },
   }
 }
