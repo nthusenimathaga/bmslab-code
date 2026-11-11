@@ -36,6 +36,9 @@ export function slotTimes(isoDate: string, serviceMinutes: number): string[] {
   return times
 }
 
+/** The deposit that holds a booking: a quarter of the price, to the nearest rand. */
+export const depositFor = (priceCents: number) => Math.round(priceCents / 400) * 100
+
 export const bookingRequest = z.object({
   serviceId: z.uuid(),
   stylistId: z.uuid(),
@@ -64,6 +67,9 @@ export type Booking = {
   note: string | null
   /** Whether the customer may still cancel it. */
   canCancel: boolean
+  depositCents: number
+  /** True once the payment provider has confirmed the deposit. */
+  depositPaid: boolean
 }
 
 /** A booking as the owner sees it, with who it is for. */

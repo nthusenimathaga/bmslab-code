@@ -40,6 +40,12 @@ export function EmptyApps({ canBuild }: { canBuild: boolean }) {
             </div>
           </>
         )}
+        <p className="small" style={{ marginTop: 32 }}>
+          Not sure where to start?{' '}
+          <Link to="/help" search={{ topic: 'other' }}>
+            Talk to a person
+          </Link>
+        </p>
       </div>
     </main>
   )

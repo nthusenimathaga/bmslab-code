@@ -9,7 +9,10 @@ export type Email = {
   html?: string
   /** Where replies go. Defaults to the business's own address. */
   replyTo?: string
-  /** Marketing mail needs the recipient's opt-in and carries an unsubscribe link. */
+  /**
+   * Marketing mail needs the recipient's recorded consent (see consent.record). The platform
+   * adds the unsubscribe link. A receipt or a reminder is not marketing.
+   */
   marketing?: boolean
 }
 

@@ -14,12 +14,14 @@ const body = async (req: IncomingMessage) => {
 
 /**
  * A stand-in for the capability gateway while an app's tests and boot check run.
- * It sends nothing, keeps files in memory, and remembers every message so a test
- * can read the sign-in code it asked for (GET /_test/messages).
+ * It sends nothing, takes no money, keeps files in memory, and remembers every message and
+ * checkout so a test can read the sign-in code it asked for (GET /_test/messages) and act as
+ * the payment provider (GET /_test/checkouts).
  */
 export async function startFakeGateway(appName: string): Promise<{ url: string; stop: () => Promise<void> }> {
   const messages: Message[] = []
   const files = new Map<string, { data: Buffer; contentType: string }>()
+  const checkouts: { id: string; amountCents: number; reference: string; description: string }[] = []
 
   const server: Server = createServer(async (req, res) => {
     const url = new URL(req.url ?? '/', 'http://gateway')
@@ -41,6 +43,19 @@ export async function startFakeGateway(appName: string): Promise<{ url: string; 
       })
       return send(200, { id: `test-${messages.length}` })
     }
+    if (route === 'GET /_test/checkouts') return send(200, { checkouts })
+    if (route === 'POST /v1/payments/checkout') {
+      const asked = JSON.parse((await body(req)).toString()) as { amountCents: number; reference: string; description: string }
+      const id = `00000000-0000-4000-8000-${String(checkouts.length + 1).padStart(12, '0')}`
+      checkouts.push({ id, amountCents: asked.amountCents, reference: asked.reference, description: asked.description })
+      return send(200, { id, url: `https://pay.test/${id}` })
+    }
+    if (req.method === 'GET' && url.pathname.startsWith('/v1/payments/')) {
+      const checkout = checkouts.find((c) => c.id === url.pathname.split('/').at(-1))
+      return checkout ? send(200, { ...checkout, status: 'waiting', payer: null }) : send(404, { code: 'no_payment', message: 'No payment with that id.' })
+    }
+    if (route === 'POST /v1/consents' || route === 'DELETE /v1/consents') return send(204)
+    if (route === 'GET /v1/keys/public') return send(200, { keys: {} })
     if (route === 'GET /v1/storage') {
       const prefix = url.searchParams.get('prefix') ?? ''
       const objects = [...files].filter(([key]) => key.startsWith(prefix)).map(([key, f]) => ({ key, size: f.data.length }))

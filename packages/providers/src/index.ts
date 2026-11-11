@@ -1,9 +1,16 @@
 import { randomUUID } from 'node:crypto'
+import { bulksmsDriver } from './bulksms'
+import { payfastApi, type PayfastKeys } from './payfast'
+import { resendDriver } from './resend'
+
+export * from './bulksms'
+export * from './payfast'
+export * from './resend'
 
 /**
  * Outside services sit behind one small interface each. The fake drivers accept everything
- * and send nothing; the gateway records every message in the message log either way.
- * Real drivers are written in phase 7.
+ * and send nothing; whoever calls a driver records the message either way. The real drivers
+ * (Resend, BulkSMS, PayFast) are written from each provider's own documentation.
  *
  * Domains have two: DNS, which says where a name points, and the registrar, which sells names
  * and sets the records of the ones it sold. Their fake drivers keep what "exists" in a small
@@ -23,6 +30,10 @@ export type EmailMessage = {
   subject: string
   text: string
   html?: string
+  /** Extra headers, such as List-Unsubscribe on marketing mail. */
+  headers?: Record<string, string>
+  /** The same key sent twice is one email, so a retry cannot send a second copy. */
+  idempotencyKey?: string
 }
 
 export interface EmailDriver {
@@ -41,24 +52,47 @@ export interface SmsDriver {
   send(message: SmsMessage): Promise<SendResult>
 }
 
+/** The keys the real drivers need. A driver that is not chosen needs none. */
+export type DriverKeys = { resendKey?: string; bulksmsToken?: string }
+
 const fakeSend = async (): Promise<SendResult> => ({ providerId: `fake-${randomUUID()}` })
 
-const emailDrivers: Record<string, EmailDriver> = {
-  fake: { name: 'fake', send: fakeSend },
-}
-
-const smsDrivers: Record<string, SmsDriver> = {
-  fake: { name: 'fake', send: fakeSend },
-}
-
-function pick<T>(kind: string, drivers: Record<string, T>, name: string): T {
+function pick<T>(kind: string, drivers: Record<string, () => T>, name: string): T {
   const driver = drivers[name]
   if (!driver) throw new Error(`Unknown ${kind} driver "${name}". Available: ${Object.keys(drivers).join(', ')}`)
-  return driver
+  return driver()
 }
 
-export const emailDriver = (name: string) => pick('email', emailDrivers, name)
-export const smsDriver = (name: string) => pick('SMS', smsDrivers, name)
+const needed = (value: string | undefined, name: string) => {
+  if (!value) throw new Error(`${name} is needed for the driver that was chosen`)
+  return value
+}
+
+export const emailDriver = (name: string, keys: DriverKeys = {}): EmailDriver =>
+  pick('email', { fake: () => ({ name: 'fake', send: fakeSend }), resend: () => resendDriver(needed(keys.resendKey, 'A Resend API key')) }, name)
+
+export const smsDriver = (name: string, keys: DriverKeys = {}): SmsDriver =>
+  pick('SMS', { fake: () => ({ name: 'fake', send: fakeSend }), bulksms: () => bulksmsDriver(needed(keys.bulksmsToken, 'A BulkSMS API token')) }, name)
+
+/** Charges a card that was saved earlier, by its token. */
+export interface CardDriver {
+  readonly name: string
+  charge(token: string, charge: { amountCents: number; itemName: string; reference: string }): Promise<{ ok: true; paymentId: string } | { ok: false; reason: string }>
+}
+
+/** The fake card driver charges any card, except one whose token starts with "declined". */
+export const cardDriver = (name: string, payfast: { keys: PayfastKeys; sandbox: boolean }): CardDriver =>
+  pick<CardDriver>(
+    'card',
+    {
+      fake: () => ({
+        name: 'fake',
+        charge: async (token) => (token.startsWith('declined') ? { ok: false, reason: 'The card was declined.' } : { ok: true, paymentId: `fake-${randomUUID()}` }),
+      }),
+      payfast: () => ({ name: 'payfast', charge: payfastApi(payfast.keys, payfast.sandbox).charge }),
+    },
+    name,
+  )
 
 /** Where a name points: the names it is an alias of and the addresses it has. Both empty when it has no record. */
 export type Resolved = { cname: string[]; a: string[] }
@@ -76,6 +110,8 @@ export interface RegistrarDriver {
   available(domains: string[]): Promise<Record<string, boolean>>
   /** Register a name for a year in the business's own name. */
   register(domain: string, registrant: Registrant): Promise<{ expiresAt: Date }>
+  /** Pay for another year of a registered name. */
+  renew(domain: string, from: Date): Promise<{ expiresAt: Date }>
   /** Set a registered name's records, replacing what was there. */
   setRecords(domain: string, records: { host: string; type: 'A' | 'CNAME'; value: string }[]): Promise<void>
 }
@@ -105,10 +141,13 @@ const fakeRegistrar = (store: FakeDnsStore): RegistrarDriver => ({
     await store.set(domain, 'REGISTERED', registrant.name)
     return { expiresAt: new Date(Date.now() + 365 * 24 * 60 * 60 * 1000) }
   },
+  async renew(_domain, from) {
+    return { expiresAt: new Date(from.getTime() + 365 * 24 * 60 * 60 * 1000) }
+  },
   async setRecords(_domain, records) {
     for (const record of records) await store.set(record.host, record.type, record.value)
   },
 })
 
-export const dnsDriver = (name: string, store: FakeDnsStore) => pick('DNS', { fake: fakeDns(store) }, name)
-export const registrarDriver = (name: string, store: FakeDnsStore) => pick('registrar', { fake: fakeRegistrar(store) }, name)
+export const dnsDriver = (name: string, store: FakeDnsStore) => pick('DNS', { fake: () => fakeDns(store) }, name)
+export const registrarDriver = (name: string, store: FakeDnsStore) => pick('registrar', { fake: () => fakeRegistrar(store) }, name)

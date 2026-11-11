@@ -36,7 +36,8 @@ export function domainRoutes(app: FastifyInstance, domains: DomainService) {
   // Buying costs money, so it is the owner's to do.
   app.post<AppRoute>(`${at}/buy`, async (req) => {
     const { domains: wanted } = z.object({ domains: z.array(z.string().max(253)).min(1).max(5) }).parse(req.body)
-    await domains.buy(member(req, 'owner'), req.params.id, wanted)
-    return domains.list(member(req), req.params.id)
+    // Paid on the saved card, or the owner is sent to PayFast and the domain follows the payment.
+    const paid = await domains.buy(member(req, 'owner'), req.params.id, wanted)
+    return { ...paid, ...(await domains.list(member(req), req.params.id)) }
   })
 }

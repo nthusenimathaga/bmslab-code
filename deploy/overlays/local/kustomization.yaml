@@ -20,6 +20,25 @@ configMapGenerator:
       # `make mail TO=<address>`.
       - PLATFORM_EMAIL_DRIVER=fake
       - PLATFORM_MAIL_FROM=no-reply@bmslab.localhost
+      # Email, SMS and card charges all use the stand-ins here: nothing is sent and no card is
+      # charged, and everything is recorded. Real servers set resend, bulksms and payfast.
+      - EMAIL_DRIVER=fake
+      - SMS_DRIVER=fake
+      - PLATFORM_SMS_DRIVER=fake
+      - BILLING_DRIVER=fake
+      # Where providers post their webhooks and a payer is sent on to PayFast.
+      - HOOKS_URL=https://build.bmslab.localhost/hooks
+      # PayFast's published sandbox keys stand in for BMS Lab's own account. PayFast cannot
+      # reach this machine, so it is never called: a notification is checked by its signature
+      # alone, and the phase check plays signed ones in by hand.
+      - PAYFAST_MERCHANT_ID=10000100
+      - PAYFAST_MERCHANT_KEY=46f0cd694581a
+      - PAYFAST_PASSPHRASE=jt7NOE43FZPn
+      - PAYFAST_SANDBOX=true
+      - PAYFAST_ONLINE=false
+      # Test-only secrets, so the phase check can play in a Resend and a BulkSMS webhook.
+      - RESEND_WEBHOOK_SECRET=whsec_bG9jYWwtcmVzZW5kLXdlYmhvb2stc2VjcmV0
+      - BULKSMS_WEBHOOK_SECRET=local-bulksms-webhook
       # fake asks scripted briefing questions and builds from a script, which is what the phase
       # checks expect. For Claude, add AI_DRIVER=anthropic and ANTHROPIC_API_KEY=... to secrets.env.
       - AI_DRIVER=fake

@@ -1,11 +1,14 @@
 import { schema, type Db } from '@bms/db'
 import { dnsDriver, registrarDriver, type FakeDnsStore, type Resolved } from '@bms/providers'
 import { domainPrices, type Address, type DnsRecord, type DomainOffer, type Domains } from '@bms/shared/publish'
-import { and, eq, isNull, sql } from 'drizzle-orm'
+import type { Paid } from '@bms/shared/account'
+import { and, eq, isNull, lt, sql } from 'drizzle-orm'
 import type { FastifyBaseLogger } from 'fastify'
 import type { AppsConfig } from '../../core/config'
 import { refuse, type Member } from '../../core/http'
+import type { Notifier } from '../../core/notify'
 import type { AppService } from '../apps/service'
+import type { BillingService } from '../billing/service'
 import { findApp } from '../briefs/service'
 import { HOSTNAME } from '../edge/service'
 
@@ -60,7 +63,7 @@ export function suggestions(query: string): string[] {
 
 const priceOf = (domain: string) => domainPrices[domain.split('.').slice(1).join('.')] ?? null
 
-export function createDomainService(deps: { db: Db; config: AppsConfig; apps: AppService; log: FastifyBaseLogger }) {
+export function createDomainService(deps: { db: Db; config: AppsConfig; apps: AppService; log: FastifyBaseLogger; billing?: BillingService; notify?: Notifier }) {
   const { db, config, apps, log } = deps
 
   const store: FakeDnsStore = {
@@ -196,26 +199,51 @@ export function createDomainService(deps: { db: Db; config: AppsConfig; apps: Ap
     },
 
     /**
-     * Buy domains and connect them: each is registered in the business's name, its bare name
-     * and its www are pointed at the app through the registrar, and both count as verified.
+     * Buy domains. The card is charged first; a domain is registered only once PayFast says the
+     * money moved (see registerPaid). Answers whether it is paid, or where the owner pays.
      */
-    async buy(viewer: Member, appId: string, wanted: string[]) {
+    async buy(viewer: Member, appId: string, wanted: string[]): Promise<Paid> {
       const app = await built(viewer, appId)
       const names = [...new Set(wanted.map((d) => hostOf(d)))]
       if (!names.length || names.some((d) => !d || registrable(d) !== d || priceOf(d) === null)) throw refuse(400, 'invalid', 'Choose from the domains in the list.')
       const free = await registrar.available(names as string[])
       const taken = names.find((d) => !free[d!])
       if (taken) throw refuse(409, 'taken', `${taken} has just been taken. Search again for another.`)
+      if (!deps.billing) throw new Error('Buying a domain needs the billing service')
+      return deps.billing.charge(viewer, {
+        kind: 'domain',
+        description: `${names.join(', ')} · 1 year`,
+        amountCents: (names as string[]).reduce((sum, d) => sum + priceOf(d)!, 0),
+        domain: names.join(','),
+        appId: app.id,
+      })
+    },
 
-      for (const domain of names as string[]) {
-        const { expiresAt } = await registrar.register(domain, { name: viewer.workspace.name, email: viewer.user.email, phone: viewer.workspace.phone })
+    /**
+     * A domain invoice was paid. A name the app does not have yet is registered in the
+     * business's name, its bare name and its www are pointed at the app through the registrar,
+     * and both count as verified. A name it has already is renewed for another year.
+     */
+    async registerPaid(invoice: { domain: string | null; appId: string | null; workspaceId: string; createdBy: string | null }) {
+      const [app] = invoice.appId ? await db.select().from(schema.apps).where(eq(schema.apps.id, invoice.appId)).limit(1) : []
+      if (!app?.slug || !invoice.domain) throw new Error('A paid domain invoice names no app or no domain')
+      const [workspace] = await db.select().from(schema.workspaces).where(eq(schema.workspaces.id, invoice.workspaceId)).limit(1)
+      const [buyer] = invoice.createdBy ? await db.select({ email: schema.users.email }).from(schema.users).where(eq(schema.users.id, invoice.createdBy)).limit(1) : []
+      for (const domain of invoice.domain.split(',')) {
+        const [have] = await db.select().from(schema.domains).where(and(eq(schema.domains.host, domain), eq(schema.domains.bought, true))).limit(1)
+        if (have) {
+          const { expiresAt } = await registrar.renew(domain, have.expiresAt ?? new Date())
+          await db.update(schema.domains).set({ expiresAt, nudgedAt: null }).where(eq(schema.domains.host, domain))
+          continue
+        }
+        const { expiresAt } = await registrar.register(domain, { name: workspace?.name ?? app.name, email: buyer?.email ?? '', phone: workspace?.phone ?? null })
         const www = `www.${domain}`
         await registrar.setRecords(domain, [
           { host: domain, type: 'A', value: config.EDGE_IP },
           { host: www, type: 'CNAME', value: ownHost(app.slug) },
         ])
         const now = new Date()
-        const row = { appId: app.id, verifiedAt: now, lastCheckedAt: now, createdBy: viewer.user.id }
+        const row = { appId: app.id, verifiedAt: now, lastCheckedAt: now, createdBy: invoice.createdBy }
         await db
           .insert(schema.domains)
           .values([
@@ -253,6 +281,48 @@ export function createDomainService(deps: { db: Db; config: AppsConfig; apps: Ap
         const since = Date.now() - (domain.lastCheckedAt?.getTime() ?? 0)
         const due = age < HOUR ? since > 3 * MINUTE : age < 72 * HOUR && since > HOUR
         if (slug && due) await check(domain, slug).catch((err: unknown) => log.error(err))
+      }
+    },
+
+    /**
+     * What follows the calendar, looked at every hour: an owner is told when a domain's record
+     * is still missing after three days, a bought domain's owner is reminded a month before it
+     * runs out, and it is renewed on the saved card in its last week.
+     */
+    async renewals(now = new Date()) {
+      const tell = async (appId: string, subject: string, text: string) => {
+        const [app] = await db.select({ workspaceId: schema.apps.workspaceId }).from(schema.apps).where(and(eq(schema.apps.id, appId), isNull(schema.apps.deletedAt))).limit(1)
+        if (app) await deps.notify?.tell(app.workspaceId, 'attention', { subject, text, path: `/apps/${appId}?view=dashboard&section=domain` })
+      }
+      const nudge = (host: string) => db.update(schema.domains).set({ nudgedAt: now }).where(eq(schema.domains.host, host))
+      const day = (date: Date) => date.toLocaleDateString('en-ZA', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Africa/Johannesburg' })
+
+      const lost = await db
+        .select()
+        .from(schema.domains)
+        .where(and(isNull(schema.domains.verifiedAt), isNull(schema.domains.nudgedAt), lt(schema.domains.createdAt, new Date(now.getTime() - 72 * HOUR))))
+      for (const domain of lost) {
+        await nudge(domain.host)
+        await tell(domain.appId, `${domain.host} is not connected yet`, `We still cannot see the DNS record for ${domain.host}, three days after you added it. Check the record where you bought the domain, or ask us to do it for you from the Domain page.`)
+      }
+
+      const ending = await db
+        .select()
+        .from(schema.domains)
+        .where(and(eq(schema.domains.bought, true), lt(schema.domains.expiresAt, new Date(now.getTime() + 30 * 24 * HOUR))))
+      for (const domain of ending) {
+        const left = domain.expiresAt!.getTime() - now.getTime()
+        if (!domain.nudgedAt) {
+          await nudge(domain.host)
+          await tell(domain.appId, `${domain.host} renews on ${day(domain.expiresAt!)}`, `${domain.host} runs out on ${day(domain.expiresAt!)}. A week before, we renew it for another year on your saved card (R${((domain.priceCents ?? 0) / 100).toFixed(2)}). Nothing to do unless your card has changed.`)
+          continue
+        }
+        // One try at renewing, in the last week. nudgedAt inside that week means it was tried.
+        if (left > 7 * 24 * HOUR || left < 0 || domain.expiresAt!.getTime() - domain.nudgedAt.getTime() <= 7 * 24 * HOUR) continue
+        await nudge(domain.host)
+        const [app] = await db.select({ workspaceId: schema.apps.workspaceId }).from(schema.apps).where(eq(schema.apps.id, domain.appId)).limit(1)
+        const renewed = app?.workspaceId && deps.billing ? await deps.billing.chargeSaved(app.workspaceId, { kind: 'domain', description: `${domain.host} · renewal for 1 year`, amountCents: domain.priceCents ?? 0, domain: domain.host, appId: domain.appId }) : false
+        if (!renewed) await tell(domain.appId, `${domain.host} could not be renewed`, `We could not charge your card to renew ${domain.host}, which runs out on ${day(domain.expiresAt!)}. Pay the renewal on the Billing page to keep the domain.`)
       }
     },
 

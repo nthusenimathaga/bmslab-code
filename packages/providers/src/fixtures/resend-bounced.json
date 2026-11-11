@@ -1,0 +1,9 @@
+{
+  "secret": "whsec_MfKQ9r8GKYqrTwjUPD8ILPZIo2LaLaSw",
+  "headers": {
+    "svix-id": "msg_2xhnV0JHFFxo6dFDCmQBBQyTLfA",
+    "svix-timestamp": "1794405731",
+    "svix-signature": "v1,891AvvSNfnTBIE5D9gomOs46sAPiPItHGDG+c1snJxE="
+  },
+  "body": "{\"type\":\"email.bounced\",\"created_at\":\"2026-11-11T14:02:11.000Z\",\"data\":{\"email_id\":\"56761188-7520-42d8-8898-ff6fc54ce618\",\"created_at\":\"2026-11-11T14:02:09.000Z\",\"from\":\"\\\"Lerato's Hair Studio\\\" <lerato-bookings@mail.bmslab.site>\",\"to\":[\"gone@example.co.za\"],\"subject\":\"Your booking\",\"bounce\":{\"message\":\"The recipient's email address is on the suppression list because it has a recent history of producing hard bounces.\",\"subType\":\"Suppressed\",\"type\":\"Permanent\"},\"tags\":{}}}"
+}

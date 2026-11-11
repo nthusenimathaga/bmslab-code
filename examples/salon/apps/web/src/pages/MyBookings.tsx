@@ -13,7 +13,7 @@ import {
   useToast,
   type BadgeTone,
 } from '@app/ui'
-import { formatDate, formatTime } from '@app/ui/formats'
+import { formatDate, formatRand, formatTime } from '@app/ui/formats'
 import { useState } from 'react'
 import { Navigate } from 'react-router'
 import { api, useApi, type ApiError } from '../lib/api'
@@ -53,6 +53,17 @@ export default function MyBookings() {
     }
   }
 
+  const payDeposit = async (booking: Booking) => {
+    setBusy(true)
+    try {
+      const { url } = await api<{ url: string }>(`/api/bookings/${booking.id}/deposit`, { method: 'POST' })
+      window.location.assign(url)
+    } catch (err) {
+      toast({ message: (err as ApiError).message, tone: 'danger' })
+      setBusy(false)
+    }
+  }
+
   const bookings = mine.data?.bookings
   return (
     <PublicShell brand={salon.name} actions={<HeaderActions />} width="narrow">
@@ -79,6 +90,16 @@ export default function MyBookings() {
                 trailing={
                   <>
                     <Badge tone={status[booking.status].tone}>{status[booking.status].label}</Badge>
+                    {booking.depositPaid ? (
+                      <Badge tone="success">Deposit paid</Badge>
+                    ) : (
+                      booking.status === 'booked' &&
+                      booking.depositCents > 0 && (
+                        <Button size="sm" loading={busy} onClick={() => payDeposit(booking)}>
+                          Pay {formatRand(booking.depositCents)} deposit
+                        </Button>
+                      )
+                    )}
                     {booking.canCancel && (
                       <Button variant="secondary" size="sm" onClick={() => setCancelling(booking)}>
                         Cancel

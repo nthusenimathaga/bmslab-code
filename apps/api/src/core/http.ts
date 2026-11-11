@@ -110,7 +110,8 @@ export function guardRequests(app: FastifyInstance, { db, config }: Context) {
   app.decorateRequest('viewer', null)
   app.addHook('onRequest', async (req) => {
     // The edge's own questions carry requests from the public, of any kind, and no session.
-    if (!req.url.startsWith('/api/') || req.url.startsWith('/api/health') || req.url.startsWith('/api/edge/')) return
+    // Neither does a payment provider's notification, which is checked by its signature instead.
+    if (!req.url.startsWith('/api/') || req.url.startsWith('/api/health') || req.url.startsWith('/api/edge/') || req.url.startsWith('/api/hooks/')) return
     if (req.method !== 'GET' && req.method !== 'HEAD' && req.headers.origin !== config.STUDIO_URL) {
       throw refuse(403, 'bad_origin', 'This request did not come from the studio.')
     }

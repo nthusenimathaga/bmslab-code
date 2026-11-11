@@ -134,7 +134,8 @@ async function main() {
         const summary = why.kind === 'done' && why.text.trim() ? why.text.trim() : `${title} did not pass its checks, twice.`
         return await report({ kind: 'failed', summary, gates })
       }
-      result = await agent(fixPrompt(title, env.APP_DIR, gates))
+      // The first attempt did not pass: the second goes to the stronger model.
+      result = await agent(fixPrompt(title, env.APP_DIR, gates), { model: spec.escalationModel ?? spec.model })
       if (await stopped(result)) return
     }
 

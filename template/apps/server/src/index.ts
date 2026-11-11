@@ -1,3 +1,4 @@
+import { events } from '@bmslab/sdk'
 import { sql } from 'drizzle-orm'
 import type { FastifyInstance } from 'fastify'
 import { auth } from './auth'
@@ -12,4 +13,6 @@ export default async function routes(app: FastifyInstance) {
   })
 
   await app.register(auth.routes)
+  // Where the platform tells the app what happened outside it: a confirmed payment, a reply to a text.
+  await app.register(events.routes)
 }

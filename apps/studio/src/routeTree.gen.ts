@@ -14,6 +14,8 @@ import { Route as SigninRouteImport } from './routes/signin'
 import { Route as WelcomeRouteImport } from './routes/welcome'
 import { Route as AppIndexRouteImport } from './routes/_app.index'
 import { Route as AppAccountRouteImport } from './routes/_app.account'
+import { Route as AppBillingRouteImport } from './routes/_app.billing'
+import { Route as AppHelpRouteImport } from './routes/_app.help'
 import { Route as AppNewRouteImport } from './routes/_app.new'
 import { Route as AppTeamRouteImport } from './routes/_app.team'
 import { Route as AppAdminReviewRouteImport } from './routes/_app.admin.review'
@@ -47,6 +49,16 @@ const AppIndexRoute = AppIndexRouteImport.update({
 const AppAccountRoute = AppAccountRouteImport.update({
   id: '/account',
   path: '/account',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppBillingRoute = AppBillingRouteImport.update({
+  id: '/billing',
+  path: '/billing',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppHelpRoute = AppHelpRouteImport.update({
+  id: '/help',
+  path: '/help',
   getParentRoute: () => AppRoute,
 } as any)
 const AppNewRoute = AppNewRouteImport.update({
@@ -105,6 +117,8 @@ export interface FileRoutesByFullPath {
   '/signin': typeof SigninRoute
   '/welcome': typeof WelcomeRoute
   '/account': typeof AppAccountRoute
+  '/billing': typeof AppBillingRoute
+  '/help': typeof AppHelpRoute
   '/new': typeof AppNewRoute
   '/team': typeof AppTeamRoute
   '/admin/review': typeof AppAdminReviewRoute
@@ -120,6 +134,8 @@ export interface FileRoutesByTo {
   '/signin': typeof SigninRoute
   '/welcome': typeof WelcomeRoute
   '/account': typeof AppAccountRoute
+  '/billing': typeof AppBillingRoute
+  '/help': typeof AppHelpRoute
   '/new': typeof AppNewRoute
   '/team': typeof AppTeamRoute
   '/': typeof AppIndexRoute
@@ -138,6 +154,8 @@ export interface FileRoutesById {
   '/signin': typeof SigninRoute
   '/welcome': typeof WelcomeRoute
   '/_app/account': typeof AppAccountRoute
+  '/_app/billing': typeof AppBillingRoute
+  '/_app/help': typeof AppHelpRoute
   '/_app/new': typeof AppNewRoute
   '/_app/team': typeof AppTeamRoute
   '/_app/': typeof AppIndexRoute
@@ -157,6 +175,8 @@ export interface FileRouteTypes {
     | '/signin'
     | '/welcome'
     | '/account'
+    | '/billing'
+    | '/help'
     | '/new'
     | '/team'
     | '/admin/review'
@@ -172,6 +192,8 @@ export interface FileRouteTypes {
     | '/signin'
     | '/welcome'
     | '/account'
+    | '/billing'
+    | '/help'
     | '/new'
     | '/team'
     | '/'
@@ -189,6 +211,8 @@ export interface FileRouteTypes {
     | '/signin'
     | '/welcome'
     | '/_app/account'
+    | '/_app/billing'
+    | '/_app/help'
     | '/_app/new'
     | '/_app/team'
     | '/_app/'
@@ -243,6 +267,20 @@ declare module '@tanstack/react-router' {
       path: '/account'
       fullPath: '/account'
       preLoaderRoute: typeof AppAccountRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/billing': {
+      id: '/_app/billing'
+      path: '/billing'
+      fullPath: '/billing'
+      preLoaderRoute: typeof AppBillingRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/help': {
+      id: '/_app/help'
+      path: '/help'
+      fullPath: '/help'
+      preLoaderRoute: typeof AppHelpRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/new': {
@@ -320,6 +358,8 @@ declare module '@tanstack/react-router' {
 
 interface AppRouteChildren {
   AppAccountRoute: typeof AppAccountRoute
+  AppBillingRoute: typeof AppBillingRoute
+  AppHelpRoute: typeof AppHelpRoute
   AppNewRoute: typeof AppNewRoute
   AppTeamRoute: typeof AppTeamRoute
   AppIndexRoute: typeof AppIndexRoute
@@ -335,6 +375,8 @@ interface AppRouteChildren {
 
 const AppRouteChildren: AppRouteChildren = {
   AppAccountRoute: AppAccountRoute,
+  AppBillingRoute: AppBillingRoute,
+  AppHelpRoute: AppHelpRoute,
   AppNewRoute: AppNewRoute,
   AppTeamRoute: AppTeamRoute,
   AppIndexRoute: AppIndexRoute,

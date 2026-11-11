@@ -31,6 +31,10 @@ export const serverConfig = () => {
     // Sign-in codes, invites and notices. Kept apart from the mail client apps send.
     PLATFORM_EMAIL_DRIVER: z.string().default('fake'),
     PLATFORM_MAIL_FROM: z.string().email(),
+    PLATFORM_SMS_DRIVER: z.string().default('fake'),
+    // The platform's own Resend team and BulkSMS route, needed once those drivers are on.
+    PLATFORM_RESEND_KEY: z.string().optional(),
+    PLATFORM_BULKSMS_TOKEN: z.string().optional(),
     // Who asks the briefing questions and checks a brief: Claude, or the scripted stand-in.
     AI_DRIVER: z.enum(['fake', 'anthropic']).default('fake'),
     ANTHROPIC_API_KEY: z.string().optional(),
@@ -90,6 +94,27 @@ export const appsConfig = () =>
 
 export type AppsConfig = ReturnType<typeof appsConfig>
 
+const flag = (fallback: 'true' | 'false') => z.enum(['true', 'false']).default(fallback).transform((v) => v === 'true')
+
+/** Settings for what workspaces pay BMS Lab, and for checking an app's own payment keys. */
+export const billingConfig = () =>
+  loadEnv({
+    // Who charges a saved card: PayFast, or the stand-in that charges nothing.
+    BILLING_DRIVER: z.string().default('fake'),
+    // BMS Lab's own PayFast account. On the local cluster these are PayFast's published sandbox keys.
+    PAYFAST_MERCHANT_ID: z.string().min(1),
+    PAYFAST_MERCHANT_KEY: z.string().min(1),
+    PAYFAST_PASSPHRASE: z.string().min(1),
+    PAYFAST_SANDBOX: flag('true'),
+    // false: never call PayFast. A notification is then checked by its signature alone, and
+    // an app's keys by their shape. For the local cluster, which PayFast cannot reach.
+    PAYFAST_ONLINE: flag('true'),
+    // Where a new help request is sent, so someone on the team sees it.
+    SUPPORT_EMAIL: z.string().email().default('help@bmslab.co.za'),
+  })
+
+export type BillingConfig = ReturnType<typeof billingConfig>
+
 /** Settings for building apps: the sandboxes, the models and what a credit is worth. */
 export const buildConfig = () =>
   loadEnv({
@@ -107,7 +132,10 @@ export const buildConfig = () =>
     SANDBOX_MODEL_URL: z.string().url(),
     SANDBOX_REGISTRY_URL: z.string().url(),
     BUILD_MODEL: z.string().default('claude-sonnet-5-5'),
+    // Questions in Plan mode, and the small changes the request router picks out.
     PLAN_MODEL: z.string().default('claude-haiku-5-5'),
+    // The second attempt at a step whose first attempt failed its checks.
+    ESCALATION_MODEL: z.string().default('claude-opus-5-5'),
     // What the model costs is metered in US dollars, turned into rand, then into credits.
     // Both are placeholders until prices are set.
     USD_ZAR: z.coerce.number().positive().default(16.8),

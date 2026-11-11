@@ -47,13 +47,13 @@ make mail TO=you@example.co.za
 
 ```
 apps/api           Fastify API (sign-in, teams, briefs, plans, credits, the run service, publishing, domains, the edge's routes), the setup job and the operator commands
-apps/gateway       capability gateway: email, SMS, file storage and bundles for client apps, and the model proxy for build sandboxes
+apps/gateway       capability gateway: email, SMS, payments, outside calls, file storage and bundles for client apps; providers' webhooks; and the model proxy for build sandboxes
 apps/app-runner    the one program every client app's pod runs
 apps/runner        the agent runner, the one program every build sandbox runs
 apps/studio        TanStack Start studio: sign-in, apps, the brief, the plan, the workspace, team and account
 packages/db        platform schema and migrations
 packages/orchestrator  the only code that talks to Kubernetes, Postgres admin and Garage admin
-packages/providers email, SMS, DNS and registrar drivers; fake ones until phase 7
+packages/providers email (Resend), SMS (BulkSMS), PayFast, DNS and registrar drivers, each with a fake stand-in
 packages/gates     the nine build gates and the schema guard
 packages/sdk       @bmslab/sdk, what an app's server uses
 packages/shared    config loading, small helpers, and the brief's fields and questions
@@ -187,7 +187,7 @@ A live address routes `/api/*` to the app's pod and everything else to its web f
 
 ## Domains
 
-The dashboard's Domain page lists an app's addresses. An owner connects a domain they have by adding one DNS record where they bought it (a CNAME for a subdomain, an A record for a bare domain); the platform looks for it every few minutes in the first hour, then hourly for three days, and on "Check again". Once it is seen the domain is verified, gets a route and a certificate, and can be made the primary address; the app's other addresses then redirect to it. Buying a domain registers it in the business's name through the registrar driver and points it at the app, so it is verified at once.
+The dashboard's Domain page lists an app's addresses. An owner connects a domain they have by adding one DNS record where they bought it (a CNAME for a subdomain, an A record for a bare domain); the platform looks for it every few minutes in the first hour, then hourly for three days, and on "Check again". Once it is seen the domain is verified, gets a route and a certificate, and can be made the primary address; the app's other addresses then redirect to it. Buying a domain charges the workspace's card first; once PayFast says the money moved, the domain is registered in the business's name through the registrar driver and pointed at the app, so it is verified at once. The owner is reminded a month before it runs out, and it is renewed on the saved card in its last week.
 
 DNS and the registrar are drivers, fake until the real ones exist. The fake ones keep what "exists" in the `fake_dns` table. To stand in for an owner adding their record:
 
@@ -196,3 +196,32 @@ kubectl --context k3d-bmslab -n bmslab exec deployment/api -- node api/ops.cjs d
 ```
 
 Deleting an app, in the dashboard's Settings, takes it offline at once and removes it from the studio. Its databases, files and code are kept for 30 days and then purged (`apps:purge` runs the purge by hand).
+
+## What an app sends, and takes
+
+An app reaches the outside world only through the gateway, with its own token. The gateway decides what goes (`apps/gateway/src/messages.ts`):
+
+- An app BMS Lab has stopped sends nothing. `app:stop salon "<reason>"` is the kill switch and `app:resume salon` lifts it; the gateway also stops an app itself when too many of its emails bounce or are marked as spam.
+- A Test version reaches only the team and its testers.
+- Nobody who opted out is written to again. A reply of STOP opts a number out for that app and gets one confirmation; marketing mail carries an unsubscribe link.
+- A message marked as marketing needs the app to declare it in its manifest, the person's consent recorded through the SDK, and an hour the law allows.
+- Each app has a daily limit on texts and on emails, from its workspace's plan (`plan:set starter --sms 100 --emails 200`). All apps together may send 200 emails an hour (`EMAIL_HOURLY_CAP`); the rest wait their turn.
+
+Payments go through the business's own PayFast account. The owner saves the keys on the dashboard's Payments page, a Test set (PayFast sandbox keys) and a Live set; they are stored encrypted and reach neither the app nor the builder. The app asks for a checkout and sends the payer to the address it gets back, a page on the gateway that posts PayFast's signed form. PayFast then notifies the gateway, and a payment counts as paid only when that notification passes its checks (`apps/gateway/src/payments.ts`). The gateway tells the app with a signed event, again until the app answers. `app:payments salon` lists them.
+
+An outside API is a connector in the app's manifest. The app calls it through the gateway's egress proxy (`apps/gateway/src/egress.ts`), which lets a call through only to a host the connector lists, and puts the owner's key in where the app wrote `{{KEY_NAME}}`. Keys are added on the dashboard's Connections page; a first build that needs one waits there until it is added.
+
+Providers call the gateway at `/hooks`: `/hooks/payfast/<payment>`, `/hooks/resend` (signed with `RESEND_WEBHOOK_SECRET`) and `/hooks/bulksms?secret=<BULKSMS_WEBHOOK_SECRET>`. On the local cluster nothing outside can call in, so the phase 7 check plays those notifications in by hand, signed the way each provider signs them.
+
+## Billing and help
+
+A workspace pays BMS Lab through PayFast. Everything paid for starts as an invoice (`apps/api/src/features/billing/service.ts`): with a saved card it is charged at once, without one the owner goes to PayFast's page and that payment saves the card. An invoice is marked paid only when PayFast says so, and credits or a domain follow from that. The plan is charged on the 1st of each month, from the month after a workspace was made; a charge that fails gives a week of reminders before building pauses, and published apps keep running.
+
+```bash
+# run the monthly charge now, or as if on a date, for everyone or for one workspace
+kubectl --context k3d-bmslab -n bmslab exec deployment/api -- node api/ops.cjs billing:run --date 2026-12-01 --workspace lerato@example.co.za
+```
+
+Locally `BILLING_DRIVER=fake` charges no card, the platform's own PayFast keys are PayFast's published sandbox keys, and `PAYFAST_ONLINE=false` keeps the platform from calling PayFast at all.
+
+Owners write to the team from the Help page, from a failed build and from a domain that is waiting for its record. Until the admin console exists the team answers with operator commands: `help:list`, `help:reply <id> "<text>" --name Sipho`, and `help:open <id>` for a link to the app in Test when the owner allowed it. Notices to owners (a question from the builder, a failed charge, a reviewer's decision) go by email and SMS as each owner chose on their account page; `make mail TO=<address or phone number>` shows the newest one.

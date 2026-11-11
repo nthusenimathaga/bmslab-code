@@ -4,6 +4,7 @@ import {
   CANCEL_HOURS,
   bookingRequest,
   bookingStatusChange,
+  depositFor,
   slotTimes,
   type Booking,
   type OwnerBooking,
@@ -11,8 +12,8 @@ import {
   type Slot,
 } from '@app/shared'
 import { formatDate, formatTime, sastToDate, toIsoDate } from '@app/ui/formats'
-import { HttpError, appSettings, record, sms } from '@bmslab/sdk'
-import { and, asc, eq, gte, lt, sql } from 'drizzle-orm'
+import { GatewayError, HttpError, appSettings, payments, record, sms } from '@bmslab/sdk'
+import { and, asc, eq, gte, isNull, lt, sql } from 'drizzle-orm'
 import type { FastifyInstance } from 'fastify'
 import { z } from 'zod'
 import { auth } from './auth'
@@ -39,14 +40,17 @@ const bookingColumns = {
   priceCents: bookings.priceCents,
   status: bookings.status,
   note: bookings.note,
+  depositCents: bookings.depositCents,
+  depositPaidAt: bookings.depositPaidAt,
 }
 
-type BookingRow = Omit<Booking, 'startsAt' | 'canCancel'> & { startsAt: Date }
+type BookingRow = Omit<Booking, 'startsAt' | 'canCancel' | 'depositPaid'> & { startsAt: Date; depositPaidAt: Date | null }
 
-const present = <T extends BookingRow>(row: T) => ({
+const present = <T extends BookingRow>({ depositPaidAt, ...row }: T) => ({
   ...row,
   startsAt: row.startsAt.toISOString(),
   canCancel: row.status === 'booked' && row.startsAt.getTime() - Date.now() > CANCEL_HOURS * HOUR,
+  depositPaid: depositPaidAt !== null,
 })
 
 /** The start and end of a South African calendar day. */
@@ -137,6 +141,7 @@ export async function bookingRoutes(app: FastifyInstance) {
           startsAt,
           endsAt: new Date(startsAt.getTime() + service.minutes * 60_000),
           priceCents: service.priceCents,
+          depositCents: depositFor(service.priceCents),
           note: body.note || null,
         })
         .returning()
@@ -165,6 +170,38 @@ export async function bookingRoutes(app: FastifyInstance) {
     return { bookings: rows.map(present) }
   })
 
+  // Pay the deposit: the customer is sent to the payment provider's own page.
+  app.post<{ Params: { id: string } }>('/api/bookings/:id/deposit', async (req) => {
+    const user = await auth.requireUser(req)
+    const id = parse(z.uuid(), req.params.id)
+    const [booking] = await db
+      .select({ ...bookingColumns, customerId: bookings.customerId })
+      .from(bookings)
+      .innerJoin(services, eq(services.id, bookings.serviceId))
+      .innerJoin(stylists, eq(stylists.id, bookings.stylistId))
+      .where(eq(bookings.id, id))
+      .limit(1)
+    if (!booking || booking.customerId !== user.id) throw new HttpError(404, 'no_booking', 'That booking could not be found.')
+    if (booking.status !== 'booked') throw new HttpError(409, 'not_open', 'That booking is no longer open.')
+    if (booking.depositPaidAt) throw new HttpError(409, 'paid', 'The deposit for this booking is already paid.')
+    try {
+      // The amount comes from the booking, never from the browser.
+      const checkout = await payments.createCheckout({
+        amountCents: booking.depositCents,
+        reference: booking.id,
+        description: `Deposit: ${booking.service}`,
+        returnUrl: `${appSettings.url}/my-bookings?paid=${booking.id}`,
+        cancelUrl: `${appSettings.url}/my-bookings`,
+      })
+      return { url: checkout.url }
+    } catch (err) {
+      if (err instanceof GatewayError && err.code === 'not_connected') {
+        throw new HttpError(409, 'no_payments', 'Deposits cannot be paid online yet. Please pay at the salon.')
+      }
+      throw err
+    }
+  })
+
   app.post<{ Params: { id: string } }>('/api/bookings/:id/cancel', async (req) => {
     const user = await auth.requireUser(req)
     const id = parse(z.uuid(), req.params.id)
@@ -183,6 +220,17 @@ export async function bookingRoutes(app: FastifyInstance) {
     return { ok: true }
   })
 }
+
+// The payment provider confirmed a deposit. This can arrive more than once, so it only ever marks a booking paid once.
+payments.onPayment(async (payment) => {
+  if (payment.status !== 'paid') return
+  const [booking] = await db
+    .update(bookings)
+    .set({ depositPaidAt: new Date() })
+    .where(and(eq(bookings.id, payment.reference), isNull(bookings.depositPaidAt)))
+    .returning({ startsAt: bookings.startsAt })
+  if (booking) record('payment', `Deposit paid for the booking on ${formatDate(booking.startsAt)} at ${formatTime(booking.startsAt)}`)
+})
 
 export async function ownerRoutes(app: FastifyInstance) {
   app.get('/api/owner/bookings', async (req) => {
@@ -216,6 +264,34 @@ export async function ownerRoutes(app: FastifyInstance) {
       })
       .from(bookings)
     return row satisfies OwnerSummary | undefined
+  })
+
+  // Remind a customer of their appointment by SMS.
+  app.post<{ Params: { id: string } }>('/api/owner/bookings/:id/remind', async (req) => {
+    await auth.requireRole(req, 'owner', 'staff')
+    const id = parse(z.uuid(), req.params.id)
+    const [booking] = await db
+      .select({ status: bookings.status, startsAt: bookings.startsAt, service: services.name, stylist: stylists.name, phone: authUsers.phoneNumber })
+      .from(bookings)
+      .innerJoin(services, eq(services.id, bookings.serviceId))
+      .innerJoin(stylists, eq(stylists.id, bookings.stylistId))
+      .innerJoin(authUsers, eq(authUsers.id, bookings.customerId))
+      .where(eq(bookings.id, id))
+      .limit(1)
+    if (!booking) throw new HttpError(404, 'no_booking', 'That booking could not be found.')
+    if (booking.status !== 'booked') throw new HttpError(409, 'not_open', 'That booking is no longer open.')
+    if (!booking.phone) throw new HttpError(409, 'no_phone', 'This customer has no phone number to text.')
+    try {
+      await sms.send({
+        to: booking.phone,
+        text: `Reminder: ${booking.service} with ${booking.stylist} on ${formatDate(booking.startsAt)} at ${formatTime(booking.startsAt)}. Change or cancel: ${appSettings.url}/my-bookings`,
+      })
+    } catch (err) {
+      // The platform says why it would not send: the customer opted out, or today's limit is reached.
+      if (err instanceof GatewayError && err.status < 500) throw new HttpError(409, err.code, err.message)
+      throw err
+    }
+    return { ok: true }
   })
 
   app.post<{ Params: { id: string } }>('/api/owner/bookings/:id/status', async (req) => {

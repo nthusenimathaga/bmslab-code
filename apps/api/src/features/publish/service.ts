@@ -6,7 +6,7 @@ import { and, asc, desc, eq, inArray, isNotNull, isNull } from 'drizzle-orm'
 import type { FastifyBaseLogger } from 'fastify'
 import type { AppsConfig } from '../../core/config'
 import { refuse, type Member, type Viewer } from '../../core/http'
-import type { Mailer } from '../../core/mail'
+import type { Notifier } from '../../core/notify'
 import { NotPublished, type AppService } from '../apps/service'
 import { findApp } from '../briefs/service'
 import { openRun } from '../builds/service'
@@ -37,14 +37,15 @@ function usesOf(manifest: Manifest | null, domains: string[]): string[] {
     ...(has('email') ? ['Email'] : []),
     ...(has('storage') ? ['File uploads'] : []),
     ...(has('payments') ? ['Payments'] : []),
+    ...(has('marketing') ? ['Marketing messages to people who agreed to them'] : []),
     ...manifest.connectors.map((c) => `Calls ${c.hosts.join(', ')}`),
     ...manifest.keySlots.map((k) => `Owner’s key · ${k.usedFor}`),
     ...domains.map((host) => `Own domain · ${host}`),
   ]
 }
 
-export function createPublishService(deps: { db: Db; config: AppsConfig; apps: AppService; logs: Logs; share: ShareService; mail: Mailer; log: FastifyBaseLogger }) {
-  const { db, config, apps, logs, share, mail, log } = deps
+export function createPublishService(deps: { db: Db; config: AppsConfig; apps: AppService; logs: Logs; share: ShareService; notify: Notifier; log: FastifyBaseLogger }) {
+  const { db, apps, logs, share, notify, log } = deps
 
   async function latest(appId: string): Promise<ReleaseRow | null> {
     const [row] = await db.select().from(schema.releases).where(eq(schema.releases.appId, appId)).orderBy(desc(schema.releases.createdAt)).limit(1)
@@ -54,24 +55,9 @@ export function createPublishService(deps: { db: Db; config: AppsConfig; apps: A
   const verifiedDomains = (appId: string) =>
     db.select().from(schema.domains).where(and(eq(schema.domains.appId, appId), isNotNull(schema.domains.verifiedAt)))
 
-  /** Email the workspace's owners, unless they turned this kind of notice off. */
-  async function tell(app: App, subject: string, text: string) {
-    if (!app.workspaceId) return
-    const owners = await db
-      .select({ id: schema.users.id, email: schema.users.email })
-      .from(schema.memberships)
-      .innerJoin(schema.users, eq(schema.users.id, schema.memberships.userId))
-      .where(and(eq(schema.memberships.workspaceId, app.workspaceId), eq(schema.memberships.role, 'owner')))
-    for (const owner of owners) {
-      const [pref] = await db
-        .select()
-        .from(schema.notificationPrefs)
-        .where(and(eq(schema.notificationPrefs.userId, owner.id), eq(schema.notificationPrefs.event, 'review')))
-        .limit(1)
-      if (pref && !pref.email) continue
-      await mail.send({ to: owner.email, subject: `${app.name}: ${subject}`, text: `${text}\n\n${config.STUDIO_URL}/apps/${app.id}/release` }).catch((err: unknown) => log.error(err))
-    }
-  }
+  /** Tell the workspace's owners how a release went, by email and SMS as each chose. */
+  const tell = (app: App, subject: string, text: string) =>
+    notify.tell(app.workspaceId, 'review', { subject: `${app.name}: ${subject}`, text, path: `/apps/${app.id}/release` })
 
   /** Why a person at BMS Lab has to look before this version goes live. Empty when nobody does. */
   async function reviewReasons(app: App, manifest: Manifest | null, live: { manifest: Manifest | null } | null): Promise<string[]> {
@@ -92,6 +78,7 @@ export function createPublishService(deps: { db: Db; config: AppsConfig; apps: A
       ...(live ? [] : ['First publish']),
       ...(live && adds('storage') ? ['Adds file uploads'] : []),
       ...(live && adds('payments') ? ['Adds payments'] : []),
+      ...(live && adds('marketing') ? ['Adds marketing messages'] : []),
       ...(live && newDomain ? ['Own domain'] : []),
       ...(flag ? ['Open Safety flag'] : []),
     ]
@@ -142,6 +129,14 @@ export function createPublishService(deps: { db: Db; config: AppsConfig; apps: A
     for (const slot of slots) if (!(await apps.ownerKey(app.id, 'live', slot.name))) missing.push(slot.name)
     if (missing.length) checks.push({ id: 'keys', text: `No Live value yet for ${missing.join(', ')}`, state: 'block', fix: 'connections' })
     else if (slots.length) checks.push({ id: 'keys', text: 'Every key has a Live value', state: 'pass' })
+
+    if (test.manifest?.capabilities.some((c) => c === 'payments')) {
+      checks.push(
+        (await apps.paymentKeys(app.id, 'live', 'payfast'))
+          ? { id: 'payments', text: 'Live payment keys saved and verified', state: 'pass' }
+          : { id: 'payments', text: 'Your live PayFast keys are not saved yet, so customers could not pay', state: 'block', fix: 'payments' },
+      )
+    }
 
     // Only worth asking when nothing else already stops the publish: it is the slow check.
     if (!checks.some((c) => c.state === 'block')) {

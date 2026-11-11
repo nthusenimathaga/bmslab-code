@@ -17,6 +17,7 @@ export function PlanEstimate({
   onApprove: () => void
 }) {
   const approved = plan.status === 'approved'
+  const short = !approved && plan.total > plan.balance
   return (
     <aside className="estimate">
       <p className="small" style={{ color: 'var(--subtle)' }}>
@@ -34,11 +35,21 @@ export function PlanEstimate({
           Open the builder
         </Link>
       ) : (
-        canEdit && (
+        canEdit &&
+        (short ? (
+          <>
+            <p className="note note-bad" style={{ marginTop: 16 }}>
+              This plan needs {credits(plan.total - plan.balance)} more credits than you have. Top up, or remove a step you can do without.
+            </p>
+            <Link className="b bp b-lg" style={{ marginTop: 12 }} to="/billing">
+              Top up
+            </Link>
+          </>
+        ) : (
           <button className="b bp b-lg" style={{ marginTop: 16 }} disabled={busy} onClick={onApprove}>
             Approve and build
           </button>
-        )
+        ))
       )}
       <p className="small" style={{ marginTop: 12, textAlign: 'center' }}>
         <Link className="mut" to="/apps/$appId" params={{ appId }} search={{ mode: 'plan' }}>

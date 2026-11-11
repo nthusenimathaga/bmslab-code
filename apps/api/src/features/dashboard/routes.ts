@@ -51,6 +51,11 @@ export function dashboardRoutes(app: FastifyInstance, dashboard: Dashboard) {
     return { ok: true }
   })
 
+  app.post<AppRoute>(`${at}/users`, async (req) => {
+    const person = z.object({ name: z.string().trim().min(1).max(120), contact: z.string().trim().min(3).max(200), role: z.string().trim().min(1).max(40) }).parse(req.body)
+    return dashboard.inviteUser(member(req, 'editor'), req.params.id, envOf(req), person)
+  })
+
   // Files: the environment's bucket.
   app.get<AppRoute>(`${at}/files`, async (req) => dashboard.files(member(req), req.params.id, envOf(req)))
   app.get<AppRoute>(`${at}/files/download`, async (req, reply) => {
@@ -84,7 +89,17 @@ export function dashboardRoutes(app: FastifyInstance, dashboard: Dashboard) {
     return { ok: true }
   })
 
-  app.get<AppRoute>(`${at}/payments`, async (req) => dashboard.payments(member(req), req.params.id))
+  // Payments: the business's own keys, each environment's kept apart.
+  app.get<AppRoute>(`${at}/payments`, async (req) => dashboard.payments(member(req), req.params.id, envOf(req)))
+  app.put<AppRoute>(`${at}/payments/keys`, async (req) => {
+    const keys = z.object({ merchantId: z.string().trim().min(1).max(40), merchantKey: z.string().trim().min(1).max(80), passphrase: z.string().trim().min(1).max(200) }).parse(req.body)
+    await dashboard.savePaymentKeys(member(req, 'editor'), req.params.id, envOf(req), keys)
+    return { ok: true }
+  })
+  app.delete<AppRoute>(`${at}/payments/keys`, async (req) => {
+    await dashboard.removePaymentKeys(member(req, 'editor'), req.params.id, envOf(req))
+    return { ok: true }
+  })
 
   // Connections: the keys the builder asked the owner for.
   app.get<AppRoute>(`${at}/connections`, async (req) => dashboard.connections(member(req), req.params.id, envOf(req)))

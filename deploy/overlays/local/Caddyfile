@@ -95,6 +95,11 @@
 	handle /api/* {
 		reverse_proxy api:3001
 	}
+	# What the outside world tells the gateway: a provider's webhook (PayFast, Resend, BulkSMS),
+	# a payer on their way to PayFast's page, someone unsubscribing from an app's mail.
+	handle /hooks/* {
+		reverse_proxy gateway:3002
+	}
 	handle {
 		reverse_proxy studio:3000
 	}

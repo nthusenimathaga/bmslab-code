@@ -99,6 +99,7 @@ export default function Today() {
               ),
             },
             { key: 'price', header: 'Price', align: 'end', cell: (b) => formatRand(b.priceCents), sortValue: (b) => b.priceCents },
+            { key: 'deposit', header: 'Deposit', cell: (b) => (b.depositPaid ? 'Paid' : b.depositCents ? `${formatRand(b.depositCents)} due` : '') },
           ]}
           rowMenu={(b) =>
             b.status === 'booked'
@@ -107,6 +108,10 @@ export default function Today() {
                     label: 'Mark completed',
                     icon: 'check',
                     onSelect: () => change(b, `owner/bookings/${b.id}/status`, { status: 'completed' }, 'Marked completed'),
+                  },
+                  {
+                    label: 'Send reminder',
+                    onSelect: () => change(b, `owner/bookings/${b.id}/remind`, undefined, 'Reminder sent'),
                   },
                   {
                     label: 'Mark no-show',

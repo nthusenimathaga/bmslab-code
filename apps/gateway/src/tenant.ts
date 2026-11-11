@@ -1,7 +1,8 @@
 import { schema, type Db } from '@bms/db'
 import { hashToken, open } from '@bms/shared'
 import { S3Client } from '@aws-sdk/client-s3'
-import { and, eq } from 'drizzle-orm'
+import { validateManifest, type Manifest } from '@bmslab/sdk/manifest'
+import { and, eq, isNull, type SQL } from 'drizzle-orm'
 import type { GatewayConfig } from './config'
 
 /** The app environment a request belongs to, worked out from its token. */
@@ -13,27 +14,72 @@ export type Tenant = {
   name: string
   bucket: string
   workspaceId: string | null
+  /** SHA-256 of the app's token, which also signs what the gateway tells the app. */
+  tokenHash: string
+  /** What the version this environment runs declared. Null before its first version. */
+  manifest: Manifest | null
+  /** Why the app may send nothing, when BMS Lab or the gateway has stopped it. */
+  stopped: string | null
+  /** How many texts and emails the app's plan lets it send in a day. */
+  daily: { sms: number; email: number }
 }
 
-export async function findTenant(db: Db, token: string): Promise<Tenant | null> {
+const tenantColumns = {
+  appId: schema.apps.id,
+  env: schema.appEnvs.env,
+  slug: schema.apps.slug,
+  name: schema.apps.name,
+  businessName: schema.apps.businessName,
+  bucket: schema.appEnvs.bucket,
+  workspaceId: schema.apps.workspaceId,
+  tokenHash: schema.appEnvs.tokenHash,
+  manifest: schema.appEnvs.manifest,
+  stoppedAt: schema.apps.stoppedAt,
+  stoppedReason: schema.apps.stoppedReason,
+  dailySms: schema.plansCatalog.dailySms,
+  dailyEmails: schema.plansCatalog.dailyEmails,
+}
+
+async function loadTenant(db: Db, where: SQL | undefined): Promise<Tenant | null> {
   const [row] = await db
-    .select({
-      appId: schema.apps.id,
-      env: schema.appEnvs.env,
-      slug: schema.apps.slug,
-      name: schema.apps.name,
-      businessName: schema.apps.businessName,
-      bucket: schema.appEnvs.bucket,
-      workspaceId: schema.apps.workspaceId,
-    })
+    .select(tenantColumns)
     .from(schema.appEnvs)
     .innerJoin(schema.apps, eq(schema.apps.id, schema.appEnvs.appId))
-    .where(eq(schema.appEnvs.tokenHash, hashToken(token)))
+    .leftJoin(schema.workspaces, eq(schema.workspaces.id, schema.apps.workspaceId))
+    .leftJoin(schema.plansCatalog, eq(schema.plansCatalog.key, schema.workspaces.plan))
+    .where(and(where, isNull(schema.apps.deletedAt)))
     .limit(1)
   // An app has environments only once it has an address.
   if (!row?.slug) return null
-  const { businessName, ...tenant } = row
-  return { ...tenant, slug: row.slug, name: businessName ?? row.name }
+  const manifest = validateManifest(row.manifest)
+  return {
+    appId: row.appId,
+    env: row.env,
+    slug: row.slug,
+    name: row.businessName ?? row.name,
+    bucket: row.bucket,
+    workspaceId: row.workspaceId,
+    tokenHash: row.tokenHash,
+    manifest: manifest.ok ? manifest.manifest : null,
+    stopped: row.stoppedAt ? (row.stoppedReason ?? 'BMS Lab has stopped this app from sending.') : null,
+    // An app an operator made has no workspace, and so the smallest plan's limits.
+    daily: { sms: row.dailySms ?? 100, email: row.dailyEmails ?? 200 },
+  }
+}
+
+export const findTenant = (db: Db, token: string) => loadTenant(db, eq(schema.appEnvs.tokenHash, hashToken(token)))
+
+/** An app's environment by name, for a webhook, which carries no app token. */
+export const tenantOf = (db: Db, appId: string, env: schema.Environment) => loadTenant(db, and(eq(schema.appEnvs.appId, appId), eq(schema.appEnvs.env, env)))
+
+/** One of the app's stored secrets, decrypted, or null. */
+export async function readSecret(db: Db, config: Pick<GatewayConfig, 'SECRETS_KEY'>, tenant: Pick<Tenant, 'appId' | 'env'>, name: string): Promise<string | null> {
+  const [row] = await db
+    .select({ value: schema.secrets.value })
+    .from(schema.secrets)
+    .where(and(eq(schema.secrets.appId, tenant.appId), eq(schema.secrets.env, tenant.env), eq(schema.secrets.name, name)))
+    .limit(1)
+  return row ? open(row.value, config.SECRETS_KEY) : null
 }
 
 /**
@@ -78,19 +124,9 @@ export async function tenantStorage(db: Db, config: GatewayConfig, tenant: Tenan
   const cached = clients.get(cacheKey)
   if (cached) return cached
 
-  const [row] = await db
-    .select({ value: schema.secrets.value })
-    .from(schema.secrets)
-    .where(
-      and(
-        eq(schema.secrets.appId, tenant.appId),
-        eq(schema.secrets.env, tenant.env),
-        eq(schema.secrets.name, 'bucket_key'),
-      ),
-    )
-    .limit(1)
-  if (!row) throw new Error(`No bucket key stored for app ${tenant.appId} (${tenant.env})`)
-  const client = s3Client(config, JSON.parse(open(row.value, config.SECRETS_KEY)))
+  const key = await readSecret(db, config, tenant, 'bucket_key')
+  if (!key) throw new Error(`No bucket key stored for app ${tenant.appId} (${tenant.env})`)
+  const client = s3Client(config, JSON.parse(key))
   clients.set(cacheKey, client)
   return client
 }

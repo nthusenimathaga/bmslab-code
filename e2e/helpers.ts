@@ -1,4 +1,5 @@
 import { execFileSync } from 'node:child_process'
+import { createHash } from 'node:crypto'
 import { expect, type Browser, type Page } from '@playwright/test'
 
 /** What the phase checks share: operator commands, the platform's recorded mail, and signing in. */
@@ -39,3 +40,42 @@ export const newPage = async (browser: Browser) => (await browser.newContext({ i
 
 /** Running pods in a namespace, by name. */
 export const pods = (namespace: string) => kubectl('-n', namespace, 'get', 'pods', '--no-headers', '-o', 'custom-columns=:metadata.name').split('\n').filter(Boolean)
+
+// ---------------------------------------------------------------------------------------
+// PayFast, as the local cluster sees it. PayFast cannot call into this machine, so a check
+// plays its notifications in by hand, signed exactly the way PayFast signs them.
+
+/** PayFast's published sandbox keys: a business's Test keys, and what the local platform bills with. */
+export const SANDBOX = { merchantId: '10000100', merchantKey: '46f0cd694581a', passphrase: 'jt7NOE43FZPn' }
+
+/** PHP's urlencode, which is how PayFast encodes what it signs. */
+export const php = (value: string) => encodeURIComponent(value).replace(/[!'()*~]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`).replace(/%20/g, '+')
+export const md5 = (text: string) => createHash('md5').update(text).digest('hex')
+
+/** How a notification is posted. */
+export const asForm = { 'content-type': 'application/x-www-form-urlencoded' }
+
+/**
+ * A payment notification as PayFast posts it for one of our payment or invoice ids: every
+ * field in order, then an MD5 over them with the passphrase last. Signed with another
+ * passphrase, it is what someone without the business's keys could make.
+ */
+export function payfastNotification(reference: string, amount: string, more: [string, string][] = [], passphrase = SANDBOX.passphrase): string {
+  const fields: [string, string][] = [
+    ['m_payment_id', reference],
+    ['pf_payment_id', `${Date.now()}`.slice(-9)],
+    ['payment_status', 'COMPLETE'],
+    ['item_name', 'Payment'],
+    ['item_description', ''],
+    ['amount_gross', amount],
+    ['amount_fee', '-2.30'],
+    ['amount_net', (Number(amount) - 2.3).toFixed(2)],
+    ['name_first', 'Thandi'],
+    ['name_last', 'Nkosi'],
+    ['email_address', 'thandi@example.co.za'],
+    ['merchant_id', SANDBOX.merchantId],
+    ...more,
+  ]
+  const body = fields.map(([key, value]) => `${key}=${php(value)}`).join('&')
+  return `${body}&signature=${md5(`${body}&passphrase=${php(passphrase)}`)}`
+}

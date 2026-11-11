@@ -1,11 +1,13 @@
 import { DeleteObjectCommand, GetObjectCommand, ListObjectsV2Command, PutObjectCommand } from '@aws-sdk/client-s3'
-import { createDb, schema } from '@bms/db'
-import { emailDriver, smsDriver } from '@bms/providers'
+import { createDb } from '@bms/db'
 import Fastify, { type FastifyReply } from 'fastify'
-import { z } from 'zod'
+import { createAppEvents } from './app-events'
 import { gatewayConfig } from './config'
+import { egressRoutes } from './egress'
+import { createMessages } from './messages'
 import { modelProxy } from './model-proxy'
-import { findTenant, mayReceiveTest, s3Client, tenantStorage, type Tenant } from './tenant'
+import { createPayments } from './payments'
+import { findTenant, s3Client, tenantStorage, type Tenant } from './tenant'
 
 declare module 'fastify' {
   interface FastifyRequest {
@@ -21,10 +23,8 @@ const platformStorage = s3Client(config, {
   accessKeyId: config.S3_ACCESS_KEY_ID,
   secretAccessKey: config.S3_SECRET_ACCESS_KEY,
 })
-const emails = emailDriver(config.EMAIL_DRIVER)
-const texts = smsDriver(config.SMS_DRIVER)
-
-const app = Fastify({ logger: true, bodyLimit: MAX_FILE_BYTES })
+// Caddy is in front of the webhooks, so the caller's address is in X-Forwarded-For.
+const app = Fastify({ logger: true, bodyLimit: MAX_FILE_BYTES, trustProxy: true })
 
 const refuse = (reply: FastifyReply, status: number, code: string, message: string) =>
   reply.code(status).send({ code, message })
@@ -41,81 +41,21 @@ app.addHook('onRequest', async (req, reply) => {
   req.tenant = tenant
 })
 
-/**
- * Hand a message to its driver and record it in the message log, whatever the outcome.
- * A Test message to someone who is not on the team or a tester is recorded and not sent; the
- * app is told nothing different, so it behaves in Test as it will in Live.
- */
-async function deliver(
-  reply: FastifyReply,
-  tenant: Tenant,
-  message: { channel: 'email' | 'sms'; recipient: string; subject?: string; body: string },
-  driver: { name: string },
-  send: () => Promise<{ providerId: string }>,
-) {
-  const dropped = tenant.env === 'test' && !(await mayReceiveTest(db, tenant, message.recipient))
-  const result = dropped ? { providerId: null } : await send().catch((err: Error) => err)
-  const failed = result instanceof Error
-  const [row] = await db
-    .insert(schema.messageLog)
-    .values({
-      appId: tenant.appId,
-      env: tenant.env,
-      ...message,
-      driver: driver.name,
-      status: failed ? 'failed' : dropped ? 'dropped' : 'sent',
-      providerId: failed ? null : result.providerId,
-    })
-    .returning({ id: schema.messageLog.id })
-  if (failed) {
-    app.log.error(result)
-    return refuse(reply, 502, 'send_failed', 'The message could not be sent.')
-  }
-  return { id: row!.id }
-}
+const events = createAppEvents(config, app.log)
+const messages = createMessages({ db, config, events, log: app.log })
+const payments = createPayments({ db, config, events, log: app.log })
 
-const emailBody = z.object({
-  to: z.email(),
-  subject: z.string().min(1).max(200),
-  text: z.string().min(1).max(100_000),
-  html: z.string().max(500_000).optional(),
-  replyTo: z.email().optional(),
-  marketing: z.boolean().optional(),
-})
+messages.routes(app)
+payments.routes(app)
+egressRoutes(app, db, config)
 
-app.post('/v1/email', async (req, reply) => {
-  const body = emailBody.safeParse(req.body)
-  if (!body.success) return refuse(reply, 400, 'invalid_message', body.error.issues[0]!.message)
-  const { tenant } = req
-  const { to, subject, text, html, replyTo } = body.data
-  return deliver(reply, tenant, { channel: 'email', recipient: to, subject, body: text }, emails, () =>
-    emails.send({
-      from: `${tenant.slug}@${config.MAIL_DOMAIN}`,
-      fromName: tenant.name,
-      replyTo,
-      to,
-      subject,
-      text,
-      html,
-    }),
-  )
-})
-
-const smsBody = z.object({
-  to: z.string().regex(/^\+[1-9]\d{7,14}$/),
-  text: z.string().min(1).max(600),
-  marketing: z.boolean().optional(),
-})
-
-app.post('/v1/sms', async (req, reply) => {
-  const body = smsBody.safeParse(req.body)
-  if (!body.success) return refuse(reply, 400, 'invalid_message', body.error.issues[0]!.message)
-  const { tenant } = req
-  // South African networks carry no sender names, so the business name opens every message.
-  const text = `${tenant.name}: ${body.data.text}`
-  return deliver(reply, tenant, { channel: 'sms', recipient: body.data.to, body: text }, texts, () =>
-    texts.send({ to: body.data.to, text }),
-  )
+// What providers and people outside call. Their bodies are kept as text: a signature is
+// checked against exactly what was sent.
+app.register(async (hooks) => {
+  hooks.removeAllContentTypeParsers()
+  hooks.addContentTypeParser('*', { parseAs: 'string' }, (_req, body, done) => done(null, body))
+  messages.hooks(hooks)
+  payments.hooks(hooks)
 })
 
 // The bundle the app's pod loads when it starts.
@@ -195,7 +135,14 @@ app.register(async (files) => {
 
 modelProxy(app, db, config)
 
+// Emails waiting under the hourly cap, and payments an app has not acknowledged yet.
+const housekeeping = setInterval(() => {
+  messages.drain().catch((err: unknown) => app.log.error(err))
+  payments.retell().catch((err: unknown) => app.log.error(err))
+}, 30_000)
+
 async function shutdown() {
+  clearInterval(housekeeping)
   await app.close()
   await pool.end()
   process.exit(0)

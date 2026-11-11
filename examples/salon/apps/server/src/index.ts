@@ -1,5 +1,5 @@
 import { authUsers } from '@app/schema'
-import { HttpError } from '@bmslab/sdk'
+import { HttpError, events } from '@bmslab/sdk'
 import { eq, sql } from 'drizzle-orm'
 import type { FastifyInstance } from 'fastify'
 import { z } from 'zod'
@@ -19,6 +19,8 @@ export default async function routes(app: FastifyInstance) {
   })
 
   await app.register(auth.routes)
+  // Where the platform tells the app about confirmed payments.
+  await app.register(events.routes)
   await app.register(bookingRoutes)
   await app.register(ownerRoutes)
 

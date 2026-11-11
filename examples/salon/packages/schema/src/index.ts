@@ -48,6 +48,10 @@ export const bookings = pgTable(
     status: text('status', { enum: bookingStatuses }).notNull().default('booked'),
     /** The price when the booking was made, so later price changes leave it alone. */
     priceCents: integer('price_cents').notNull(),
+    /** The deposit asked for when the booking was made, in cents. */
+    depositCents: integer('deposit_cents').notNull().default(0),
+    /** When the payment provider confirmed the deposit. Empty until then. */
+    depositPaidAt: timestamp('deposit_paid_at', { withTimezone: true }),
     note: text('note'),
     createdAt: createdAt(),
   },

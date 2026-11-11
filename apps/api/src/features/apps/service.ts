@@ -418,6 +418,29 @@ export function createAppService(db: Db, config: AppsConfig) {
     return value
   }
 
+  /** A stored secret with when it was last changed, or null when there is none. */
+  async function stored(appId: string, env: Env, name: string) {
+    const [row] = await db
+      .select()
+      .from(schema.secrets)
+      .where(and(eq(schema.secrets.appId, appId), eq(schema.secrets.env, env), eq(schema.secrets.name, name)))
+      .limit(1)
+    return row ? { value: open(row.value, config.SECRETS_KEY), updatedAt: row.updatedAt } : null
+  }
+
+  /** Keep a secret, encrypted, or remove it when the value is null. */
+  async function store(appId: string, env: Env, name: string, value: string | null) {
+    if (value === null) {
+      await db.delete(schema.secrets).where(and(eq(schema.secrets.appId, appId), eq(schema.secrets.env, env), eq(schema.secrets.name, name)))
+      return
+    }
+    const sealed = seal(value, config.SECRETS_KEY)
+    await db
+      .insert(schema.secrets)
+      .values({ appId, env, name, value: sealed })
+      .onConflictDoUpdate({ target: [schema.secrets.appId, schema.secrets.env, schema.secrets.name], set: { value: sealed, updatedAt: new Date() } })
+  }
+
   /** One of an environment's two bucket keys: the app's own, or the studio's, which can only read. */
   const bucketKey = async (appId: string, env: Env, name: 'bucket_key' | 'bucket_ro_key' = 'bucket_key') =>
     JSON.parse(
@@ -694,24 +717,36 @@ export function createAppService(db: Db, config: AppsConfig) {
     },
 
     /** Read one of the keys the owner supplied for an app, or null. */
-    async ownerKey(appId: string, env: Env, name: string) {
-      const where = and(eq(schema.secrets.appId, appId), eq(schema.secrets.env, env), eq(schema.secrets.name, `slot:${name}`))
-      const [row] = await db.select().from(schema.secrets).where(where).limit(1)
-      return row ? { value: open(row.value, config.SECRETS_KEY), updatedAt: row.updatedAt } : null
-    },
+    ownerKey: (appId: string, env: Env, name: string) => stored(appId, env, `slot:${name}`),
 
     /** Keep a key the owner supplied, encrypted, or remove it when the value is null. */
-    async setOwnerKey(appId: string, env: Env, name: string, value: string | null) {
-      const row = { appId, env, name: `slot:${name}` }
-      if (value === null) {
-        await db.delete(schema.secrets).where(and(eq(schema.secrets.appId, appId), eq(schema.secrets.env, env), eq(schema.secrets.name, row.name)))
-        return
-      }
-      const sealed = seal(value, config.SECRETS_KEY)
-      await db
-        .insert(schema.secrets)
-        .values({ ...row, value: sealed })
-        .onConflictDoUpdate({ target: [schema.secrets.appId, schema.secrets.env, schema.secrets.name], set: { value: sealed, updatedAt: new Date() } })
+    setOwnerKey: (appId: string, env: Env, name: string, value: string | null) => store(appId, env, `slot:${name}`, value),
+
+    /** The business's own keys for a payment provider in one environment, as stored, or null. */
+    async paymentKeys<T>(appId: string, env: Env, provider: string): Promise<(T & { verifiedAt: string }) | null> {
+      const row = await stored(appId, env, `pay:${provider}`)
+      return row ? (JSON.parse(row.value) as T & { verifiedAt: string }) : null
+    },
+
+    setPaymentKeys: (appId: string, env: Env, provider: string, keys: object | null) => store(appId, env, `pay:${provider}`, keys && JSON.stringify(keys)),
+
+    /** Ask the gateway for something as the app itself, so the app's own limits and log apply. */
+    async asApp(appId: string, env: Env, path: string, body: object) {
+      const token = await secret(appId, env, 'gateway_token', () => randomToken())
+      const res = await fetch(`${config.TENANT_GATEWAY_URL}${path}`, {
+        method: 'POST',
+        headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
+        body: JSON.stringify(body),
+      })
+      return { ok: res.ok, status: res.status, body: (await res.json().catch(() => null)) as { code?: string; message?: string } | null }
+    },
+
+    /**
+     * The kill switch: stop everything an app sends (email, SMS, payments, outside calls), or
+     * let it send again. The gateway reads this on every request, so it takes effect at once.
+     */
+    async setStopped(appId: string, reason: string | null) {
+      await db.update(schema.apps).set({ stoppedAt: reason === null ? null : new Date(), stoppedReason: reason }).where(eq(schema.apps.id, appId))
     },
 
     /** The database schema a version was built for, as SQL. Null when there is no such version. */
@@ -755,6 +790,8 @@ export function createAppService(db: Db, config: AppsConfig) {
       const app = await findApp(slug)
       return db
         .select({
+          providerId: schema.messageLog.providerId,
+          detail: schema.messageLog.detail,
           channel: schema.messageLog.channel,
           to: schema.messageLog.recipient,
           subject: schema.messageLog.subject,

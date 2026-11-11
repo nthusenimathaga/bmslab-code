@@ -1,3 +1,4 @@
+import type { Paid } from '@bms/shared/account'
 import type { DomainOffer, Domains, PendingDomain } from '@bms/shared/publish'
 import { useState, type FormEvent } from 'react'
 import { Icon } from '../../../components/Icon'
@@ -94,7 +95,7 @@ export function Domain({ appId }: SectionProps) {
           </div>
 
           {data.pending.map((p) => (
-            <Pending key={p.host} domain={p} busy={action.busy} canEdit={data.canEdit} onCheck={() => act(() => api(`${path}/check`, { body: { host: p.host } }))} />
+            <Pending key={p.host} appId={appId} domain={p} busy={action.busy} canEdit={data.canEdit} onCheck={() => act(() => api(`${path}/check`, { body: { host: p.host } }))} />
           ))}
 
           {data.canEdit && (
@@ -118,8 +119,15 @@ export function Domain({ appId }: SectionProps) {
 }
 
 /** A domain that is waiting for its DNS record: the record, and how to add it. */
-function Pending({ domain, busy, canEdit, onCheck }: { domain: PendingDomain; busy: boolean; canEdit: boolean; onCheck: () => void }) {
+function Pending({ appId, domain, busy, canEdit, onCheck }: { appId: string; domain: PendingDomain; busy: boolean; canEdit: boolean; onCheck: () => void }) {
   const [copied, setCopied] = useState(false)
+  const [asked, setAsked] = useState(false)
+  const help = useAction()
+  // A help request with the domain already attached, so nothing has to be explained.
+  const ask = async () => {
+    const message = `Please add the DNS record for ${domain.host} for me: ${domain.record.type} ${domain.record.name} → ${domain.record.value}. I bought ${domain.registrable} elsewhere and am not sure how.`
+    if (await help.run(() => api('/help', { body: { topic: 'domain', appId, domain: domain.host, message, access: false } }))) setAsked(true)
+  }
   const copy = async () => {
     await navigator.clipboard.writeText(domain.record.value).catch(() => undefined)
     setCopied(true)
@@ -165,12 +173,22 @@ function Pending({ domain, busy, canEdit, onCheck }: { domain: PendingDomain; bu
       </div>
       {canEdit && (
         <div className="row end" style={{ marginTop: 14 }}>
+          {asked ? (
+            <span className="sub" role="status" style={{ marginRight: 'auto' }}>
+              Sent. We’ll reply on your Help page and by email.
+            </span>
+          ) : (
+            <button className="b bq" style={{ marginRight: 'auto' }} disabled={help.busy} onClick={ask}>
+              Ask BMS Lab to do it for me
+            </button>
+          )}
           <button className="b bp" disabled={busy} onClick={onCheck}>
             <Icon name="reload" size={14} />
             Check again
           </button>
         </div>
       )}
+      <Problem>{help.error}</Problem>
     </section>
   )
 }
@@ -192,7 +210,12 @@ function BuyDomain({ path, onDone }: { path: string; onDone: () => void }) {
     })
   }
   const buy = async () => {
-    if (await action.run(() => api(`${path}/buy`, { body: { domains: cart } }))) onDone()
+    await action.run(async () => {
+      // Paid on the saved card, or on PayFast's page, after which the domain is registered.
+      const result = await api<Paid>(`${path}/buy`, { body: { domains: cart } })
+      if (!result.paid) return window.location.assign(result.redirect)
+      onDone()
+    })
   }
 
   return (

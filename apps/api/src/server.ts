@@ -1,17 +1,21 @@
 import { createDb, schema } from '@bms/db'
 import { eq } from 'drizzle-orm'
 import Fastify from 'fastify'
-import { appsConfig, buildConfig, serverConfig } from './core/config'
+import { appsConfig, billingConfig, buildConfig, serverConfig } from './core/config'
 import { guardRequests, handleErrors, type Context } from './core/http'
 import { createMailer } from './core/mail'
+import { createNotifier } from './core/notify'
 import { createStorage, storageRoundTrip } from './core/storage'
 import { accountRoutes } from './features/account/routes'
 import { createAppService } from './features/apps/service'
 import { authRoutes } from './features/auth/routes'
+import { billingRoutes } from './features/billing/routes'
+import { createBilling } from './features/billing/service'
 import { createBriefAgent } from './features/briefs/agent'
 import { briefRoutes } from './features/briefs/routes'
 import { createBriefService } from './features/briefs/service'
 import { createEvents } from './features/builds/events'
+import { createRouter } from './features/builds/router'
 import { workspaceRoutes } from './features/builds/routes'
 import { runApiRoutes } from './features/builds/sandbox.routes'
 import { createRunService } from './features/builds/service'
@@ -24,6 +28,8 @@ import { createDashboard } from './features/dashboard/service'
 import { domainRoutes } from './features/domains/routes'
 import { createDomainService } from './features/domains/service'
 import { edgeRoutes } from './features/edge/routes'
+import { helpRoutes } from './features/help/routes'
+import { createHelpService } from './features/help/service'
 import { planRoutes } from './features/plans/routes'
 import { createPlanService } from './features/plans/service'
 import { publishRoutes } from './features/publish/routes'
@@ -35,6 +41,7 @@ import { createTeamService } from './features/team/service'
 
 const config = serverConfig()
 const building = { ...appsConfig(), ...buildConfig() }
+const paying = billingConfig()
 const { db, pool } = createDb(config.DATABASE_URL)
 const s3 = createStorage(config)
 // Caddy is in front, so the caller's address is in X-Forwarded-For.
@@ -73,17 +80,23 @@ app.log.info(`briefing agent: ${config.AI_DRIVER}`)
 
 const apps = createAppService(db, building)
 const events = createEvents(db, building.DATABASE_DIRECT_URL, app.log)
-const runs = createRunService({ db, config: building, apps, events, storage: s3, mail: context.mail, log: app.log })
+const notify = createNotifier({ db, mail: context.mail, studioUrl: config.STUDIO_URL, log: app.log })
+const billing = createBilling({ db, config: { ...paying, STUDIO_URL: config.STUDIO_URL, SECRETS_KEY: building.SECRETS_KEY }, notify, log: app.log })
+const runs = createRunService({ db, config: building, apps, events, storage: s3, notify, creditsUsed: billing.creditsUsed, log: app.log })
 const team = createTeamService(context)
 const briefs = createBriefService({ db, agent, storage: s3, bucket: config.S3_PLATFORM_BUCKET })
 const plans = createPlanService({ db, agent, apps, runs })
-const workspace = createWorkspaceService({ db, runs, apps, storage: s3, bucket: config.S3_PLATFORM_BUCKET })
+const router = createRouter({ ...config, ...building }, app.log)
+const workspace = createWorkspaceService({ db, runs, apps, router, storage: s3, bucket: config.S3_PLATFORM_BUCKET })
 const share = createShareService({ db, config: building, apps })
 const logs = createLogs(building.LOGS_URL, app.log)
-const publish = createPublishService({ db, config: building, apps, logs, share, mail: context.mail, log: app.log })
-const domains = createDomainService({ db, config: building, apps, log: app.log })
+const publish = createPublishService({ db, config: building, apps, logs, share, notify, log: app.log })
+const domains = createDomainService({ db, config: building, apps, log: app.log, billing, notify })
+// A domain is registered, or renewed, when its invoice is paid.
+billing.onPaid('domain', domains.registerPaid)
+const help = createHelpService({ db, mail: context.mail, studioUrl: config.STUDIO_URL, supportEmail: paying.SUPPORT_EMAIL, log: app.log })
 const views = createWorkspaceViews({ db, runs, apps, share, publish })
-const dashboard = createDashboard({ db, apps, logs, config: building, storage: s3, log: app.log })
+const dashboard = createDashboard({ db, apps, runs, logs, config: { ...building, PAYFAST_ONLINE: paying.PAYFAST_ONLINE }, storage: s3, log: app.log })
 
 handleErrors(app)
 guardRequests(app, context)
@@ -99,6 +112,8 @@ shareRoutes(app, share)
 dashboardRoutes(app, dashboard)
 publishRoutes(app, publish)
 domainRoutes(app, domains)
+billingRoutes(app, billing)
+helpRoutes(app, help)
 edgeRoutes(app, { db, config: building, edge: apps.edge, domains })
 
 let stopQueue = () => {}
@@ -113,10 +128,15 @@ dashboard
   })
 
 // Housekeeping that follows the clock: the edge's routes, domains waiting for their DNS record,
-// and deleted apps whose 30 days are up.
+// deleted apps whose 30 days are up, the monthly charge with its reminders, and domain renewals.
 const stopEdge = apps.edge.start(app.log)
 const minutely = setInterval(() => void domains.tick().catch((err: unknown) => app.log.error(err)), 60_000)
-const hourly = setInterval(() => void apps.purge().catch((err: unknown) => app.log.error(err)), 60 * 60_000)
+const everyHour = () => {
+  for (const job of [() => apps.purge(), () => billing.tick(), () => domains.renewals()]) void job().catch((err: unknown) => app.log.error(err))
+}
+const hourly = setInterval(everyHour, 60 * 60_000)
+// Once soon after starting too, so a restart on the 1st does not put the charge off by an hour.
+setTimeout(everyHour, 60_000).unref()
 
 async function shutdown() {
   stopQueue()

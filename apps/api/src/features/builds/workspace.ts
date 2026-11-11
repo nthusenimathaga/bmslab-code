@@ -6,7 +6,9 @@ import { z } from 'zod'
 import { refuse, type Member } from '../../core/http'
 import type { AppService } from '../apps/service'
 import { attachmentTypes, findApp, latestPlan } from '../briefs/service'
+import { requireBuilding } from '../billing/service'
 import { balance } from '../credits/service'
+import type { RequestRouter } from './router'
 import { CHANGE_BUDGET, QUESTION_BUDGET, openRun, type RunService } from './service'
 
 /**
@@ -17,7 +19,7 @@ import { CHANGE_BUDGET, QUESTION_BUDGET, openRun, type RunService } from './serv
 type Run = typeof schema.runs.$inferSelect
 type Chat = typeof schema.chats.$inferSelect
 
-export function createWorkspaceService(deps: { db: Db; runs: RunService; apps: AppService; storage: S3Client; bucket: string }) {
+export function createWorkspaceService(deps: { db: Db; runs: RunService; apps: AppService; router: RequestRouter; storage: S3Client; bucket: string }) {
   const { db, runs, apps } = deps
 
   async function findChat(viewer: Member, appId: string, chatId: string) {
@@ -84,19 +86,23 @@ export function createWorkspaceService(deps: { db: Db; runs: RunService; apps: A
       if (said.mode === 'build' && plan.status !== 'approved') throw refuse(409, 'not_approved', 'Approve the plan before asking for changes. Plan mode can answer questions about it.')
       const credits = await balance(db, viewer.workspace.id)
       if (credits <= 0) throw refuse(402, 'credits', 'You have no credits left. Top up to keep building.')
+      if (said.mode === 'build') await requireBuilding(db, viewer.workspace.id)
 
       const { text, mode, ...context } = said
       await db.insert(schema.chatMessages).values({ chatId: chat.id, role: 'user', kind: 'text', text, data: { mode, ...context } })
       if (chat.title === 'New chat') {
         await db.update(schema.chats).set({ title: text.length > 48 ? `${text.slice(0, 45).trimEnd()}…` : text }).where(eq(schema.chats.id, chat.id))
       }
+      // A question goes to the quick model; a change is sized first and sent to the model that fits.
+      const routed = mode === 'build' ? await deps.router.route(text, context, CHANGE_BUDGET) : { model: undefined, budget: QUESTION_BUDGET }
       await runs.enqueue({
         appId: chat.appId,
         chatId: chat.id,
         mode,
         prompt: text,
         context,
-        budget: Math.min(mode === 'plan' ? QUESTION_BUDGET : CHANGE_BUDGET, credits),
+        model: routed.model,
+        budget: Math.min(routed.budget, credits),
         sessionId: chat.sessionId,
         userId: viewer.user.id,
       })

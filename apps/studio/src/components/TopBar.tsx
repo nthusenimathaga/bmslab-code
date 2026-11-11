@@ -3,9 +3,17 @@ import type { Me } from '../lib/api'
 import { credits, initials } from '../lib/format'
 import { WorkspaceName } from './WorkspaceName'
 
-type TopBarProps = { me: Me; current: 'apps' | 'team' | 'account' }
+type Page = 'apps' | 'billing' | 'team' | 'help' | 'account'
+type TopBarProps = { me: Me; current: Page }
 
-/** The bar across the top of Apps, Team and Account. */
+const pages = [
+  { id: 'apps', to: '/', label: 'Apps' },
+  { id: 'billing', to: '/billing', label: 'Billing' },
+  { id: 'team', to: '/team', label: 'Team' },
+  { id: 'help', to: '/help', label: 'Help' },
+] as const
+
+/** The bar across the top of Apps, Billing, Team, Help and Account. */
 export function TopBar({ me, current }: TopBarProps) {
   return (
     <header className="top">
@@ -15,12 +23,11 @@ export function TopBar({ me, current }: TopBarProps) {
       <span className="bar" aria-hidden="true" />
       <WorkspaceName me={me} />
       <nav aria-label="Main">
-        <Link to="/" className={`nl${current === 'apps' ? ' on' : ''}`} aria-current={current === 'apps' ? 'page' : undefined}>
-          Apps
-        </Link>
-        <Link to="/team" className={`nl${current === 'team' ? ' on' : ''}`} aria-current={current === 'team' ? 'page' : undefined}>
-          Team
-        </Link>
+        {pages.map((page) => (
+          <Link key={page.id} to={page.to} className={`nl${current === page.id ? ' on' : ''}`} aria-current={current === page.id ? 'page' : undefined}>
+            {page.label}
+          </Link>
+        ))}
         {me.operator && (
           <Link to="/admin/review" className="nl">
             Admin
@@ -28,9 +35,9 @@ export function TopBar({ me, current }: TopBarProps) {
         )}
       </nav>
       {me.credits !== null && (
-        <span className="credits" data-testid="credits">
+        <Link className="credits" data-testid="credits" to="/billing" style={{ textDecoration: 'none' }}>
           {credits(me.credits)} credits
-        </span>
+        </Link>
       )}
       <Link
         to="/account"

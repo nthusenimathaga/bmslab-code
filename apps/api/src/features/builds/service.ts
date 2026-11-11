@@ -7,7 +7,7 @@ import type { AppStatus } from '@bms/shared/workspace'
 import { and, asc, desc, eq, inArray, isNull, lt, sql } from 'drizzle-orm'
 import type { FastifyBaseLogger } from 'fastify'
 import type { AppsConfig, BuildConfig } from '../../core/config'
-import type { Mailer } from '../../core/mail'
+import type { Notifier } from '../../core/notify'
 import type { AppService } from '../apps/service'
 import { charge, creditsFor, usdFor } from '../credits/service'
 import type { Events } from './events'
@@ -70,6 +70,14 @@ export async function appStatus(db: Db, appId: string, plan: { id: string; statu
     .where(and(eq(schema.planSteps.planId, plan.id), eq(schema.planSteps.status, 'failed'), eq(schema.planSteps.removed, false)))
     .limit(1)
   if (failed) return 'attention'
+  // Steps are left and nothing is running: the build is waiting for a key from the owner.
+  const [pending] = await db
+    .select({ key: schema.planSteps.key })
+    .from(schema.planSteps)
+    .where(and(eq(schema.planSteps.planId, plan.id), eq(schema.planSteps.status, 'pending'), eq(schema.planSteps.removed, false)))
+    .limit(1)
+  const [built] = pending ? await db.select({ n: schema.versions.n }).from(schema.versions).where(eq(schema.versions.appId, appId)).limit(1) : []
+  if (pending && built) return 'waiting'
   const [release] = await db.select({ status: schema.releases.status }).from(schema.releases).where(eq(schema.releases.appId, appId)).orderBy(desc(schema.releases.createdAt)).limit(1)
   if (release?.status === 'review') return 'review'
   const [live] = await db
@@ -94,10 +102,12 @@ export function createRunService(deps: {
   apps: AppService
   events: Events
   storage: S3Client
-  mail: Mailer
+  notify: Notifier
+  /** Told after credits are used, so the owner hears when they run low. */
+  creditsUsed: (workspaceId: string) => Promise<void>
   log: FastifyBaseLogger
 }) {
-  const { db, config, apps, events, storage, mail, log } = deps
+  const { db, config, apps, events, storage, notify, log } = deps
   const kube = new Kube()
   const jobName = (run: Pick<Run, 'id' | 'launches'>) => `run-${run.id.slice(0, 8)}-${run.launches}`
 
@@ -153,6 +163,8 @@ export function createRunService(deps: {
     restores?: number
     context?: schema.RunContext
     sessionId?: string | null
+    /** The model the request router chose. Left out, the run uses the default for its mode. */
+    model?: string
     userId: string | null
   }) {
     const [run] = await db
@@ -167,6 +179,7 @@ export function createRunService(deps: {
         restores: input.restores,
         context: input.context ?? {},
         sessionId: input.sessionId,
+        model: input.model,
         createdBy: input.userId,
       })
       .returning()
@@ -185,11 +198,20 @@ export function createRunService(deps: {
     return row?.n ?? 0
   }
 
-  /** Start the next plan step, if the plan has one left. */
+  /** The keys the Test version's builder asked the owner for that have no value yet. */
+  async function missingKeys(appId: string): Promise<string[]> {
+    const slots = (await apps.running(appId, 'test'))?.manifest?.keySlots ?? []
+    const missing = []
+    for (const slot of slots) if (!(await apps.ownerKey(appId, 'test', slot.name))) missing.push(slot.name)
+    return missing
+  }
+
+  /** Start the next plan step, if the plan has one left. A build that needs a key from the owner waits for it. */
   async function nextStep(appId: string, chatId: string, userId: string | null) {
     const plan = await approvedPlan(appId)
     const step = plan?.steps.find((s) => s.status === 'pending')
     if (!step) return null
+    if ((await missingKeys(appId)).length) return null
     return enqueue({ appId, chatId, mode: 'build', prompt: step.title, stepKey: step.key, budget: step.budget ?? step.estimate, userId })
   }
 
@@ -324,26 +346,10 @@ export function createRunService(deps: {
     return row ?? null
   }
 
-  /** Email the workspace's owners about something that needs them, unless they turned that off. */
+  /** Tell the workspace's owners about something that needs them, by email and SMS as each chose. */
   async function tell(run: Run, event: 'question' | 'step', subject: string, text: string) {
     const app = await workspaceOf(run.appId)
-    if (!app?.workspaceId) return
-    const owners = await db
-      .select({ id: schema.users.id, email: schema.users.email })
-      .from(schema.memberships)
-      .innerJoin(schema.users, eq(schema.users.id, schema.memberships.userId))
-      .where(and(eq(schema.memberships.workspaceId, app.workspaceId), eq(schema.memberships.role, 'owner')))
-    for (const owner of owners) {
-      const [pref] = await db
-        .select()
-        .from(schema.notificationPrefs)
-        .where(and(eq(schema.notificationPrefs.userId, owner.id), eq(schema.notificationPrefs.event, event)))
-        .limit(1)
-      if (pref && !pref.email) continue
-      await mail
-        .send({ to: owner.email, subject: `${app.name}: ${subject}`, text: `${text}\n\n${config.STUDIO_URL}/apps/${run.appId}?chat=${run.chatId}` })
-        .catch((err: unknown) => log.error(err))
-    }
+    if (app) await notify.tell(app.workspaceId, event, { subject: `${app.name}: ${subject}`, text, path: `/apps/${run.appId}?chat=${run.chatId}` })
   }
 
   async function fail(run: Run, summary: string, gates: Gate[], outcome = { sessionId: run.sessionId, costUsd: 0 }) {
@@ -396,7 +402,10 @@ export function createRunService(deps: {
     const done = await leave(run, outcome, 'done', { summary: outcome.summary, gates: outcome.gates, version, charged: credits })
     if (!done) return
     const app = await workspaceOf(run.appId)
-    if (app?.workspaceId) await charge(db, app.workspaceId, credits, { appId: run.appId, reason: titleOf(run) })
+    if (app?.workspaceId) {
+      await charge(db, app.workspaceId, credits, { appId: run.appId, reason: titleOf(run) })
+      await deps.creditsUsed(app.workspaceId).catch((err: unknown) => log.error(err))
+    }
     await setStep(done, 'done')
     await say(done, 'text', outcome.summary, { workedMs: done.workedMs, ...(done.mode === 'plan' && { readOnly: true }) })
     if (version) {
@@ -405,8 +414,20 @@ export function createRunService(deps: {
     }
     await events.emit(run.appId, run.id, 'done')
     await release(done)
-    // The first build carries on by itself, one step after another.
-    if (done.stepKey) await nextStep(done.appId, done.chatId, done.createdBy)
+    // The first build carries on by itself, one step after another, unless it now needs a key
+    // only the owner has. Then it waits, and adding the key on the dashboard starts it again.
+    if (!done.stepKey) return
+    const keys = await missingKeys(done.appId)
+    const plan = await approvedPlan(done.appId)
+    if (keys.length && plan?.steps.some((s) => s.status === 'pending')) {
+      const names = keys.join(', ')
+      await say(done, 'text', `The next step needs a key from you: ${names}. Add it under Connections on the dashboard and I’ll carry on from here.`, { keys })
+      // Any event makes the studio read the chat again, where the request for the key now is.
+      await events.emit(run.appId, run.id, 'question')
+      await tell(done, 'question', 'the build is waiting for a key', `The builder needs a key only you have (${names}) before it can carry on. Add it under Connections on the dashboard.`)
+      return
+    }
+    await nextStep(done.appId, done.chatId, done.createdBy)
   }
 
   /** Make the code a sandbox uploaded the app's next version and start it in Test. */
@@ -480,7 +501,9 @@ export function createRunService(deps: {
       return {
         runId: run.id,
         mode: run.mode,
-        model: run.mode === 'plan' ? config.PLAN_MODEL : config.BUILD_MODEL,
+        model: run.model ?? (run.mode === 'plan' ? config.PLAN_MODEL : config.BUILD_MODEL),
+        /** A stronger model for the second attempt, after a first that failed its checks. */
+        escalationModel: config.ESCALATION_MODEL,
         app: { id: run.appId, name: app!.name },
         task: restored
           ? ({ kind: 'restore', version: restored.n, commit: restored.commit, label: `Version ${restored.n} restored` } as const)
@@ -610,6 +633,21 @@ export function createRunService(deps: {
         budget: step?.budget ?? run.budget,
         userId,
       })
+    },
+
+    /**
+     * The owner added a key. If the first build was waiting for it, and nothing else is
+     * missing, the build carries on in the chat it was running in.
+     */
+    async keysAdded(appId: string) {
+      if (await openRun(db, appId)) return
+      const [last] = await db
+        .select({ chatId: schema.runs.chatId, createdBy: schema.runs.createdBy })
+        .from(schema.runs)
+        .where(and(eq(schema.runs.appId, appId), sql`${schema.runs.stepKey} is not null`))
+        .orderBy(desc(schema.runs.createdAt))
+        .limit(1)
+      if (last) await nextStep(appId, last.chatId, last.createdBy)
     },
 
     /** Make sure the sandboxes' namespace exists, then keep the queue turning. */

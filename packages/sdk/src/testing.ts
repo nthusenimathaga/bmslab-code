@@ -1,5 +1,6 @@
 import { randomInt } from 'node:crypto'
 import Fastify, { type FastifyInstance } from 'fastify'
+import { signEvent, type PaymentEvent } from './events'
 import { gateway } from './gateway'
 
 /**
@@ -14,6 +15,15 @@ export async function sentMessages(): Promise<SentMessage[]> {
   const res = await gateway('GET', '/_test/messages')
   if (!res.ok) throw new Error('sentMessages only works in tests, against the stand-in gateway')
   return ((await res.json()) as { messages: SentMessage[] }).messages
+}
+
+export type TestCheckout = { id: string; amountCents: number; reference: string; description: string }
+
+/** Every checkout the app has asked for during this test run, oldest first. */
+export async function checkouts(): Promise<TestCheckout[]> {
+  const res = await gateway('GET', '/_test/checkouts')
+  if (!res.ok) throw new Error('checkouts only works in tests, against the stand-in gateway')
+  return ((await res.json()) as { checkouts: TestCheckout[] }).checkouts
 }
 
 export type TestResponse<T = unknown> = { status: number; body: T }
@@ -51,6 +61,15 @@ export async function testApp(routes: (app: FastifyInstance) => Promise<void>) {
     put: <T = unknown>(url: string, body?: object) => request<T>('PUT', url, body),
     patch: <T = unknown>(url: string, body?: object) => request<T>('PATCH', url, body),
     delete: <T = unknown>(url: string) => request<T>('DELETE', url),
+    /**
+     * Tell the app what the platform would after the provider confirmed a payment: by default
+     * that the checkout was paid in full. The app must have registered events.routes.
+     */
+    async paymentEvent(checkout: TestCheckout, status: PaymentEvent['status'] = 'paid') {
+      const body = JSON.stringify({ type: 'payment', id: checkout.id, reference: checkout.reference, amountCents: checkout.amountCents, status, payer: 'Test Payer', at: new Date().toISOString() })
+      const res = await app.inject({ method: 'POST', url: '/api/_platform/events', payload: body, headers: { 'content-type': 'application/json', 'x-bms-signature': signEvent(body) } })
+      return { status: res.statusCode }
+    },
     close: () => app.close(),
   }
 }

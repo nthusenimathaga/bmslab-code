@@ -14,6 +14,8 @@ export type Spec = {
   runId: string
   mode: 'build' | 'plan'
   model: string
+  /** A stronger model for the attempt after one that failed its checks. */
+  escalationModel?: string
   app: { id: string; name: string }
   task: Task
   context: {

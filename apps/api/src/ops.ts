@@ -3,8 +3,12 @@ import { parseArgs } from 'node:util'
 import { createDb, schema } from '@bms/db'
 import { newInviteCode } from '@bms/shared'
 import { desc, eq } from 'drizzle-orm'
-import { appsConfig } from './core/config'
+import { appsConfig, billingConfig, serverConfig } from './core/config'
+import { createMailer } from './core/mail'
+import { createNotifier } from './core/notify'
 import { createAppService } from './features/apps/service'
+import { createBilling } from './features/billing/service'
+import { createHelpService } from './features/help/service'
 import { createDomainService } from './features/domains/service'
 import { createShareService } from './features/share/service'
 
@@ -36,7 +40,15 @@ const usage = `Usage:
   app:live-reads <name> [--limit <n>]  who looked at Live data in the studio, newest first
   app:messages <name> [--limit <n>]
   app:delete <name>
-  run:events <app id> [--limit <n>]   what an app's builds reported, newest first`
+  run:events <app id> [--limit <n>]   what an app's builds reported, newest first
+  app:stop <name> "<reason>"           the kill switch: stop everything the app sends; the owner is shown the reason
+  app:resume <name>                    let a stopped app send again
+  app:payments <name> [--limit <n>]    the payments an app asked for, newest first
+  help:list                            help requests waiting for the team
+  help:reply <request id> "<text>" [--name <your name>] [--close]
+  help:open <request id>               a link to the app in Test, while the owner's permission lasts
+  billing:run [--date <YYYY-MM-DD>] [--workspace <a member's email>]   run the monthly charge and its reminders now or as if on a date, for every workspace or one
+  plan:set <key> [--price <cents>] [--credits <n>] [--sms <a day>] [--emails <a day>]   change what a plan costs and allows`
 
 async function main() {
   const { positionals, values } = parseArgs({
@@ -52,6 +64,11 @@ async function main() {
       workspace: { type: 'string' },
       version: { type: 'string' },
       off: { type: 'boolean' },
+      close: { type: 'boolean' },
+      date: { type: 'string' },
+      price: { type: 'string' },
+      sms: { type: 'string' },
+      emails: { type: 'string' },
     },
   })
   const [command, arg, ...rest] = positionals
@@ -77,7 +94,81 @@ async function main() {
     return { email: changed[0]!.email, operator }
   }
   try {
+    const log = { warn: console.warn, error: console.error, info: () => undefined } as never
+    /** The services that send mail or charge cards, made only for the commands that need them. */
+    const platform = () => {
+      const server = serverConfig()
+      const mail = createMailer(db, server)
+      const notify = createNotifier({ db, mail, studioUrl: server.STUDIO_URL, log })
+      const paying = billingConfig()
+      return {
+        help: createHelpService({ db, mail, studioUrl: server.STUDIO_URL, supportEmail: paying.SUPPORT_EMAIL, log }),
+        billing: createBilling({ db, config: { ...paying, STUDIO_URL: server.STUDIO_URL, SECRETS_KEY: config.SECRETS_KEY }, notify, log }),
+        notify,
+      }
+    }
     const commands: Record<string, () => Promise<unknown>> = {
+      'app:stop': async () => {
+        const [reason] = rest
+        if (!reason) throw new Error(usage)
+        const app = await appNamed(need())
+        await apps.setStopped(app.id, reason)
+        return { stopped: app.slug, reason }
+      },
+      'app:resume': async () => {
+        const app = await appNamed(need())
+        await apps.setStopped(app.id, null)
+        return { resumed: app.slug }
+      },
+      'app:payments': async () =>
+        db
+          .select()
+          .from(schema.payments)
+          .where(eq(schema.payments.appId, (await appNamed(need())).id))
+          .orderBy(desc(schema.payments.createdAt))
+          .limit(Number(values.limit ?? 20)),
+      'help:list': () => platform().help.waiting(),
+      'help:reply': async () => {
+        const [text] = rest
+        if (!text) throw new Error(usage)
+        await platform().help.answer(need(), values.name ?? 'The team', text, values.close)
+        return { replied: need() }
+      },
+      'help:open': async () => {
+        const request = await platform().help.find(need())
+        if (!request) throw new Error(`There is no help request ${need()}`)
+        if (!request.appId || !request.accessUntil || request.accessUntil < new Date()) throw new Error('The owner has not let the team open this app, or that permission has run out')
+        const [app] = await db.select().from(schema.apps).where(eq(schema.apps.id, request.appId)).limit(1)
+        if (!app?.slug) throw new Error('That app has no Test version')
+        return { url: `${apps.previewUrl(app.slug)}/?t=${share.pass(app.slug)}`, until: request.accessUntil }
+      },
+      'billing:run': async () => {
+        const now = values.date ? new Date(`${values.date}T10:00:00+02:00`) : new Date()
+        const [member] = values.workspace
+          ? await db
+              .select({ workspaceId: schema.memberships.workspaceId })
+              .from(schema.memberships)
+              .innerJoin(schema.users, eq(schema.users.id, schema.memberships.userId))
+              .where(eq(schema.users.email, values.workspace.toLowerCase()))
+              .orderBy(schema.memberships.createdAt)
+              .limit(1)
+          : []
+        if (values.workspace && !member) throw new Error(`${values.workspace} is not in a workspace`)
+        await platform().billing.tick(now, member?.workspaceId)
+        return { ran: now.toISOString(), workspace: values.workspace ?? 'all' }
+      },
+      'plan:set': async () => {
+        const set = {
+          ...(values.price && { priceCents: Number(values.price) }),
+          ...(values.credits && { monthlyCredits: Number(values.credits) }),
+          ...(values.sms && { dailySms: Number(values.sms) }),
+          ...(values.emails && { dailyEmails: Number(values.emails) }),
+        }
+        if (!Object.keys(set).length) throw new Error(usage)
+        const [plan] = await db.update(schema.plansCatalog).set(set).where(eq(schema.plansCatalog.key, need())).returning()
+        if (!plan) throw new Error(`There is no plan called "${need()}"`)
+        return plan
+      },
       'invite:create': async () => {
         const days = Number(values.days ?? 14)
         if (days !== 14 && days !== 30) throw new Error('An invite lasts 14 or 30 days')
@@ -137,7 +228,6 @@ async function main() {
         const [type, value] = rest
         if (!value || (type !== 'CNAME' && type !== 'A')) throw new Error(usage)
         if (config.DNS_DRIVER !== 'fake') throw new Error('dns:fake only works with the fake DNS driver')
-        const log = { warn: console.warn, error: console.error } as never
         await createDomainService({ db, config, apps, log }).fakeRecord(need().toLowerCase(), type, value.toLowerCase())
         return { host: need().toLowerCase(), type, value: value.toLowerCase() }
       },

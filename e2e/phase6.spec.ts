@@ -3,13 +3,13 @@ import { appendFileSync, cpSync, mkdtempSync, readFileSync, rmSync, writeFileSyn
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test, type Page } from '@playwright/test'
-import { lastMail, newPage, ops, signIn } from './helpers'
+import { asForm, lastMail, newPage, ops, payfastNotification, signIn } from './helpers'
 
 /**
  * Phase 6: the salon app goes through review and is live at its own address. A change is
- * published and rolled back in one action. A change Live's data cannot take is blocked with a
- * plain reason, and a version that would drop a table is refused outright. An idle app sleeps
- * and wakes on the next request.
+ * published and rolled back in one action. If a new version doesn't fit the data already in
+ * Live, publishing stops and says why in plain words. A version that deletes a table is never
+ * accepted. An idle app sleeps and wakes on the next request.
  * Along the way: the reviewer asks for changes and the owner answers, a domain is connected
  * and made the primary address, a domain is bought, pausing shows the "taking a break" page,
  * and deleting takes the app offline.
@@ -119,6 +119,13 @@ test('the salon is built and put in Test', async () => {
 
   appId = ops<{ id: string }>('app:create', SLUG, '--name', 'Lerato Bookings', '--workspace', OWNER).id
   expect(JSON.parse(deploy(`${repo}${APP}/.bundle`).stdout)).toMatchObject({ version: 1 })
+
+  // The salon takes deposits, so Publish will not go ahead without the business's live PayFast keys.
+  const saved = await owner.request.put(`/api/apps/${appId}/dashboard/payments/keys?env=live`, {
+    headers: origin(),
+    data: { merchantId: '10000100', merchantKey: '46f0cd694581a', passphrase: 'jt7NOE43FZPn' },
+  })
+  expect(saved.status()).toBe(200)
 })
 
 test('the first publish waits for review, and the reviewer can ask for changes', async ({ request }) => {
@@ -279,7 +286,7 @@ test('a change is published and rolled back in one action', async ({ request }) 
   await expect(owner.getByRole('button', { name: /Roll back/ })).toHaveCount(0)
 })
 
-test('a change Live’s data cannot take is blocked with a plain reason', async ({ request }) => {
+test('a version that doesn’t fit Live’s data is stopped with a plain reason',async ({ request }) => {
   test.setTimeout(8 * MINUTE)
   // Live's customers have put the same number on the waiting list twice. Test has no such rows.
   liveSql(`insert into waitlist (phone) values ('0825550142'), ('0825550142')`)
@@ -367,7 +374,17 @@ test('a domain is connected, made the primary address, and another is bought', a
   await offer.getByRole('button', { name: 'Add' }).click()
   await expect(panel().getByText(`${BOUGHT} · 1 year`)).toBeVisible()
   await expect(panel().getByText('Total')).toBeVisible()
-  await panel().getByRole('button', { name: 'Buy and connect' }).click()
+  // The workspace has no card saved, so buying sends the owner to PayFast's page to pay. The
+  // page is kept from loading here: PayFast cannot call back into this machine anyway.
+  await owner.route('**/api/billing/pay/*', (route) => route.fulfill({ status: 200, contentType: 'text/html', body: 'On the way to PayFast' }))
+  const [pay] = await Promise.all([owner.waitForRequest(/\/api\/billing\/pay\//), panel().getByRole('button', { name: 'Buy and connect' }).click()])
+  await owner.unroute('**/api/billing/pay/*')
+  const invoiceId = pay.url().split('/').at(-1)!
+  // Nothing is registered until PayFast says the money moved.
+  const unpaid = await getJson<{ domain: string; available: boolean }[]>(`/apps/${appId}/domains/search?q=lerato${tail}`)
+  expect(unpaid.find((o) => o.domain === BOUGHT)).toMatchObject({ available: true })
+  expect((await request.post('/api/hooks/payfast', { headers: asForm, data: payfastNotification(invoiceId, '99.00', [['token', `tok-${run}`]]) })).status()).toBe(200)
+  await dashboard('domain')
   await expect(addresses.getByRole('row', { name: new RegExp(`^${BOUGHT.replaceAll('.', '\\.')}`) })).toContainText('Live and secure', { timeout: 3 * MINUTE })
   await expect(addresses.getByRole('row', { name: new RegExp(`^www\\.${BOUGHT.replaceAll('.', '\\.')}`) })).toContainText('Live and secure')
   // It is taken now, for anyone who searches again.

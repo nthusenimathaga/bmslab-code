@@ -92,15 +92,13 @@ export function namespaceResources(appId: string, platformNamespace: string): Re
       spec: {
         podSelector: {},
         policyTypes: ['Ingress', 'Egress'],
-        // In: only the edge.
+        // In: the edge, and the gateway, which tells the app about confirmed payments and replies.
         ingress: [
           {
-            from: [
-              {
-                namespaceSelector: { matchLabels: { 'kubernetes.io/metadata.name': platformNamespace } },
-                podSelector: { matchLabels: { app: 'caddy' } },
-              },
-            ],
+            from: ['caddy', 'gateway'].map((app) => ({
+              namespaceSelector: { matchLabels: { 'kubernetes.io/metadata.name': platformNamespace } },
+              podSelector: { matchLabels: { app } },
+            })),
             ports: [{ protocol: 'TCP', port: APP_PORT }],
           },
         ],

@@ -12,7 +12,7 @@ You are trusted to write good code. This is only what you could not work out for
 - **Where you write.** `apps/web`, `apps/server`, `packages/schema`, `packages/shared`, `tests`. Everything else is locked and is laid over the app again at every build, so a change there is lost.
 - **The manifest** changes only through `set_manifest`, whole each time. Its schema is `packages/sdk/src/manifest.ts`. Declare what the app uses; turn on only what the owner asked for.
 - **Screens come from `@app/ui`.** Read `packages/ui/src` for what exists and `packages/ui/eslint` for the rules the lint enforces. If the kit lacks something, compose what it has; do not write a new primitive.
-- **The outside world is `@bmslab/sdk`.** Database, sign-in, email, SMS, files and payments. Read `packages/sdk/src`. The server has no other way out, and no secrets: the platform holds every key.
+- **The outside world is `@bmslab/sdk`.** Database, sign-in, email, SMS, files, payments and outside APIs. Read `packages/sdk/src`. The server has no other way out, and no secrets: the platform holds every key.
 - **Packages.** Only the ones the Dependencies check allows. Build what is missing rather than reach for a library.
 - **The nine checks decide** whether your work becomes a version: typecheck, lint and UI rules, dependencies, secret scan, schema guard, manifest, tests, build, boot. `run_checks` runs them. A lint-disable comment does nothing.
 
@@ -24,5 +24,8 @@ You are trusted to write good code. This is only what you could not work out for
 - A page's top-level element must be one of the kit's shells. Wrap inside it, not around it.
 - `tests/` and `apps/web` can import only what their own `package.json` lists. Share types and validation through `packages/shared`.
 - The owner's dashboard shows what the server records with the SDK's `record(type, text)`: one plain line for each thing the owner would want to know happened. Nothing private goes in the text.
+- A payment is paid when `payments.onPayment` says so, and not before: being sent back to the return page proves nothing. The platform may tell the app twice.
+- An outside API is a connector in the manifest, called with `connector(name).fetch`. A key it needs is a key slot: declare it, write `{{NAME}}` where the value goes, and the owner adds it on their dashboard. Never ask for a key in chat or put one in code.
+- A message is marketing when it promotes rather than serves something the person asked for. Mark it `marketing: true`, declare the capability and record each person's agreement with `consent.record` first; the platform refuses the rest.
 - There is no scheduler. Work that must happen later is a sweep the server runs on a timer, written so that two copies of the app never do the same piece twice.
 - `scaffold_table` writes the owner's list, add, edit and delete for a table already in the schema. Use it for plain data screens and spend your effort on what is particular to this business.

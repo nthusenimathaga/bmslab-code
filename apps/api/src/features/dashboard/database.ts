@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto'
 import type { AppUser, AppUsers, DataColumn, DataRows, DataTables, RowValues } from '@bms/shared/dashboard'
 import { maskPhone } from '@bms/shared/dashboard'
 import pg from 'pg'
@@ -189,6 +190,27 @@ export async function listUsers(db: pg.Client, role: string, search: string): Pr
       }),
     ),
   }
+}
+
+/**
+ * Add a person to the app before they have signed in, with the role they will have when they
+ * do. Someone invited by phone number has a placeholder for an email address, as the app's own
+ * sign-in gives anyone who signs in by SMS.
+ */
+export async function inviteUser(db: pg.Client, person: { name: string; email: string | null; phone: string | null; role: string }) {
+  await db
+    .query('insert into auth_users (name, email, phone_number, phone_number_verified, role) values ($1, $2, $3, $4, $5)', [
+      person.name,
+      person.email ?? `${randomUUID()}${NO_EMAIL}`,
+      person.phone,
+      person.phone ? false : null,
+      person.role,
+    ])
+    .catch((err: unknown) => {
+      if ((err as { code?: string }).code === '23505') throw refuse(409, 'exists', 'Someone with that phone number or email address is already on the list.')
+      if (noSuchTable(err)) throw refuse(409, 'no_sign_in', 'This app has no sign-in yet.')
+      throw err
+    })
 }
 
 /** Change a person's role, or block them. Blocking also signs them out everywhere. */

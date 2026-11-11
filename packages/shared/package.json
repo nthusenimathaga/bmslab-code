@@ -4,8 +4,10 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
+    "./account": "./src/account.ts",
     "./brief": "./src/brief.ts",
     "./dashboard": "./src/dashboard.ts",
+    "./limits": "./src/limits.ts",
     "./publish": "./src/publish.ts",
     "./studio": "./src/studio.ts",
     "./workspace": "./src/workspace.ts"

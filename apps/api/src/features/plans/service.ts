@@ -8,6 +8,7 @@ import type { BriefAgent } from '../briefs/agent'
 import { checkBrief, type SafetyHit } from '../briefs/safety'
 import { findApp, latestBrief, latestPlan } from '../briefs/service'
 import type { RunService } from '../builds/service'
+import { requireBuilding } from '../billing/service'
 import { balance } from '../credits/service'
 import { buildPlan, toggleProblem } from './planner'
 
@@ -126,6 +127,7 @@ export function createPlanService(deps: { db: Db; agent: BriefAgent; apps: AppSe
       if (!plan) throw refuse(404, 'no_plan', 'This app has no plan yet.')
       if (plan.status === 'approved') return view(found.id, viewer.workspace.id)
 
+      await requireBuilding(db, viewer.workspace.id)
       const current = await view(found.id, viewer.workspace.id)
       if (current.total > current.balance) {
         throw refuse(

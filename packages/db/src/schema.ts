@@ -43,6 +43,11 @@ export const plansCatalog = pgTable('plans_catalog', {
   key: text('key').primaryKey(),
   name: text('name').notNull(),
   monthlyCredits: integer('monthly_credits').notNull(),
+  /** What the plan costs each month, in cents. */
+  priceCents: integer('price_cents').notNull().default(0),
+  /** How many texts and emails each app may send in a day. */
+  dailySms: integer('daily_sms').notNull().default(100),
+  dailyEmails: integer('daily_emails').notNull().default(200),
 })
 
 /** One business. It owns the apps, the credits and the team. */
@@ -187,6 +192,53 @@ export const platformMessages = pgTable(
 )
 
 // ---------------------------------------------------------------------------------------
+// Help
+
+export const ticketTopics = ['build', 'payments', 'domain', 'billing', 'other'] as const
+export type TicketTopic = (typeof ticketTopics)[number]
+
+/** A request for help from a person at BMS Lab. Replies are kept with it and emailed. */
+export const tickets = pgTable(
+  'tickets',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    workspaceId: uuid('workspace_id')
+      .notNull()
+      .references(() => workspaces.id, { onDelete: 'cascade' }),
+    userId: uuid('user_id').references(() => users.id, { onDelete: 'set null' }),
+    topic: text('topic', { enum: ticketTopics }).notNull(),
+    /** What it is about, where the owner said: an app, a failed build, a domain. */
+    appId: text('app_id'),
+    runId: uuid('run_id'),
+    domain: text('domain'),
+    /** open: waiting for the team. answered: the team replied. closed: over. */
+    status: text('status', { enum: ['open', 'answered', 'closed'] })
+      .notNull()
+      .default('open'),
+    /** Until when the owner lets the team open the app in Test to look. Empty when they did not. */
+    accessUntil: at('access_until'),
+    createdAt: createdAt(),
+    updatedAt: at('updated_at').notNull().defaultNow(),
+  },
+  (t) => [index('tickets_workspace_idx').on(t.workspaceId, t.createdAt), index('tickets_status_idx').on(t.status, t.updatedAt)],
+)
+
+export const ticketMessages = pgTable(
+  'ticket_messages',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    ticketId: uuid('ticket_id')
+      .notNull()
+      .references(() => tickets.id, { onDelete: 'cascade' }),
+    from: text('from', { enum: ['owner', 'team'] }).notNull(),
+    name: text('name').notNull(),
+    text: text('text').notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [index('ticket_messages_ticket_idx').on(t.ticketId, t.createdAt)],
+)
+
+// ---------------------------------------------------------------------------------------
 // Apps
 
 /**
@@ -209,6 +261,13 @@ export const apps = pgTable(
     primaryHost: text('primary_host'),
     /** Set when the owner deleted the app. It is offline from then on, and purged 30 days later. */
     deletedAt: at('deleted_at'),
+    /**
+     * The kill switch. Set when BMS Lab, or the gateway itself after too many bounces or
+     * complaints, stopped what the app sends: no email, no SMS, no payments, no outside calls.
+     */
+    stoppedAt: at('stopped_at'),
+    /** Why, in words the owner is shown. */
+    stoppedReason: text('stopped_reason'),
     /**
      * The run that is building this app now. Claimed in one update that only succeeds while it
      * is empty, so two runs can never work on the same app at once.
@@ -312,6 +371,8 @@ export const domains = pgTable(
     bought: boolean('bought').notNull().default(false),
     priceCents: integer('price_cents'),
     expiresAt: at('expires_at'),
+    /** When the owner was last told this domain needs them: its record is still missing, or it is about to run out. */
+    nudgedAt: at('nudged_at'),
     createdBy: uuid('created_by').references(() => users.id, { onDelete: 'set null' }),
     createdAt: createdAt(),
   },
@@ -416,6 +477,83 @@ export const secrets = pgTable(
   (t) => [primaryKey({ columns: [t.appId, t.env, t.name] })],
 )
 
+/**
+ * A person who told an app to stop writing to them: STOP by SMS, the unsubscribe link in an
+ * email, or the app's own opt-out. A bounced or complained-about address is kept here too.
+ * A text to an opted-out number is never sent; an opted-out address gets no marketing mail.
+ */
+export const optOuts = pgTable(
+  'opt_outs',
+  {
+    appId: text('app_id')
+      .notNull()
+      .references(() => apps.id, { onDelete: 'cascade' }),
+    /** A phone number (E.164) or a lowercase email address. */
+    contact: text('contact').notNull(),
+    source: text('source', { enum: ['stop', 'unsubscribe', 'bounce', 'complaint', 'app'] }).notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [primaryKey({ columns: [t.appId, t.contact] })],
+)
+
+/** A person's agreement to receive an app's marketing: when they gave it and how. No marketing goes to anyone without one. */
+export const consents = pgTable(
+  'consents',
+  {
+    appId: text('app_id')
+      .notNull()
+      .references(() => apps.id, { onDelete: 'cascade' }),
+    contact: text('contact').notNull(),
+    /** How they agreed, in the app's words, such as "Ticked the box at sign-up". */
+    how: text('how').notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [primaryKey({ columns: [t.appId, t.contact] })],
+)
+
+/**
+ * A payment an app asked for, through the business's own provider account. It starts as
+ * waiting when the payer is sent to the provider's page, and changes only when the provider's
+ * own signed notification says so.
+ */
+export const payments = pgTable(
+  'payments',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    appId: text('app_id')
+      .notNull()
+      .references(() => apps.id, { onDelete: 'cascade' }),
+    env: text('env', { enum: environments }).notNull(),
+    provider: text('provider').notNull(),
+    /** The app's own name for what is being paid, such as a booking's id. */
+    reference: text('reference').notNull(),
+    description: text('description').notNull(),
+    amountCents: integer('amount_cents').notNull(),
+    status: text('status', { enum: ['waiting', 'paid', 'cancelled', 'failed'] })
+      .notNull()
+      .default('waiting'),
+    /** The provider's own id for the payment. Unique, so a notification played twice counts once. */
+    providerRef: text('provider_ref').unique(),
+    /** Who paid, as the provider reported it. */
+    payer: text('payer'),
+    createdAt: createdAt(),
+    paidAt: at('paid_at'),
+    /** When the app was told. Empty while it has not answered; the gateway keeps trying. */
+    deliveredAt: at('delivered_at'),
+    attempts: integer('attempts').notNull().default(0),
+  },
+  (t) => [index('payments_app_idx').on(t.appId, t.env, t.createdAt)],
+)
+
+/**
+ * sent: handed to the provider. delivered, bounced, complained: what the provider reported afterwards.
+ * queued: waiting its turn under the hourly email cap. failed: the provider refused it.
+ * dropped: a Test message to someone who is neither on the team nor a tester. It was not sent.
+ * refused: a limit stopped it (the daily limit, an opt-out, no consent, marketing hours); detail says which.
+ */
+export const messageStates = ['sent', 'delivered', 'bounced', 'complained', 'queued', 'failed', 'dropped', 'refused'] as const
+export type MessageState = (typeof messageStates)[number]
+
 /** Every email and SMS an app asked the gateway to send, whatever happened to it. */
 export const messageLog = pgTable(
   'message_log',
@@ -431,12 +569,20 @@ export const messageLog = pgTable(
     body: text('body').notNull(),
     /** The driver that handled it, such as fake, resend or bulksms. */
     driver: text('driver').notNull(),
-    /** dropped: a Test message to someone who is neither on the team nor a tester. It was not sent. */
-    status: text('status', { enum: ['sent', 'failed', 'dropped'] }).notNull(),
+    status: text('status', { enum: messageStates }).notNull(),
+    /** Why it was refused or failed, in plain words. */
+    detail: text('detail'),
+    marketing: boolean('marketing').notNull().default(false),
     providerId: text('provider_id'),
+    /** A queued email as it will be handed to the driver. Cleared once it is sent. */
+    payload: jsonb('payload'),
     createdAt: createdAt(),
   },
-  (t) => [index('message_log_app_idx').on(t.appId, t.env, t.createdAt)],
+  (t) => [
+    index('message_log_app_idx').on(t.appId, t.env, t.createdAt),
+    index('message_log_provider_idx').on(t.providerId),
+    index('message_log_status_idx').on(t.status, t.createdAt),
+  ],
 )
 
 // ---------------------------------------------------------------------------------------
@@ -571,6 +717,8 @@ export const runs = pgTable(
     restores: integer('restores'),
     /** The agent session this run started or carried on. */
     sessionId: uuid('session_id'),
+    /** The model the request router chose for this run. Empty means the default for its mode. */
+    model: text('model'),
     /** A file the owner attached, and the part of the preview they pointed at. */
     context: jsonb('context').$type<RunContext>().notNull().default({}),
     status: text('status', { enum: runStates }).notNull().default('queued'),
@@ -766,6 +914,68 @@ export const creditLedger = pgTable(
     uniqueIndex('credit_ledger_allowance_idx')
       .on(t.workspaceId, t.period)
       .where(sql`${t.kind} = 'allowance'`),
+  ],
+)
+
+/**
+ * How a workspace pays BMS Lab: the saved card, as PayFast's token for it, and where its
+ * monthly plan stands. There is a row once the workspace has paid for something.
+ */
+export const billing = pgTable('billing', {
+  workspaceId: uuid('workspace_id')
+    .primaryKey()
+    .references(() => workspaces.id, { onDelete: 'cascade' }),
+  /** PayFast's token for the saved card, encrypted. BMS Lab never sees the card's number. */
+  cardToken: text('card_token'),
+  /** When a monthly charge first failed. Building pauses a week later, until a charge goes through. */
+  failedAt: at('failed_at'),
+  /** When the owner was last reminded about that failed charge. */
+  remindedAt: at('reminded_at'),
+  /** The month (YYYY-MM) in which the owner was told their credits are running low, so they are told once. */
+  lowCreditsTold: text('low_credits_told'),
+  updatedAt: at('updated_at').notNull().defaultNow(),
+})
+
+export const invoiceKinds = ['plan', 'topup', 'domain'] as const
+
+/**
+ * Everything a workspace was asked to pay BMS Lab for. It is made before the card is charged
+ * and marked paid only when PayFast says the money moved; what was bought follows from that.
+ */
+export const invoices = pgTable(
+  'invoices',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    /** The number printed on the invoice. */
+    number: integer('number').notNull().generatedAlwaysAsIdentity({ startWith: 1001 }),
+    workspaceId: uuid('workspace_id')
+      .notNull()
+      .references(() => workspaces.id, { onDelete: 'cascade' }),
+    kind: text('kind', { enum: invoiceKinds }).notNull(),
+    description: text('description').notNull(),
+    amountCents: integer('amount_cents').notNull(),
+    /** The month (YYYY-MM) a plan invoice is for. */
+    period: text('period'),
+    /** Credits a top-up adds once it is paid. */
+    credits: integer('credits'),
+    /** The domain a domain invoice pays for, and the app it belongs to. */
+    domain: text('domain'),
+    appId: text('app_id'),
+    status: text('status', { enum: ['pending', 'paid', 'failed'] })
+      .notNull()
+      .default('pending'),
+    /** PayFast's own id for the payment. */
+    providerRef: text('provider_ref'),
+    createdBy: uuid('created_by').references(() => users.id, { onDelete: 'set null' }),
+    createdAt: createdAt(),
+    paidAt: at('paid_at'),
+  },
+  (t) => [
+    index('invoices_workspace_idx').on(t.workspaceId, t.createdAt),
+    // One plan invoice per workspace per month, however often the charge job runs.
+    uniqueIndex('invoices_plan_idx')
+      .on(t.workspaceId, t.period)
+      .where(sql`${t.kind} = 'plan'`),
   ],
 )
 

@@ -67,8 +67,14 @@ export type MessageEntry = {
   channel: 'email' | 'sms'
   to: string
   text: string
-  /** dropped: a Test message to someone who is not a tester. It was not sent. */
-  status: 'sent' | 'failed' | 'dropped'
+  /**
+   * sent: handed to the network. delivered, bounced, complained: what it reported afterwards.
+   * queued: waiting its turn. dropped: a Test message to someone who is not a tester.
+   * refused: a limit stopped it, and detail says which.
+   */
+  status: 'sent' | 'delivered' | 'bounced' | 'complained' | 'queued' | 'failed' | 'dropped' | 'refused'
+  /** Why it was refused or failed, in plain words. */
+  detail: string | null
   at: string
 }
 
@@ -77,15 +83,37 @@ export type Messages = {
   smsPrefix: string
   emailFrom: string
   today: { sms: number; email: number }
+  /** How many of each the plan allows in a day. */
+  limit: { sms: number; email: number }
+  /** Why the app may send nothing, when BMS Lab has stopped it. */
+  stopped: string | null
   log: MessageEntry[]
   /** Who may receive Test messages, beside the team. */
   testers: string[]
 }
 
+/** One environment's PayFast keys, as the page may show them: never the key or the passphrase themselves. */
+export type PaymentKeys = { merchantId: string; verifiedAt: string } | null
+
+export type PaymentEntry = {
+  id: string
+  /** What was paid for, in the app's words. */
+  description: string
+  payer: string | null
+  amountCents: number
+  status: 'waiting' | 'paid' | 'cancelled' | 'failed'
+  at: string
+}
+
 export type Payments = {
   /** Whether the app takes payments at all. */
   used: boolean
-  providers: { name: string; connected: boolean }[]
+  providers: { name: string; connected: boolean; available: boolean }[]
+  /** The business's own PayFast keys. Test keys are PayFast sandbox keys; Live keys take real money. */
+  keys: { test: PaymentKeys; live: PaymentKeys }
+  /** The newest payments in the environment being looked at. */
+  recent: PaymentEntry[]
+  canManage: boolean
 }
 
 export type KeySlot = {

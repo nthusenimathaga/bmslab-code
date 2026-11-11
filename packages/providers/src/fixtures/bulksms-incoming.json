@@ -1,0 +1,22 @@
+[
+  {
+    "id": "3219874561",
+    "type": "RECEIVED",
+    "from": "27825550142",
+    "to": "27871234567",
+    "body": "STOP",
+    "encoding": "TEXT",
+    "protocolId": 0,
+    "messageClass": 0,
+    "relatedSentMessageId": "3219870001",
+    "submission": {
+      "id": "2-00000000000522347211",
+      "date": "2026-11-11T14:05:00Z"
+    },
+    "status": {
+      "id": "DELIVERED.null",
+      "type": "DELIVERED",
+      "subtype": null
+    }
+  }
+]

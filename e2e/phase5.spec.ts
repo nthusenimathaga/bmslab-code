@@ -260,7 +260,9 @@ test('the dashboard shows the app’s Test data, and Test can be changed', async
   await panel().getByRole('link', { name: 'Domain' }).click()
   await expect(panel().getByRole('row', { name: new RegExp(`^${SLUG}\\.apps\\.localhost`) })).toContainText('Live and secure')
   await panel().getByRole('link', { name: 'Payments' }).click()
-  await expect(panel().getByText('This app does not take payments.')).toBeVisible()
+  // The salon takes deposits through the business's own PayFast account.
+  await expect(panel().getByRole('heading', { name: 'PayFast keys' })).toBeVisible()
+  await expect(panel().getByText('No payments yet.')).toBeVisible()
 })
 
 test('Live shows the same app with its own data, to look at and not to change', async () => {

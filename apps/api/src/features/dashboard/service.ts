@@ -17,11 +17,13 @@ import {
   type LogEntry,
   type Messages,
   type Overview,
+  type PaymentKeys,
   type Payments,
   type RowValues,
   type Settings,
 } from '@bms/shared/dashboard'
-import { and, desc, eq, sql } from 'drizzle-orm'
+import { payfastApi, payfastKeysLookRight, type PayfastKeys } from '@bms/providers'
+import { and, desc, eq, inArray, sql } from 'drizzle-orm'
 import type { FastifyBaseLogger } from 'fastify'
 import { parsePhoneNumberFromString } from 'libphonenumber-js'
 import { z } from 'zod'
@@ -30,7 +32,8 @@ import { refuse, type Member } from '../../core/http'
 import { zipWriter } from '../../core/zip'
 import { BUCKET_BYTES, PURGE_DAYS, type AppService } from '../apps/service'
 import { findApp } from '../briefs/service'
-import { addRow, changeRow, changeUser, figure, listTables, listUsers, readRows, series, tableCsv, withDatabase } from './database'
+import type { RunService } from '../builds/service'
+import { addRow, changeRow, changeUser, figure, inviteUser, listTables, listUsers, readRows, series, tableCsv, withDatabase } from './database'
 import type { Logs, LogType } from './logs'
 
 /**
@@ -42,7 +45,9 @@ import type { Logs, LogType } from './logs'
 
 const EXPORT_HOURS = 24
 const HOUR = 60 * 60 * 1000
+/** PayFast is the first provider. The others are shown so owners know they are coming. */
 const providers = ['PayFast', 'Yoco', 'Paystack']
+const PAYFAST = 'payfast'
 /** The sign-in tables an export leaves out: they hold password hashes, sessions and one-time codes. */
 const SECRET_TABLES = ['auth_sessions', 'auth_accounts', 'auth_verifications', 'auth_rate_limits']
 
@@ -76,7 +81,7 @@ const viewOnly = (err: unknown): never => {
   throw err
 }
 
-export function createDashboard(deps: { db: Db; apps: AppService; logs: Logs; config: AppsConfig; storage: S3Client; log: FastifyBaseLogger }) {
+export function createDashboard(deps: { db: Db; apps: AppService; runs: RunService; logs: Logs; config: AppsConfig & { PAYFAST_ONLINE: boolean }; storage: S3Client; log: FastifyBaseLogger }) {
   const { db, apps, logs, config } = deps
 
   /**
@@ -217,6 +222,23 @@ export function createDashboard(deps: { db: Db; apps: AppService; logs: Logs; co
       await withDatabase(await at.database(), (database) => changeUser(database, userId, change))
     },
 
+    /**
+     * Add someone to the app with a role, and send them its address. The message goes out as
+     * the app's own, through the gateway, so in Test it reaches only the team and testers.
+     */
+    async inviteUser(viewer: Member, appId: string, env: Env, person: { name: string; contact: string; role: string }) {
+      const at = await open(viewer, appId, env, 'users', 'invite')
+      const contact = testerContact(person.contact)
+      const byEmail = contact.includes('@')
+      await withDatabase(await at.database(), (database) => inviteUser(database, { name: person.name, email: byEmail ? contact : null, phone: byEmail ? null : contact, role: person.role }))
+      const business = at.app.businessName ?? at.app.name
+      const url = env === 'live' ? await apps.primaryUrl(at.app) : apps.previewUrl(at.app.slug)
+      const sent = byEmail
+        ? await apps.asApp(at.app.id, env, '/v1/email', { to: contact, subject: `You have been added to ${business}`, text: `Hello ${person.name},\n\nYou have been added to ${business} as ${person.role}. Sign in with this email address:\n${url}` })
+        : await apps.asApp(at.app.id, env, '/v1/sms', { to: contact, text: `You have been added as ${person.role}. Sign in with this number: ${url}` })
+      return { sent: sent.ok, reason: sent.ok ? null : (sent.body?.message ?? 'The invitation could not be sent.') }
+    },
+
     async files(viewer: Member, appId: string, env: Env): Promise<Files> {
       const at = await open(viewer, appId, env, 'files')
       const bucket = await apps.bucket(at.app.id, env)
@@ -261,19 +283,23 @@ export function createDashboard(deps: { db: Db; apps: AppService; logs: Logs; co
       const today = await db
         .select({ channel: schema.messageLog.channel, n: sql<number>`count(*)::int` })
         .from(schema.messageLog)
-        .where(and(inEnv, eq(schema.messageLog.status, 'sent'), sql`${schema.messageLog.createdAt} >= date_trunc('day', now() at time zone 'Africa/Johannesburg') at time zone 'Africa/Johannesburg'`))
+        .where(and(inEnv, inArray(schema.messageLog.status, ['sent', 'delivered', 'bounced', 'complained', 'queued']), sql`${schema.messageLog.createdAt} >= date_trunc('day', now() at time zone 'Africa/Johannesburg') at time zone 'Africa/Johannesburg'`))
         .groupBy(schema.messageLog.channel)
       const testers = await db.select({ contact: schema.testers.contact }).from(schema.testers).where(eq(schema.testers.appId, at.app.id)).orderBy(schema.testers.createdAt)
+      const [plan] = await db.select().from(schema.plansCatalog).where(eq(schema.plansCatalog.key, viewer.workspace.plan)).limit(1)
       return {
         smsPrefix: `${at.app.businessName ?? at.app.name}:`,
         emailFrom: `${at.app.slug}@${config.MAIL_DOMAIN}`,
         today: { sms: today.find((t) => t.channel === 'sms')?.n ?? 0, email: today.find((t) => t.channel === 'email')?.n ?? 0 },
+        limit: { sms: plan?.dailySms ?? 0, email: plan?.dailyEmails ?? 0 },
+        stopped: at.app.stoppedAt ? (at.app.stoppedReason ?? 'BMS Lab has stopped this app from sending.') : null,
         log: log.map((m) => ({
           id: m.id,
           channel: m.channel,
           to: m.channel === 'sms' ? maskPhone(m.recipient) : m.recipient,
           text: m.channel === 'email' ? (m.subject ?? '') : m.body,
           status: m.status,
+          detail: m.detail,
           at: m.createdAt.toISOString(),
         })),
         testers: testers.map((t) => t.contact),
@@ -290,10 +316,54 @@ export function createDashboard(deps: { db: Db; apps: AppService; logs: Logs; co
       await db.delete(schema.testers).where(and(eq(schema.testers.appId, app.id), eq(schema.testers.contact, contact)))
     },
 
-    async payments(viewer: Member, appId: string): Promise<Payments> {
+    /** The business's own payment keys, and the newest payments of the environment being looked at. */
+    async payments(viewer: Member, appId: string, env: Env): Promise<Payments> {
       const app = await findApp(db, viewer, appId)
-      const manifest = (await apps.running(app.id, 'test'))?.manifest
-      return { used: Boolean(manifest?.capabilities.includes('payments')), providers: providers.map((name) => ({ name, connected: false })) }
+      const manifest = ((await apps.running(app.id, 'test')) ?? (await apps.running(app.id, 'live')))?.manifest
+      const shown = async (of: Env): Promise<PaymentKeys> => {
+        const keys = await apps.paymentKeys<PayfastKeys>(app.id, of, PAYFAST)
+        return keys && { merchantId: keys.merchantId, verifiedAt: keys.verifiedAt }
+      }
+      const keys = app.slug ? { test: await shown('test'), live: await shown('live') } : { test: null, live: null }
+      if (env === 'live' && app.slug) await db.insert(schema.liveReadLog).values({ appId: app.id, userId: viewer.user.id, section: 'payments' })
+      const recent = await db
+        .select()
+        .from(schema.payments)
+        .where(and(eq(schema.payments.appId, app.id), eq(schema.payments.env, env)))
+        .orderBy(desc(schema.payments.createdAt))
+        .limit(50)
+      return {
+        used: Boolean(manifest?.capabilities.includes('payments')),
+        providers: providers.map((name) => ({ name, available: name === 'PayFast', connected: name === 'PayFast' && Boolean(keys[env]) })),
+        keys,
+        recent: recent.map((p) => ({ id: p.id, description: p.description, payer: p.payer, amountCents: p.amountCents, status: p.status, at: (p.paidAt ?? p.createdAt).toISOString() })),
+        canManage: viewer.role !== 'viewer',
+      }
+    },
+
+    /**
+     * "Save and verify": the keys are kept only if PayFast accepts them. A Test version uses
+     * PayFast's sandbox, so its keys are checked there; Live keys are checked against PayFast itself.
+     */
+    async savePaymentKeys(viewer: Member, appId: string, env: Env, keys: PayfastKeys) {
+      const app = await findApp(db, viewer, appId)
+      if (!app.slug) throw refuse(409, 'not_built', 'Keys can be added once the first step of your app is built.')
+      const accepted = config.PAYFAST_ONLINE
+        ? await payfastApi(keys, env === 'test')
+            .ping()
+            .catch(() => {
+              throw refuse(503, 'provider_unreachable', 'We could not reach PayFast to check those keys. Try again in a minute.')
+            })
+        : payfastKeysLookRight(keys)
+      if (!accepted) {
+        throw refuse(400, 'not_verified', `PayFast did not accept that merchant ID and passphrase. Check them in your PayFast ${env === 'test' ? 'sandbox' : 'account'} under Settings, then try again.`)
+      }
+      await apps.setPaymentKeys(app.id, env, PAYFAST, { ...keys, verifiedAt: new Date().toISOString() })
+    },
+
+    async removePaymentKeys(viewer: Member, appId: string, env: Env) {
+      const app = await findApp(db, viewer, appId)
+      await apps.setPaymentKeys(app.id, env, PAYFAST, null)
     },
 
     /** What the app talks to, and the keys its builder asked the owner for. Each environment keeps its own values. */
@@ -313,7 +383,7 @@ export function createDashboard(deps: { db: Db; apps: AppService; logs: Logs; co
           ...(uses('sms') ? [{ name: 'SMS', status: 'Active', ok: true, section: 'messages' as const }] : []),
           ...(uses('email') ? [{ name: 'Email', status: 'Active', ok: true, section: 'messages' as const }] : []),
           ...(uses('storage') ? [{ name: 'Files', status: 'Active', ok: true, section: 'files' as const }] : []),
-          ...(uses('payments') ? [{ name: 'Payments', status: 'Not connected', ok: false, section: 'payments' as const }] : []),
+          ...(uses('payments') ? [{ name: 'Payments', ...((await apps.paymentKeys(app.id, env, PAYFAST)) ? { status: 'PayFast connected', ok: true } : { status: 'Not connected', ok: false }), section: 'payments' as const }] : []),
         ],
         keys,
       }
@@ -325,6 +395,8 @@ export function createDashboard(deps: { db: Db; apps: AppService; logs: Logs; co
       const manifest = ((await apps.running(app.id, 'test')) ?? (await apps.running(app.id, 'live')))?.manifest
       if (!manifest?.keySlots.some((slot) => slot.name === name)) throw refuse(404, 'not_found', 'This app has no key by that name.')
       await apps.setOwnerKey(app.id, env, name, value)
+      // The first build may have been waiting for this key.
+      if (env === 'test' && value !== null) await deps.runs.keysAdded(app.id).catch((err: unknown) => deps.log.error(err))
     },
 
     async logs(viewer: Member, appId: string, env: Env, options: { type?: LogType; search?: string; limit: number }): Promise<LogEntry[]> {

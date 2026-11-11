@@ -1,5 +1,5 @@
 import type { AppUser, AppUsers } from '@bms/shared/dashboard'
-import { useState } from 'react'
+import { useState, type FormEvent } from 'react'
 import { Icon } from '../../../components/Icon'
 import { Problem } from '../../../components/Problem'
 import { api } from '../../../lib/api'
@@ -16,6 +16,8 @@ export function Users({ appId, env, canChange }: SectionProps) {
   const path = `/apps/${appId}/dashboard/users`
   const { data, refusal, reload } = useLoad<AppUsers>(`${path}?env=${env}&role=${encodeURIComponent(role)}&q=${encodeURIComponent(search)}`)
   const action = useAction()
+  const [inviting, setInviting] = useState(false)
+  const [notice, setNotice] = useState<string | null>(null)
 
   const change = (user: AppUser, body: { role?: string; blocked?: boolean }) =>
     action.run(async () => {
@@ -25,8 +27,32 @@ export function Users({ appId, env, canChange }: SectionProps) {
 
   return (
     <>
-      <Head title="Users" env={env} />
+      <Head title="Users" env={env}>
+        {canChange && data && (
+          <button className="b bp" onClick={() => (setInviting(true), setNotice(null))}>
+            <Icon name="plus" size={14} stroke={2} />
+            Invite user
+          </button>
+        )}
+      </Head>
       <p className="lead">People who sign in to your app. Not your BMS Lab team.</p>
+      {inviting && data && (
+        <InviteUser
+          path={`${path}?env=${env}`}
+          roles={data.roles.map((r) => r.role)}
+          onClose={() => setInviting(false)}
+          onDone={async (message) => {
+            setInviting(false)
+            setNotice(message)
+            await reload()
+          }}
+        />
+      )}
+      {notice && (
+        <p className="note note-ok" role="status" style={{ marginTop: 12 }}>
+          {notice}
+        </p>
+      )}
       {data ? (
         <>
           <div className="bar-row">
@@ -91,6 +117,52 @@ export function Users({ appId, env, canChange }: SectionProps) {
         <Waiting refusal={refusal} />
       )}
     </>
+  )
+}
+
+/** Add someone before they have signed in, with the role they will have when they do. */
+function InviteUser(props: { path: string; roles: string[]; onClose: () => void; onDone: (message: string) => Promise<void> }) {
+  // The roles people already hold are offered, and any other can be typed: the app decides what a role may do.
+  const [person, setPerson] = useState({ name: '', contact: '', role: 'staff' })
+  const action = useAction()
+  const send = async (e: FormEvent) => {
+    e.preventDefault()
+    await action.run(async () => {
+      const result = await api<{ sent: boolean; reason: string | null }>(props.path, { body: person })
+      await props.onDone(result.sent ? `${person.name} was added and sent the app’s address.` : `${person.name} was added. The invitation was not sent: ${result.reason}`)
+    })
+  }
+  return (
+    <form className="card" style={{ marginTop: 14 }} onSubmit={send} aria-label="Invite user">
+      <div className="fields" style={{ marginTop: 0 }}>
+        <label className="lab">
+          Name
+          <input className="in" required maxLength={120} value={person.name} onChange={(e) => setPerson({ ...person, name: e.target.value })} />
+        </label>
+        <label className="lab">
+          Phone number or email
+          <input className="in" required value={person.contact} onChange={(e) => setPerson({ ...person, contact: e.target.value })} />
+        </label>
+        <label className="lab">
+          Role
+          <input className="in" required maxLength={40} list="invite-roles" value={person.role} onChange={(e) => setPerson({ ...person, role: e.target.value.toLowerCase() })} />
+          <datalist id="invite-roles">
+            {props.roles.map((r) => (
+              <option key={r} value={r} />
+            ))}
+          </datalist>
+        </label>
+      </div>
+      <Problem>{action.error}</Problem>
+      <div className="row end" style={{ marginTop: 14 }}>
+        <button type="button" className="b" onClick={props.onClose}>
+          Cancel
+        </button>
+        <button className="b bp" disabled={action.busy}>
+          Send invitation
+        </button>
+      </div>
+    </form>
   )
 }
 

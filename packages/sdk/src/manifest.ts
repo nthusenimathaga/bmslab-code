@@ -5,7 +5,7 @@ import { z } from 'zod'
  * The platform reads it to check a build, to fill the dashboard and to decide what needs review.
  */
 
-export const capabilityNames = ['auth', 'email', 'sms', 'storage', 'payments'] as const
+export const capabilityNames = ['auth', 'email', 'sms', 'storage', 'payments', 'marketing'] as const
 export type Capability = (typeof capabilityNames)[number]
 
 /** What an app's server imports from @bmslab/sdk to use each capability. */
@@ -15,6 +15,8 @@ export const capabilityImports: Record<Capability, string> = {
   sms: 'sms',
   storage: 'storage',
   payments: 'payments',
+  // Marketing goes only to people whose consent the app recorded, so an app that sends it records consent.
+  marketing: 'consent',
 }
 
 /** The ways people can sign in to an app. Each one is off until the manifest lists it. */

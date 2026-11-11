@@ -1,0 +1,39 @@
+[
+  {
+    "id": "3219870001",
+    "type": "SENT",
+    "from": "27871234567",
+    "to": "27825550142",
+    "body": "Lerato's Hair Studio: See you tomorrow at 10:00.",
+    "encoding": "TEXT",
+    "numberOfParts": 1,
+    "creditCost": 1,
+    "submission": {
+      "id": "2-00000000000522347200",
+      "date": "2026-11-11T14:00:00Z"
+    },
+    "status": {
+      "id": "DELIVERED.null",
+      "type": "DELIVERED",
+      "subtype": null
+    },
+    "userSuppliedId": null
+  },
+  {
+    "id": "3219870002",
+    "type": "SENT",
+    "from": "27871234567",
+    "to": "27825550199",
+    "body": "Lerato's Hair Studio: See you tomorrow at 11:00.",
+    "encoding": "TEXT",
+    "submission": {
+      "id": "2-00000000000522347201",
+      "date": "2026-11-11T14:00:01Z"
+    },
+    "status": {
+      "id": "FAILED.HANDSET_ERROR",
+      "type": "FAILED",
+      "subtype": "HANDSET_ERROR"
+    }
+  }
+]
