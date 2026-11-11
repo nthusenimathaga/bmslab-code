@@ -46,6 +46,8 @@ const bundle = () => execFileSync('tar', ['-czf', '-', '-C', `${APP}/.bundle`, '
 
 let salonId = ''
 let otherId = ''
+// A Test version is private. The checks open it the way a tester would: with its test link.
+let salonLink = ''
 
 test.describe.configure({ mode: 'serial' })
 
@@ -100,6 +102,10 @@ test('it runs as a pod on the local cluster', async ({ request }) => {
   expect(pod.spec.containers[0].securityContext).toMatchObject({ readOnlyRootFilesystem: true, allowPrivilegeEscalation: false })
 
   // Through the edge, over HTTPS: the API reaches its own database, and the web app is served.
+  // Without the test link the edge serves nobody; with it, the visitor's browser keeps a cookie.
+  expect((await request.get(`${SALON_URL}/api/health`)).status()).toBe(403)
+  salonLink = ops<{ testLink: string }>(['app:test-link', SALON]).testLink
+  expect((await request.get(salonLink)).ok()).toBe(true)
   expect(await (await request.get(`${SALON_URL}/api/health`)).json()).toEqual({ ok: true })
   expect(await (await request.get(SALON_URL)).text()).toContain('<div id="root">')
 })
@@ -134,7 +140,7 @@ async function signInWithCode(page: Page, phone: string) {
 
 test('a customer signs in with a code from the message log and makes a booking', async ({ page }) => {
   test.setTimeout(3 * 60_000)
-  await page.goto(SALON_URL)
+  await page.goto(salonLink)
   await page.getByRole('link', { name: 'Book now' }).first().click()
 
   // Step 1: the service.
@@ -173,6 +179,7 @@ test('the owner signs in and sees the booking', async ({ page }) => {
   // Bookings are listed by day, so find the day the customer booked from the confirmation text.
   const [, day, month, year] = /on (\d{2})\/(\d{2})\/(\d{4})/.exec(lastSmsTo(CUSTOMER_PHONE))!
 
+  await page.goto(salonLink)
   await page.goto(`${SALON_URL}/sign-in?next=/owner`)
   await signInWithCode(page, OWNER_PHONE)
   await page.getByLabel('Your name').fill('Lerato Mokoena')
@@ -188,7 +195,9 @@ test('the owner signs in and sees the booking', async ({ page }) => {
 })
 
 test('a customer cannot open the owner pages', async ({ page, request }) => {
+  await request.get(salonLink)
   expect((await request.get(`${SALON_URL}/api/owner/bookings`)).status()).toBe(401)
+  await page.goto(salonLink)
   await page.goto(`${SALON_URL}/owner`)
   await expect(page).toHaveURL(/\/sign-in\?next=/)
 })

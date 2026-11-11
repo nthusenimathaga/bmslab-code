@@ -175,9 +175,10 @@ test('the owner approves the plan, and the ledger shows the budgets', async () =
   await expect(owner.getByRole('button', { name: 'Restore Change or cancel' })).toBeVisible()
   const total = await planTotal(owner)
 
-  // Approving goes straight to the builder, which starts on the first step.
+  // Approving gives the app its address and its Test and Live environments, which takes a
+  // few seconds, then goes straight to the builder, which starts on the first step.
   await owner.getByRole('button', { name: 'Approve and build' }).click()
-  await expect(owner).toHaveURL(new RegExp(`/apps/${chatAppId}(\\?|$)`))
+  await expect(owner).toHaveURL(new RegExp(`/apps/${chatAppId}(\\?|$)`), { timeout: 60_000 })
   await expect(owner.getByTestId('plan-card')).toContainText('Plan · 0 of 8')
 
   type Step = { key: string; removed: boolean; estimate: number; budget: number | null }

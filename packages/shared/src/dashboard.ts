@@ -1,0 +1,136 @@
+/**
+ * What the studio's dashboard and the API say to each other about an app's own data: its
+ * tables, users, files, messages and logs, in Test or in Live.
+ * Nothing here touches Node, so the studio's pages use the same types as the API.
+ */
+
+export type Env = 'test' | 'live'
+
+export const sections = ['overview', 'data', 'users', 'files', 'payments', 'messages', 'domain', 'connections', 'logs', 'settings'] as const
+export type Section = (typeof sections)[number]
+
+/** One line of an app's log: when, what kind of thing happened, and what, in plain words. */
+export type LogEntry = { at: string; type: string; text: string }
+
+export type Figure = { label: string; value: number | null; format: 'number' | 'rand' }
+
+export type Overview = {
+  /** Page loads in the last 7 days. Null while the logs cannot be read. */
+  visits: number | null
+  errors: number | null
+  /** The figures the app declares in its manifest. */
+  figures: Figure[]
+  /** The app's one daily series, over the last 14 days. */
+  series: { label: string; points: { day: string; value: number }[] } | null
+  activity: LogEntry[]
+  health: { label: string; value: string; ok: boolean }[]
+}
+
+export type DataTables = { tables: { name: string; rows: number }[] }
+
+export type DataColumn = {
+  name: string
+  /** The column's type as Postgres writes it, such as text, integer or timestamp with time zone. */
+  type: string
+  /** True when a new row cannot leave it out. */
+  required: boolean
+}
+
+export type DataRows = {
+  columns: DataColumn[]
+  /** The column that tells rows apart. Rows of a table without one cannot be edited. */
+  key: string | null
+  rows: Record<string, string | number | boolean | null>[]
+  total: number
+}
+
+/** What the owner typed for each column. An empty box is left to the database's default, or cleared. */
+export type RowValues = Record<string, string>
+
+export type AppUser = {
+  id: string
+  name: string
+  /** The email address or phone number they sign in with. */
+  contact: string
+  role: string
+  lastSeen: string | null
+  blocked: boolean
+}
+
+export type AppUsers = { roles: { role: string; count: number }[]; users: AppUser[]; total: number }
+
+export type FileEntry = { key: string; size: number; at: string }
+export type Files = { files: FileEntry[]; usedBytes: number; quotaBytes: number }
+
+export type MessageEntry = {
+  id: string
+  channel: 'email' | 'sms'
+  to: string
+  text: string
+  /** dropped: a Test message to someone who is not a tester. It was not sent. */
+  status: 'sent' | 'failed' | 'dropped'
+  at: string
+}
+
+export type Messages = {
+  /** What every text starts with. South African networks carry no sender names. */
+  smsPrefix: string
+  emailFrom: string
+  today: { sms: number; email: number }
+  log: MessageEntry[]
+  /** Who may receive Test messages, beside the team. */
+  testers: string[]
+}
+
+export type Payments = {
+  /** Whether the app takes payments at all. */
+  used: boolean
+  providers: { name: string; connected: boolean }[]
+}
+
+export type Domain = { addresses: { host: string; url: string; kind: Env; status: string; ok: boolean }[] }
+
+export type KeySlot = {
+  name: string
+  kind: 'server' | 'browser'
+  usedFor: string
+  /** The end of the stored value, such as •••• 4f2a. Null while the owner has not supplied it. */
+  value: string | null
+  addedAt: string | null
+}
+
+export type Connections = {
+  builtIn: { name: string; status: string; ok: boolean; section: Section | null }[]
+  keys: KeySlot[]
+}
+
+export type ExportState = {
+  id: string
+  env: Env
+  status: 'running' | 'done' | 'failed'
+  at: string
+  /** When the download stops working. */
+  expiresAt: string | null
+}
+
+export type Settings = {
+  name: string
+  businessName: string
+  paused: boolean
+  published: boolean
+  canManage: boolean
+  export: ExportState | null
+}
+
+export type Share = {
+  /** The test link, or null while it is off. */
+  testLink: string | null
+  canManage: boolean
+  people: { name: string | null; email: string; role: 'owner' | 'editor' | 'viewer'; you: boolean }[]
+}
+
+/** "082 *** 4567": a phone number with its middle hidden, as the dashboard shows it. */
+export function maskPhone(phone: string): string {
+  const local = phone.startsWith('+27') ? `0${phone.slice(3)}` : phone
+  return local.length < 8 ? local : `${local.slice(0, 3)} *** ${local.slice(-4)}`
+}

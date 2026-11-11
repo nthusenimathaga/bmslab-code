@@ -1,0 +1,132 @@
+import { schema } from '@bms/db'
+import type { Env } from '@bms/shared/dashboard'
+import type { FastifyInstance, FastifyRequest } from 'fastify'
+import { z } from 'zod'
+import { member, refuse } from '../../core/http'
+import { logTypes, type LogType } from './logs'
+import type { Dashboard } from './service'
+
+/**
+ * What the studio's dashboard calls. Every section that follows the Test/Live switch takes
+ * ?env=test or ?env=live. Nothing here checks that a change is aimed at Test: in Live the
+ * database role and the bucket key refuse it themselves.
+ */
+
+const MAX_FILE_BYTES = 10 * 1024 * 1024
+
+type AppRoute = { Params: { id: string; table?: string; row?: string; user?: string; name?: string; exportId?: string }; Querystring: Record<string, string | undefined> }
+
+const envOf = (req: FastifyRequest<AppRoute>): Env => z.enum(schema.environments).parse(req.query.env ?? 'test')
+const rowValues = z.record(z.string().max(63), z.string().max(10_000))
+const download = (name: string) => `attachment; filename="${name.replace(/[^\w.-]+/g, '_')}"`
+
+export function dashboardRoutes(app: FastifyInstance, dashboard: Dashboard) {
+  const at = '/api/apps/:id/dashboard'
+
+  app.get<AppRoute>(`${at}/overview`, async (req) => dashboard.overview(member(req), req.params.id, envOf(req)))
+
+  // Data: the app's own tables.
+  app.get<AppRoute>(`${at}/data`, async (req) => dashboard.tables(member(req), req.params.id, envOf(req)))
+  app.get<AppRoute>(`${at}/data/:table`, async (req) =>
+    dashboard.rows(member(req), req.params.id, envOf(req), req.params.table!, (req.query.q ?? '').slice(0, 100), Math.max(0, Number(req.query.offset) || 0)),
+  )
+  app.post<AppRoute>(`${at}/data/:table`, async (req) => {
+    await dashboard.addRow(member(req, 'editor'), req.params.id, envOf(req), req.params.table!, rowValues.parse(req.body))
+    return { ok: true }
+  })
+  app.patch<AppRoute>(`${at}/data/:table/:row`, async (req) => {
+    await dashboard.changeRow(member(req, 'editor'), req.params.id, envOf(req), req.params.table!, req.params.row!, rowValues.parse(req.body))
+    return { ok: true }
+  })
+  app.get<AppRoute>(`${at}/data/:table/export`, async (req, reply) => {
+    const csv = await dashboard.tableCsv(member(req), req.params.id, envOf(req), req.params.table!)
+    return reply.type('text/csv; charset=utf-8').header('content-disposition', download(`${req.params.table}.csv`)).send(csv)
+  })
+
+  // Users: the people who sign in to the app.
+  app.get<AppRoute>(`${at}/users`, async (req) => dashboard.users(member(req), req.params.id, envOf(req), req.query.role ?? '', (req.query.q ?? '').slice(0, 100)))
+  app.patch<AppRoute>(`${at}/users/:user`, async (req) => {
+    const change = z.object({ role: z.string().trim().min(1).max(40).optional(), blocked: z.boolean().optional() }).parse(req.body)
+    await dashboard.changeUser(member(req, 'editor'), req.params.id, envOf(req), z.uuid().parse(req.params.user), change)
+    return { ok: true }
+  })
+
+  // Files: the environment's bucket.
+  app.get<AppRoute>(`${at}/files`, async (req) => dashboard.files(member(req), req.params.id, envOf(req)))
+  app.get<AppRoute>(`${at}/files/download`, async (req, reply) => {
+    const file = await dashboard.file(member(req), req.params.id, envOf(req), req.query.key ?? '')
+    return reply.type(file.type).header('content-disposition', download(file.name)).send(file.body)
+  })
+  app.delete<AppRoute>(`${at}/files`, async (req) => {
+    await dashboard.deleteFile(member(req, 'editor'), req.params.id, envOf(req), req.query.key ?? '')
+    return { ok: true }
+  })
+  // An upload is the request's body, whatever its type.
+  app.register(async (files) => {
+    files.removeAllContentTypeParsers()
+    files.addContentTypeParser('*', { parseAs: 'buffer' }, (_req, body, done) => done(null, body))
+    files.post<AppRoute>(`${at}/files`, { bodyLimit: MAX_FILE_BYTES }, async (req) => {
+      if (!Buffer.isBuffer(req.body) || !req.body.length) throw refuse(400, 'invalid', 'Choose a file of up to 10 MB.')
+      const type = (req.headers['content-type'] ?? 'application/octet-stream').split(';')[0]!.trim()
+      await dashboard.putFile(member(req, 'editor'), req.params.id, envOf(req), req.query.name ?? '', type, req.body)
+      return { ok: true }
+    })
+  })
+
+  // Messages, and who may receive the ones Test sends.
+  app.get<AppRoute>(`${at}/messages`, async (req) => dashboard.messages(member(req), req.params.id, envOf(req)))
+  app.post<AppRoute>(`${at}/testers`, async (req) => {
+    await dashboard.addTester(member(req, 'editor'), req.params.id, z.object({ contact: z.string().max(200) }).parse(req.body).contact)
+    return { ok: true }
+  })
+  app.delete<AppRoute>(`${at}/testers`, async (req) => {
+    await dashboard.removeTester(member(req, 'editor'), req.params.id, req.query.contact ?? '')
+    return { ok: true }
+  })
+
+  app.get<AppRoute>(`${at}/payments`, async (req) => dashboard.payments(member(req), req.params.id))
+  app.get<AppRoute>(`${at}/domain`, async (req) => dashboard.domain(member(req), req.params.id))
+
+  // Connections: the keys the builder asked the owner for.
+  app.get<AppRoute>(`${at}/connections`, async (req) => dashboard.connections(member(req), req.params.id, envOf(req)))
+  app.put<AppRoute>(`${at}/keys/:name`, async (req) => {
+    const { value } = z.object({ value: z.string().trim().min(1).max(4000) }).parse(req.body)
+    await dashboard.setKey(member(req, 'editor'), req.params.id, envOf(req), req.params.name!, value)
+    return { ok: true }
+  })
+  app.delete<AppRoute>(`${at}/keys/:name`, async (req) => {
+    await dashboard.setKey(member(req, 'editor'), req.params.id, envOf(req), req.params.name!, null)
+    return { ok: true }
+  })
+
+  // Logs.
+  const logQuery = (req: FastifyRequest<AppRoute>, limit: number) => ({
+    type: req.query.type && req.query.type in logTypes ? (req.query.type as LogType) : undefined,
+    search: (req.query.q ?? '').trim().slice(0, 100) || undefined,
+    limit,
+  })
+  app.get<AppRoute>(`${at}/logs`, async (req) => dashboard.logs(member(req), req.params.id, envOf(req), logQuery(req, 200)))
+  app.get<AppRoute>(`${at}/logs/download`, async (req, reply) => {
+    const entries = await dashboard.logs(member(req), req.params.id, envOf(req), logQuery(req, 5000))
+    const text = entries.map((e) => `${e.at}\t${e.type}\t${e.text.replaceAll(/\s+/g, ' ')}`).join('\n')
+    return reply.type('text/plain; charset=utf-8').header('content-disposition', download(`logs-${envOf(req)}.txt`)).send(`${text}\n`)
+  })
+
+  // Settings, pause and export.
+  app.get<AppRoute>(`${at}/settings`, async (req) => dashboard.settings(member(req), req.params.id))
+  app.patch<AppRoute>(`${at}/settings`, async (req) => {
+    const change = z.object({ name: z.string().trim().min(1).max(60), businessName: z.string().trim().min(1).max(60) }).parse(req.body)
+    await dashboard.saveSettings(member(req, 'editor'), req.params.id, change)
+    return dashboard.settings(member(req), req.params.id)
+  })
+  app.post<AppRoute>(`${at}/pause`, async (req) => {
+    await dashboard.setPaused(member(req, 'owner'), req.params.id, z.object({ paused: z.boolean() }).parse(req.body).paused)
+    return dashboard.settings(member(req), req.params.id)
+  })
+  app.post<AppRoute>(`${at}/export`, async (req) => dashboard.startExport(member(req, 'editor'), req.params.id, envOf(req)))
+  app.get<AppRoute>(`${at}/exports/:exportId`, async (req, reply) => {
+    const file = await dashboard.exportFile(member(req), req.params.id, req.params.exportId!)
+    if (file.bytes) reply.header('content-length', file.bytes)
+    return reply.type('application/zip').header('content-disposition', download(file.name)).send(file.body)
+  })
+}

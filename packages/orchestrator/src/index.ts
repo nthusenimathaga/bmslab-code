@@ -16,6 +16,7 @@ export {
   runWorkload,
   settingsSecret,
   workloadResources,
+  workloadState,
   type Env,
   type Workload,
 } from './tenant'

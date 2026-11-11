@@ -72,6 +72,10 @@ export const appsConfig = () =>
     APPS_DOMAIN: z.string().min(1),
     // The one site allowed to show an app's Test version in a frame.
     STUDIO_URL: z.string().url(),
+    // Every app sends its mail from <app-name>@ this domain.
+    MAIL_DOMAIN: z.string().min(1),
+    // VictoriaLogs, which keeps what apps and the edge log, for the dashboard.
+    LOGS_URL: z.string().url().default('http://victoria-logs:9428'),
   })
 
 export type AppsConfig = ReturnType<typeof appsConfig>

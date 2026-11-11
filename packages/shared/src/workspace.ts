@@ -135,8 +135,14 @@ export type WorkspaceView = {
   app: { id: string; name: string; slug: string; canEdit: boolean; status: AppStatus }
   /** Where the Test version is served, such as https://salon.preview.apps.localhost. */
   previewUrl: string
+  /** Opens the Test version, which is private, for this person's browser. Goes in the address as ?t=. */
+  previewPass: string
   /** The Test version now running; null until the first step passes. */
   version: number | null
+  /** Whether this person last looked at Test or Live. */
+  env: 'test' | 'live'
+  /** The published app: where it is served, and the version it runs, null until something is published. */
+  live: { url: string; version: number | null; paused: boolean }
   plan: PlanProgress | null
   chats: ChatSummary[]
   /** The app's unfinished run, in whichever chat it belongs to. */

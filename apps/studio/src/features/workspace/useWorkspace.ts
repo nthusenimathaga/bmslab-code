@@ -1,3 +1,4 @@
+import type { Env } from '@bms/shared/dashboard'
 import type { ChatMessage, ChatSummary, ChatView, RunEvent, Selection, WorkspaceView } from '@bms/shared/workspace'
 import { useRouter } from '@tanstack/react-router'
 import { useCallback, useEffect, useRef, useState } from 'react'
@@ -21,6 +22,8 @@ export function useWorkspace(appId: string, loaded: WorkspaceView, search: { cha
   const [live, setLive] = useState<{ runId: string; text: string } | null>(null)
   const [selecting, setSelecting] = useState(false)
   const [selection, setSelection] = useState<Selection | null>(null)
+  // Test or Live. The platform remembers it for this person and this app.
+  const [env, setEnvState] = useState<Env>(loaded.env)
   const action = useAction()
   const { setError } = action
   const end = useRef<HTMLDivElement>(null)
@@ -100,10 +103,22 @@ export function useWorkspace(appId: string, loaded: WorkspaceView, search: { cha
   }, [appId, catchUp])
 
   // Select is for one pick: once the owner has clicked something in the app, it turns off again.
-  const preview = usePreview(ws.version === null ? null : ws.previewUrl, ws.version, (picked) => {
-    setSelection(picked)
-    select(false)
-  })
+  // In Live the frame shows the published app at its own address, which needs no pass.
+  const framed = env === 'live' ? { url: ws.live.version === null ? null : ws.live.url, version: ws.live.version, pass: '' } : { url: ws.version === null ? null : ws.previewUrl, version: ws.version, pass: ws.previewPass }
+  const preview = usePreview(
+    framed.url,
+    framed.version,
+    (picked) => {
+      setSelection(picked)
+      select(false)
+    },
+    framed.pass,
+  )
+  const setEnv = (next: Env) => {
+    setEnvState(next)
+    setSelecting(false)
+    void api(`/apps/${appId}/env`, { method: 'PUT', body: { env: next } }).catch(() => undefined)
+  }
   function select(on: boolean) {
     setSelecting(on)
     preview.post({ bms: 'select', on })
@@ -186,5 +201,5 @@ export function useWorkspace(appId: string, loaded: WorkspaceView, search: { cha
     budget: (runId, choice) => act(() => api<ChatView>(`/apps/${appId}/runs/${runId}/budget`, { body: { choice } })),
   }
 
-  return { ws, chat, chatId, openChat, newChat, preview, selecting, selection, select, setSelection, state, question, blocked, doing, end, on, send, action }
+  return { ws, env, setEnv, chat, chatId, openChat, newChat, preview, selecting, selection, select, setSelection, state, question, blocked, doing, end, on, send, action }
 }

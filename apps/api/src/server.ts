@@ -18,8 +18,13 @@ import { createRunService } from './features/builds/service'
 import { createWorkspaceViews } from './features/builds/views'
 import { createWorkspaceService } from './features/builds/workspace'
 import { creditRoutes } from './features/credits/routes'
+import { createLogs } from './features/dashboard/logs'
+import { dashboardRoutes } from './features/dashboard/routes'
+import { createDashboard } from './features/dashboard/service'
 import { planRoutes } from './features/plans/routes'
 import { createPlanService } from './features/plans/service'
+import { shareRoutes } from './features/share/routes'
+import { createShareService } from './features/share/service'
 import { teamRoutes } from './features/team/routes'
 import { createTeamService } from './features/team/service'
 
@@ -68,7 +73,9 @@ const team = createTeamService(context)
 const briefs = createBriefService({ db, agent, storage: s3, bucket: config.S3_PLATFORM_BUCKET })
 const plans = createPlanService({ db, agent, apps, runs })
 const workspace = createWorkspaceService({ db, runs, apps, storage: s3, bucket: config.S3_PLATFORM_BUCKET })
-const views = createWorkspaceViews({ db, runs, apps })
+const share = createShareService({ db, config: building, apps })
+const views = createWorkspaceViews({ db, runs, apps, share })
+const dashboard = createDashboard({ db, apps, logs: createLogs(building.LOGS_URL, app.log), config: building, storage: s3, log: app.log })
 
 handleErrors(app)
 guardRequests(app, context)
@@ -80,10 +87,13 @@ briefRoutes(app, briefs)
 planRoutes(app, plans)
 workspaceRoutes(app, context, { workspace, views, events })
 runApiRoutes(app, { runs, events })
+shareRoutes(app, share)
+dashboardRoutes(app, dashboard)
 
 let stopQueue = () => {}
-runs
+dashboard
   .start()
+  .then(() => runs.start())
   .then((stop) => (stopQueue = stop))
   .catch((err) => {
     app.log.error(err)

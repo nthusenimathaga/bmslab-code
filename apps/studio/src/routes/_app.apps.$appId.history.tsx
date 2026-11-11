@@ -33,7 +33,7 @@ function History() {
   const [url, setUrl] = useState(current ? ws.previewUrl : null)
   const wanted = useRef(picked)
   const action = useAction()
-  const preview = usePreview(url, picked)
+  const preview = usePreview(url, picked, undefined, ws.previewPass)
 
   const look = async (version: VersionSummary) => {
     wanted.current = version.n

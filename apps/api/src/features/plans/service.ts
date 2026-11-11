@@ -8,7 +8,6 @@ import type { BriefAgent } from '../briefs/agent'
 import { checkBrief, type SafetyHit } from '../briefs/safety'
 import { findApp, latestBrief, latestPlan } from '../briefs/service'
 import type { RunService } from '../builds/service'
-import { appOwners } from '../builds/views'
 import { balance } from '../credits/service'
 import { buildPlan, toggleProblem } from './planner'
 
@@ -136,7 +135,7 @@ export function createPlanService(deps: { db: Db; agent: BriefAgent; apps: AppSe
         )
       }
       // The app's address and its Test environment come first: with those in place the build can start.
-      await deps.apps.prepare(found.id, await appOwners(db, viewer.workspace))
+      await deps.apps.prepare(found.id)
       await db.transaction(async (tx) => {
         await tx
           .update(schema.planSteps)

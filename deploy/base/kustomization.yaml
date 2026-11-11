@@ -11,6 +11,7 @@ resources:
   - garage.yaml
   - verdaccio.yaml
   - caddy.yaml
+  - logs.yaml
   - setup-job.yaml
   - rbac.yaml
   - api.yaml

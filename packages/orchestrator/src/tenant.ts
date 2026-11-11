@@ -135,6 +135,8 @@ export type Workload = {
   /** The app runner image. */
   image: string
   platformNamespace: string
+  /** True while the owner has the app paused: everything stays in place, with no pod. */
+  stopped?: boolean
 }
 
 /** The Secret holding an environment's settings. Its values reach the pod as environment variables. */
@@ -157,7 +159,7 @@ export function workloadResources(w: Workload): Resource[] {
       kind: 'Deployment',
       metadata: { name: w.env, namespace, labels },
       spec: {
-        replicas: 1,
+        replicas: w.stopped ? 0 : 1,
         selector: { matchLabels: labels },
         template: {
           metadata: { labels },
@@ -240,6 +242,7 @@ type DeploymentStatus = {
 export async function runWorkload(kube: Kube, w: Workload, timeoutMs = 180_000) {
   const resources = workloadResources(w)
   for (const resource of resources) await kube.apply(resource)
+  if (w.stopped) return
 
   const deployment = resources[0]!
   const deadline = Date.now() + timeoutMs
@@ -257,6 +260,17 @@ export async function runWorkload(kube: Kube, w: Workload, timeoutMs = 180_000) 
     await sleep(1000)
   }
   throw new Error(`The ${w.env} pod of app ${w.appId} did not become ready in ${timeoutMs / 1000}s`)
+}
+
+/** Whether an environment's pod is up: running, starting, or stopped (paused, or never started). */
+export async function workloadState(kube: Kube, appId: string, env: Env): Promise<'running' | 'starting' | 'stopped'> {
+  const now = await kube.get<DeploymentStatus & { spec?: { replicas?: number } }>({
+    apiVersion: 'apps/v1',
+    kind: 'Deployment',
+    metadata: { name: env, namespace: namespaceOf(appId) },
+  })
+  if (!now || now.spec?.replicas === 0) return 'stopped'
+  return now.status?.availableReplicas ? 'running' : 'starting'
 }
 
 /** Remove everything the app has in Kubernetes and wait until the namespace is gone. */

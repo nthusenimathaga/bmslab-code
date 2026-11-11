@@ -16,6 +16,7 @@ import type { Member } from '../../core/http'
 import type { AppService } from '../apps/service'
 import { findApp, latestPlan } from '../briefs/service'
 import { balance } from '../credits/service'
+import type { ShareService } from '../share/service'
 import { appStatus, openRun, unfinished, type RunService } from './service'
 
 /**
@@ -43,18 +44,8 @@ type MessageData = {
   choice: 'approve' | 'simple' | 'stop' | null
 }
 
-/** The people an app treats as its owners: the workspace's owners, by email and phone. */
-export async function appOwners(db: Db, workspace: { id: string; phone: string | null }): Promise<string[]> {
-  const owners = await db
-    .select({ email: schema.users.email, phone: schema.users.phone })
-    .from(schema.memberships)
-    .innerJoin(schema.users, eq(schema.users.id, schema.memberships.userId))
-    .where(and(eq(schema.memberships.workspaceId, workspace.id), eq(schema.memberships.role, 'owner')))
-  return [...new Set([workspace.phone, ...owners.flatMap((o) => [o.email, o.phone])].filter((v): v is string => Boolean(v)))]
-}
-
-export function createWorkspaceViews(deps: { db: Db; runs: RunService; apps: AppService }) {
-  const { db, runs, apps } = deps
+export function createWorkspaceViews(deps: { db: Db; runs: RunService; apps: AppService; share: ShareService }) {
+  const { db, runs, apps, share } = deps
 
   async function runView(run: Run): Promise<RunView> {
     const [activity] = await db
@@ -130,7 +121,14 @@ export function createWorkspaceViews(deps: { db: Db; runs: RunService; apps: App
         status: await appStatus(db, appId, await latestPlan(db, appId)),
       },
       previewUrl: found.slug ? apps.previewUrl(found.slug) : '',
+      previewPass: found.slug ? share.pass(found.slug) : '',
       version: env?.version ?? null,
+      env: await share.envOf(viewer.user.id, appId),
+      live: {
+        url: found.slug ? apps.liveUrl(found.slug) : '',
+        version: (await apps.running(appId, 'live'))?.version ?? null,
+        paused: Boolean(found.pausedAt),
+      },
       plan: await planProgress(appId),
       chats: await chatSummaries(appId),
       run: run && (await runView(run)),

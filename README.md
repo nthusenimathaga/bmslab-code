@@ -140,3 +140,19 @@ tar -czf - -C examples/salon/.bundle . | kubectl --context k3d-bmslab -n bmslab 
 ```
 
 Its Test version is then at https://salon.preview.apps.localhost. `app:messages salon` prints what it sent; `app:delete salon` removes it.
+
+## Test and Live
+
+Every app has two environments, each with its own database, bucket and pod. A Test version is private: Caddy asks the API before it serves any request to a preview address. The team's browsers carry a pass the studio gives them; anyone else needs the app's test link, switched on in Share (`app:test-link salon` prints one). In Test the gateway sends messages only to the team and to the testers listed on the dashboard's Messages page; the rest are recorded as not sent.
+
+Until publishing is built, a version reaches Live by hand:
+
+```bash
+make release APP=salon
+```
+
+The published app is then at https://salon.apps.localhost.
+
+The studio's dashboard reads an app's own stores: its database, its bucket, the gateway's message log and its logs. In Test it uses the app's own database role and bucket key; in Live a role that can only SELECT and a key that can only read, so a change aimed at Live is refused by Postgres or by storage, not by the API. `app:probe-live salon` tries each kind of change as that role and prints the refusals. Every look at Live is written to the Live read log (`app:live-reads salon`).
+
+Logs come from VictoriaLogs, which keeps what every pod prints for 30 days; vlagent on each node sends it there. An app's server writes a line for the owner with the SDK's `record(type, text)`, and the edge's access log is where visits are counted from.

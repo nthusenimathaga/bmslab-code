@@ -24,6 +24,8 @@ export const authUsers = pgTable('auth_users', {
   phoneNumber: text('phone_number').unique(),
   phoneNumberVerified: boolean('phone_number_verified'),
   role: text('role').notNull().default('customer'),
+  /** A blocked person is signed out and cannot sign in again until they are unblocked. */
+  blocked: boolean('blocked').notNull().default(false),
   createdAt: createdAt(),
   updatedAt: updatedAt(),
 })

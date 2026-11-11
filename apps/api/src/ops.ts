@@ -5,6 +5,7 @@ import { newInviteCode } from '@bms/shared'
 import { desc, eq } from 'drizzle-orm'
 import { appsConfig } from './core/config'
 import { createAppService } from './features/apps/service'
+import { createShareService } from './features/share/service'
 
 /**
  * Operator commands, run inside the API pod until the admin console drives the same code:
@@ -20,8 +21,12 @@ const usage = `Usage:
   mail:last <address>          the newest email the platform sent to an address
   flag:list                    open Safety flags
   flag:dismiss <id>
-  app:create <name> --name "<business name>" [--owner <phone or email>]...
+  app:create <name> --name "<business name>" [--owner <phone or email>]... [--workspace <a member's email>]
   app:deploy <name>            reads the bundle (.tgz) from standard input
+  app:release <name> [--version <n>]   put a version in Live: the Test version unless one is named
+  app:test-link <name> [--off]         switch the test link on and print it, or switch it off
+  app:probe-live <name>        try to change Live as the studio's database role; shows each refusal
+  app:live-reads <name> [--limit <n>]  who looked at Live data in the studio, newest first
   app:messages <name> [--limit <n>]
   app:delete <name>
   run:events <app id> [--limit <n>]   what an app's builds reported, newest first`
@@ -37,6 +42,9 @@ async function main() {
       business: { type: 'string' },
       credits: { type: 'string' },
       days: { type: 'string' },
+      workspace: { type: 'string' },
+      version: { type: 'string' },
+      off: { type: 'boolean' },
     },
   })
   const [command, arg] = positionals
@@ -50,6 +58,12 @@ async function main() {
   const config = appsConfig()
   const { db, pool } = createDb(config.DATABASE_URL, { max: 2 })
   const apps = createAppService(db, config)
+  const share = createShareService({ db, config, apps })
+  const appNamed = async (slug: string) => {
+    const [app] = await db.select().from(schema.apps).where(eq(schema.apps.slug, slug)).limit(1)
+    if (!app) throw new Error(`There is no app called "${slug}"`)
+    return app
+  }
   try {
     const commands: Record<string, () => Promise<unknown>> = {
       'invite:create': async () => {
@@ -88,8 +102,32 @@ async function main() {
           .returning({ id: schema.safetyFlags.id })
         return { dismissed: dismissed.length === 1 }
       },
-      'app:create': () => apps.create({ slug: need(), name: values.name ?? need(), owners: values.owner }),
+      'app:create': async () => {
+        // With --workspace the app belongs to that person's workspace, so it shows in their studio.
+        const [member] = values.workspace
+          ? await db
+              .select({ workspaceId: schema.memberships.workspaceId })
+              .from(schema.memberships)
+              .innerJoin(schema.users, eq(schema.users.id, schema.memberships.userId))
+              .where(eq(schema.users.email, values.workspace.toLowerCase()))
+              .orderBy(schema.memberships.createdAt)
+              .limit(1)
+          : []
+        if (values.workspace && !member) throw new Error(`${values.workspace} is not in a workspace`)
+        return apps.create({ slug: need(), name: values.name ?? need(), owners: values.owner, workspaceId: member?.workspaceId })
+      },
       'app:deploy': async () => apps.deploy(need(), await buffer(process.stdin)),
+      'app:release': () => apps.release(need(), values.version ? Number(values.version) : undefined),
+      'app:test-link': async () => ({ testLink: await share.switchLink(await appNamed(need()), !values.off) }),
+      'app:probe-live': () => apps.probeLive(need()),
+      'app:live-reads': async () =>
+        db
+          .select({ email: schema.users.email, section: schema.liveReadLog.section, target: schema.liveReadLog.target, at: schema.liveReadLog.createdAt })
+          .from(schema.liveReadLog)
+          .leftJoin(schema.users, eq(schema.users.id, schema.liveReadLog.userId))
+          .where(eq(schema.liveReadLog.appId, (await appNamed(need())).id))
+          .orderBy(desc(schema.liveReadLog.id))
+          .limit(Number(values.limit ?? 50)),
       'app:messages': () => apps.messages(need(), Number(values.limit ?? 20)),
       'app:delete': () => apps.delete(need()),
       'run:events': () =>

@@ -95,9 +95,10 @@ spec:
             limits: { cpu: 250m, memory: 384Mi }
           securityContext: { allowPrivilegeEscalation: false, readOnlyRootFilesystem: true }
           volumeMounts:
-            # Bundles are unpacked here while a version is deployed.
+            # Bundles are unpacked here while a version is deployed, and exports are written here
+            # before they go to storage.
             - name: tmp
               mountPath: /tmp
       volumes:
         - name: tmp
-          emptyDir: { sizeLimit: 512Mi }
+          emptyDir: { sizeLimit: 2Gi }

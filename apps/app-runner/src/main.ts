@@ -80,9 +80,10 @@ async function main() {
     const script = inspectorScript(studio)
     app.get('/__bms/inspect.js', async (_req, reply) => reply.type('text/javascript').header('cache-control', 'no-cache').send(script))
   }
+  // The studio shows the app in a frame, in Test and in Live. No other site may.
+  const framers = config.STUDIO_URL ? `'self' ${new URL(config.STUDIO_URL).origin}` : `'self'`
   const sendPage = (reply: FastifyReply) => {
-    // A Test version may be framed by the studio and by nobody else.
-    if (studio) reply.header('content-security-policy', `frame-ancestors ${studio}`)
+    reply.header('content-security-policy', `frame-ancestors ${framers}`)
     return reply.type('text/html; charset=utf-8').header('cache-control', 'no-cache').send(page)
   }
   app.get('/', async (_req, reply) => sendPage(reply))

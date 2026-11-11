@@ -31,3 +31,41 @@ export const statusDot: Record<AppStatus, string> = {
   attention: 'dot orange',
   ready: 'dot green',
 }
+
+/** "412 KB", "2.4 MB", "1 GB". */
+export function bytes(n: number): string {
+  if (n < 1000) return `${n} B`
+  if (n < 1_000_000) return `${Math.round(n / 1000)} KB`
+  if (n < 1_000_000_000) return `${(n / 1_000_000).toFixed(n < 10_000_000 ? 1 : 0)} MB`
+  return `${(n / 1_000_000_000).toFixed(n % 1_000_000_000 ? 1 : 0)} GB`
+}
+
+/** "Today 10:12", "Yesterday 08:00", "8 Nov 13:02". */
+export function when(at: string): string {
+  const then = new Date(at)
+  const time = then.toLocaleTimeString('en-ZA', { hour: '2-digit', minute: '2-digit', hour12: false })
+  const days = Math.round((new Date().setHours(0, 0, 0, 0) - new Date(then).setHours(0, 0, 0, 0)) / day)
+  if (days === 0) return `Today ${time}`
+  if (days === 1) return `Yesterday ${time}`
+  return `${then.toLocaleDateString('en-ZA', { day: 'numeric', month: 'short' })} ${time}`
+}
+
+/** An amount held in cents, as "R4,860" or "R195.50". */
+export function rand(cents: number): string {
+  const whole = cents % 100 === 0
+  return `R${(cents / 100).toLocaleString('en-US', { minimumFractionDigits: whole ? 0 : 2, maximumFractionDigits: 2 })}`
+}
+
+/** What a table cell holds, as the dashboard shows it. Timestamps read as dates; long text is cut. */
+export function cellText(value: string | number | boolean | null): string {
+  if (value === null) return '—'
+  if (typeof value === 'boolean') return value ? 'Yes' : 'No'
+  if (typeof value === 'string' && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}/.test(value)) {
+    return new Date(value).toLocaleString('en-ZA', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false })
+  }
+  const text = String(value)
+  return text.length > 80 ? `${text.slice(0, 77)}…` : text
+}
+
+/** "price_cents" as a heading: "Price cents". */
+export const heading = (name: string) => (name.charAt(0).toUpperCase() + name.slice(1)).replaceAll('_', ' ')

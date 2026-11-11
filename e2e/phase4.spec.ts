@@ -170,8 +170,12 @@ test('the brief becomes a working Test app', async ({ browser }) => {
   await owner.getByRole('button', { name: 'Desktop' }).click()
 
   // A customer books on the app itself, signing in with a code from the message log.
+  // The Test version is private, so the customer comes in by the app's test link.
+  const share = await owner.request.put(`/api/apps/${salon.id}/test-link`, { data: { on: true }, headers: { origin: new URL(owner.url()).origin } })
+  const { testLink } = (await share.json()) as { testLink: string }
+  expect(testLink).toContain(`https://${salon.slug}.preview.apps.localhost/?t=`)
   const customer = await newPage(browser)
-  await customer.goto(`https://${salon.slug}.preview.apps.localhost`)
+  await customer.goto(testLink)
   await customer.getByRole('link', { name: 'Book now' }).first().click()
   await customer.getByRole('radio', { name: /Cut and style/ }).check()
   await customer.getByRole('button', { name: 'Continue' }).click()

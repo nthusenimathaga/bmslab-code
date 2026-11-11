@@ -54,6 +54,7 @@ const metric = z.strictObject({
   /** Shown above the figure on the dashboard. */
   label: z.string().min(1).max(40),
   sql: z.string().refine(isReadOnlySelect, 'A metric must be a single SELECT that changes nothing'),
+  /** rand: the query gives an amount in cents. */
   format: z.enum(['number', 'rand']).default('number'),
 })
 

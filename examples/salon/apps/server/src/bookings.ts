@@ -11,12 +11,15 @@ import {
   type Slot,
 } from '@app/shared'
 import { formatDate, formatTime, sastToDate, toIsoDate } from '@app/ui/formats'
-import { HttpError, appSettings, sms } from '@bmslab/sdk'
+import { HttpError, appSettings, record, sms } from '@bmslab/sdk'
 import { and, asc, eq, gte, lt, sql } from 'drizzle-orm'
 import type { FastifyInstance } from 'fastify'
 import { z } from 'zod'
 import { auth } from './auth'
 import { db } from './db'
+
+/** How the owner's activity log names a person: by first name, or not at all. */
+const firstName = (name: string | null) => name?.split(' ')[0] || 'A client'
 
 const HOUR = 60 * 60 * 1000
 const DAY = 24 * HOUR
@@ -140,6 +143,7 @@ export async function bookingRoutes(app: FastifyInstance) {
       return { ...row!, service: service.name, stylist: stylist.name, minutes: service.minutes }
     })
 
+    record('booking', `${firstName(user.name)} booked ${booking.service} with ${booking.stylist} on ${formatDate(booking.startsAt)} at ${formatTime(booking.startsAt)}`)
     if (user.phone) {
       await sms.send({
         to: user.phone,
@@ -175,6 +179,7 @@ export async function bookingRoutes(app: FastifyInstance) {
       throw new HttpError(409, 'too_late', `Bookings can be cancelled up to ${CANCEL_HOURS} hours before. Please call the salon.`)
     }
     await db.update(bookings).set({ status: 'cancelled' }).where(eq(bookings.id, id))
+    record('booking', `${staff ? 'The salon' : firstName(user.name)} cancelled the booking for ${formatDate(booking.startsAt)} at ${formatTime(booking.startsAt)}`)
     return { ok: true }
   })
 }

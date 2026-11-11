@@ -1,0 +1,132 @@
+# Logs. VictoriaLogs keeps what every pod prints for 30 days, which is what an app's Logs page
+# promises; vlagent runs on every node and sends each container's output to it, labelled with
+# the pod's namespace and name. The dashboard reads an app's lines back by its namespace.
+apiVersion: v1
+kind: Service
+metadata:
+  name: victoria-logs
+spec:
+  selector: { app: victoria-logs }
+  ports:
+    - port: 9428
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: victoria-logs
+spec:
+  serviceName: victoria-logs
+  replicas: 1
+  selector:
+    matchLabels: { app: victoria-logs }
+  template:
+    metadata:
+      labels: { app: victoria-logs }
+    spec:
+      enableServiceLinks: false
+      automountServiceAccountToken: false
+      nodeSelector: { bmslab.co.za/platform: "true" }
+      securityContext: { runAsNonRoot: true, runAsUser: 10001, fsGroup: 10001 }
+      containers:
+        - name: victoria-logs
+          image: victoriametrics/victoria-logs:v1.53.0
+          args:
+            - -storageDataPath=/data
+            - -retentionPeriod=30d
+            - -httpListenAddr=:9428
+          ports:
+            - containerPort: 9428
+          readinessProbe:
+            httpGet: { path: /health, port: 9428 }
+            periodSeconds: 5
+          resources:
+            requests: { cpu: 100m, memory: 128Mi }
+            limits: { memory: 512Mi }
+          securityContext: { allowPrivilegeEscalation: false, readOnlyRootFilesystem: true }
+          volumeMounts:
+            - name: data
+              mountPath: /data
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+      spec:
+        accessModes: [ReadWriteOnce]
+        resources:
+          requests: { storage: 10Gi }
+---
+# vlagent finds each log file's pod through the Kubernetes API.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: vlagent
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: bmslab-vlagent
+rules:
+  - apiGroups: [""]
+    resources: [pods]
+    verbs: [get, list, watch]
+  - apiGroups: [""]
+    resources: [nodes]
+    verbs: [get]
+  - apiGroups: [""]
+    resources: [namespaces]
+    verbs: [list]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: bmslab-vlagent
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: bmslab-vlagent
+subjects:
+  - kind: ServiceAccount
+    name: vlagent
+    namespace: bmslab
+---
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  name: vlagent
+spec:
+  selector:
+    matchLabels: { app: vlagent }
+  template:
+    metadata:
+      labels: { app: vlagent }
+    spec:
+      serviceAccountName: vlagent
+      enableServiceLinks: false
+      # Every node's logs are collected, whatever the node is for.
+      tolerations:
+        - operator: Exists
+      containers:
+        - name: vlagent
+          image: victoriametrics/vlagent:v1.53.0
+          args:
+            - -kubernetesCollector
+            - -remoteWrite.url=http://victoria-logs:9428/insert/native
+            - -tmpDataPath=/var/lib/vlagent
+          ports:
+            - containerPort: 9429
+          resources:
+            requests: { cpu: 50m, memory: 64Mi }
+            limits: { memory: 256Mi }
+          # The node's log files belong to root.
+          securityContext: { runAsUser: 0, allowPrivilegeEscalation: false, readOnlyRootFilesystem: true }
+          volumeMounts:
+            - name: logs
+              mountPath: /var/log
+              readOnly: true
+            - name: state
+              mountPath: /var/lib/vlagent
+      volumes:
+        - name: logs
+          hostPath: { path: /var/log }
+        # Where it remembers how far it has read, so a restart sends nothing twice.
+        - name: state
+          hostPath: { path: /var/lib/bmslab/vlagent, type: DirectoryOrCreate }

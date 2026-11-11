@@ -36,6 +36,13 @@
       "when": 1794312722404,
       "tag": "0004_build_loop",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1794382075791,
+      "tag": "0005_dashboard",
+      "breakpoints": true
     }
   ]
 }

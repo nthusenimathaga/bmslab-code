@@ -27,8 +27,9 @@ function heard(data: unknown, origin: string): Exclude<InspectorMessage, { bms: 
 /**
  * One preview frame: where it points, the page it is on, and how to talk to it.
  * `url` is null while there is nothing to show; the frame loads again when `version` changes.
+ * A Test version is private, so its address carries `pass`, which the edge swaps for a cookie.
  */
-export function usePreview(url: string | null, version: number | null, onSelected?: (selection: Selection) => void) {
+export function usePreview(url: string | null, version: number | null, onSelected?: (selection: Selection) => void, pass = '') {
   const frame = useRef<HTMLIFrameElement>(null)
   const [path, setPath] = useState('/')
   const [reloads, setReloads] = useState(0)
@@ -39,6 +40,13 @@ export function usePreview(url: string | null, version: number | null, onSelecte
   page.current = path
   const picked = useRef(onSelected)
   picked.current = onSelected
+  // The pass is renewed as the workspace is read again; a new one must not reload the frame.
+  const key = useRef(pass)
+  key.current = pass
+  const withPass = (address: URL) => {
+    if (key.current) address.searchParams.set('t', key.current)
+    return address.href
+  }
 
   useEffect(() => {
     if (!origin) return
@@ -54,7 +62,7 @@ export function usePreview(url: string | null, version: number | null, onSelecte
 
   // Where the frame starts. It is worked out again only for a reload or a new version, so the
   // owner stays on the page they were looking at; moving about inside the app must not reset it.
-  const src = useMemo(() => (url ? new URL(page.current, url).href : null), [url, version, reloads])
+  const src = useMemo(() => (url ? withPass(new URL(page.current, url)) : null), [url, version, reloads])
 
   return {
     frame,
@@ -64,7 +72,7 @@ export function usePreview(url: string | null, version: number | null, onSelecte
     host: url ? new URL(url).host : '',
     path,
     /** The page being shown, for opening in a tab of its own. */
-    address: url ? new URL(path, url).href : null,
+    address: url ? withPass(new URL(path, url)) : null,
     device,
     setDevice,
     reload: () => setReloads((n) => n + 1),

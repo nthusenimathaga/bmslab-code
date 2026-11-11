@@ -5,7 +5,7 @@ import Fastify, { type FastifyReply } from 'fastify'
 import { z } from 'zod'
 import { gatewayConfig } from './config'
 import { modelProxy } from './model-proxy'
-import { findTenant, s3Client, tenantStorage, type Tenant } from './tenant'
+import { findTenant, mayReceiveTest, s3Client, tenantStorage, type Tenant } from './tenant'
 
 declare module 'fastify' {
   interface FastifyRequest {
@@ -41,7 +41,11 @@ app.addHook('onRequest', async (req, reply) => {
   req.tenant = tenant
 })
 
-/** Hand a message to its driver and record it in the message log, whatever the outcome. */
+/**
+ * Hand a message to its driver and record it in the message log, whatever the outcome.
+ * A Test message to someone who is not on the team or a tester is recorded and not sent; the
+ * app is told nothing different, so it behaves in Test as it will in Live.
+ */
 async function deliver(
   reply: FastifyReply,
   tenant: Tenant,
@@ -49,7 +53,8 @@ async function deliver(
   driver: { name: string },
   send: () => Promise<{ providerId: string }>,
 ) {
-  const result = await send().catch((err: Error) => err)
+  const dropped = tenant.env === 'test' && !(await mayReceiveTest(db, tenant, message.recipient))
+  const result = dropped ? { providerId: null } : await send().catch((err: Error) => err)
   const failed = result instanceof Error
   const [row] = await db
     .insert(schema.messageLog)
@@ -58,7 +63,7 @@ async function deliver(
       env: tenant.env,
       ...message,
       driver: driver.name,
-      status: failed ? 'failed' : 'sent',
+      status: failed ? 'failed' : dropped ? 'dropped' : 'sent',
       providerId: failed ? null : result.providerId,
     })
     .returning({ id: schema.messageLog.id })

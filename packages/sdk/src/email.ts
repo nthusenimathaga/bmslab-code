@@ -1,3 +1,4 @@
+import { record } from './activity'
 import { gateway } from './gateway'
 
 export type Email = {
@@ -16,6 +17,7 @@ export const email = {
   /** Send one email. It goes out from the app's own address on the platform's mail domain. */
   async send(message: Email): Promise<{ id: string }> {
     const res = await gateway('POST', '/v1/email', { json: message })
+    record('message', `Email sent to ${message.to}: ${message.subject}`)
     return (await res.json()) as { id: string }
   },
 }

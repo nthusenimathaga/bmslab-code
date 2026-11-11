@@ -4,6 +4,24 @@
 	skip_install_trust
 }
 
+# What is kept of each request to an app: enough to count visits and see errors, and nothing
+# that names the visitor. Headers and cookies are dropped, the address is cut to its network,
+# and a test link's token is taken out of the address.
+(access_log) {
+	log {
+		format filter {
+			request>headers delete
+			request>tls delete
+			request>remote_ip ip_mask 16 32
+			request>client_ip ip_mask 16 32
+			request>uri query {
+				delete t
+			}
+			resp_headers>Set-Cookie delete
+		}
+	}
+}
+
 {$STUDIO_HOST} {
 	encode zstd gzip
 
@@ -15,13 +33,32 @@
 	}
 }
 
-# An app's Test version. The first label is the app's name; each app has a Service
-# called preview-<name> that points at its Test pod.
+# An app's Test version. It is private: the platform is asked before every request, and lets
+# in the app's team and anyone holding its test link. The first label is the app's name; each
+# app has a Service called preview-<name> that points at its Test pod.
 *.preview.{$APPS_DOMAIN} {
 	encode zstd gzip
+	import access_log
+	forward_auth api:3001 {
+		uri /api/edge/preview
+	}
 	reverse_proxy preview-{labels.3}:8080 {
 		# Keep trying for a few seconds if the pod is not accepting connections yet.
 		lb_try_duration 5s
 		lb_try_interval 250ms
+	}
+}
+
+# A published app, at live-<name>. An app that is paused or was never published has no pod
+# to answer.
+*.{$APPS_DOMAIN} {
+	encode zstd gzip
+	import access_log
+	reverse_proxy live-{labels.2}:8080 {
+		lb_try_duration 5s
+		lb_try_interval 250ms
+	}
+	handle_errors {
+		respond "This app is not available right now. Please come back soon." 503
 	}
 }

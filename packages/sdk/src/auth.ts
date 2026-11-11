@@ -6,6 +6,7 @@ import { phoneNumber } from 'better-auth/plugins/phone-number'
 import { eq } from 'drizzle-orm'
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres'
 import type { FastifyInstance, FastifyRequest } from 'fastify'
+import { record } from './activity'
 import { email, type Email } from './email'
 import { HttpError } from './errors'
 import { signInList, type SignInMethod } from './manifest'
@@ -151,6 +152,19 @@ export function createAuth<TSchema extends Record<string, unknown>>(options: Aut
           }),
         },
       },
+      session: {
+        create: {
+          // A blocked person gets no session, however they proved who they are.
+          before: async (session) => {
+            const [user] = await options.db.select({ blocked: authUsers.blocked }).from(authUsers).where(eq(authUsers.id, session.userId)).limit(1)
+            if (user?.blocked) return false
+          },
+          after: async (session) => {
+            const [user] = await options.db.select({ name: authUsers.name }).from(authUsers).where(eq(authUsers.id, session.userId)).limit(1)
+            record('sign-in', `${user?.name.split(' ')[0] || 'Someone'} signed in`)
+          },
+        },
+      },
     },
     hooks: {
       // A new password signs every other device out, whatever the browser asked for.
@@ -181,7 +195,7 @@ export function createAuth<TSchema extends Record<string, unknown>>(options: Aut
     if (!session) return null
     // The session's own copy of the person has no role, so the row is read here.
     const [user] = await options.db.select().from(authUsers).where(eq(authUsers.id, session.user.id)).limit(1)
-    if (!user) return null
+    if (!user || user.blocked) return null
     return {
       id: user.id,
       phone: user.phoneNumber,

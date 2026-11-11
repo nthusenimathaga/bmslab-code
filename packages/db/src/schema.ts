@@ -199,6 +199,10 @@ export const apps = pgTable(
     name: text('name').notNull(),
     workspaceId: uuid('workspace_id').references(() => workspaces.id, { onDelete: 'cascade' }),
     createdBy: uuid('created_by').references(() => users.id, { onDelete: 'set null' }),
+    /** The business as customers see it, on messages and receipts. Empty means the app's name. */
+    businessName: text('business_name'),
+    /** Set while the owner has the Live app paused. Its data is kept and its pod is stopped. */
+    pausedAt: at('paused_at'),
     /**
      * The run that is building this app now. Claimed in one update that only succeeds while it
      * is empty, so two runs can never work on the same app at once.
@@ -226,9 +230,79 @@ export const appEnvs = pgTable(
     bucket: text('bucket').notNull(),
     /** The bundle version this environment runs. Empty until the first deploy. */
     version: integer('version'),
+    /** That version's manifest.json, which the dashboard reads its figures and key slots from. */
+    manifest: jsonb('manifest'),
     createdAt: createdAt(),
   },
   (t) => [primaryKey({ columns: [t.appId, t.env] })],
+)
+
+/**
+ * Who may receive what a Test version sends, beside the workspace's own team: an email address
+ * or a phone number (E.164). A Test message to anyone else is logged and not sent.
+ */
+export const testers = pgTable(
+  'testers',
+  {
+    appId: text('app_id')
+      .notNull()
+      .references(() => apps.id, { onDelete: 'cascade' }),
+    contact: text('contact').notNull(),
+    createdBy: uuid('created_by').references(() => users.id, { onDelete: 'set null' }),
+    createdAt: createdAt(),
+  },
+  (t) => [primaryKey({ columns: [t.appId, t.contact] })],
+)
+
+/**
+ * A link that lets anyone holding it open an app's Test version. There is a row only while the
+ * owner has the link switched on; switching it off deletes the row, and the link stops working.
+ */
+export const testLinks = pgTable('test_links', {
+  appId: text('app_id')
+    .primaryKey()
+    .references(() => apps.id, { onDelete: 'cascade' }),
+  /** SHA-256 of the token in the link, for looking a visitor's token up. */
+  tokenHash: text('token_hash').notNull().unique(),
+  /** The token itself, encrypted, so Share can show the link again. */
+  token: text('token').notNull(),
+  createdBy: uuid('created_by').references(() => users.id, { onDelete: 'set null' }),
+  createdAt: createdAt(),
+})
+
+/** Whether each person last looked at an app's Test or Live side. A missing row means Test. */
+export const appViews = pgTable(
+  'app_views',
+  {
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    appId: text('app_id')
+      .notNull()
+      .references(() => apps.id, { onDelete: 'cascade' }),
+    env: text('env', { enum: environments }).notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.appId] })],
+)
+
+/** Every copy of an app's data the owner asked for. The zip is kept in the platform bucket for a day. */
+export const exports = pgTable(
+  'exports',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    appId: text('app_id')
+      .notNull()
+      .references(() => apps.id, { onDelete: 'cascade' }),
+    env: text('env', { enum: environments }).notNull(),
+    status: text('status', { enum: ['running', 'done', 'failed'] })
+      .notNull()
+      .default('running'),
+    bytes: integer('bytes'),
+    createdBy: uuid('created_by').references(() => users.id, { onDelete: 'set null' }),
+    createdAt: createdAt(),
+    finishedAt: at('finished_at'),
+  },
+  (t) => [index('exports_app_idx').on(t.appId, t.createdAt)],
 )
 
 /** Secrets the platform holds for an app, encrypted with a key kept outside the database. */
@@ -261,7 +335,8 @@ export const messageLog = pgTable(
     body: text('body').notNull(),
     /** The driver that handled it, such as fake, resend or bulksms. */
     driver: text('driver').notNull(),
-    status: text('status', { enum: ['sent', 'failed'] }).notNull(),
+    /** dropped: a Test message to someone who is neither on the team nor a tester. It was not sent. */
+    status: text('status', { enum: ['sent', 'failed', 'dropped'] }).notNull(),
     providerId: text('provider_id'),
     createdAt: createdAt(),
   },
@@ -623,4 +698,22 @@ export const safetyFlags = pgTable(
     resolvedAt: at('resolved_at'),
   },
   (t) => [index('safety_flags_app_idx').on(t.appId, t.status)],
+)
+
+/** Every time someone in the studio looked at an app's Live data: who, and which part of it. */
+export const liveReadLog = pgTable(
+  'live_read_log',
+  {
+    id: integer('id').primaryKey().generatedAlwaysAsIdentity(),
+    appId: text('app_id')
+      .notNull()
+      .references(() => apps.id, { onDelete: 'cascade' }),
+    userId: uuid('user_id').references(() => users.id, { onDelete: 'set null' }),
+    /** The dashboard section, such as data, users or files. */
+    section: text('section').notNull(),
+    /** What was read within it: a table, a file, an export. */
+    target: text('target').notNull().default(''),
+    createdAt: createdAt(),
+  },
+  (t) => [index('live_read_log_app_idx').on(t.appId, t.createdAt)],
 )

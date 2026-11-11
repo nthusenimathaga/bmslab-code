@@ -23,5 +23,6 @@ You are trusted to write good code. This is only what you could not work out for
 - A manifest metric is one read-only SELECT. Words such as `set`, `into`, `lock`, `call` or `do` anywhere in it are refused, even as column names.
 - A page's top-level element must be one of the kit's shells. Wrap inside it, not around it.
 - `tests/` and `apps/web` can import only what their own `package.json` lists. Share types and validation through `packages/shared`.
+- The owner's dashboard shows what the server records with the SDK's `record(type, text)`: one plain line for each thing the owner would want to know happened. Nothing private goes in the text.
 - There is no scheduler. Work that must happen later is a sweep the server runs on a timer, written so that two copies of the app never do the same piece twice.
 - `scaffold_table` writes the owner's list, add, edit and delete for a table already in the schema. Use it for plain data screens and spend your effort on what is particular to this business.
