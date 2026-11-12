@@ -7,6 +7,8 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 WRANGLER=(npx --yes wrangler@4.138.0)
+# No questions: after d1 create, Wrangler otherwise waits for an answer about its config file.
+export CI=true
 SECRETS=../overlays/prod/secrets.enc.env
 
 # Its database, made once. The id is not secret and is kept in wrangler.jsonc.
