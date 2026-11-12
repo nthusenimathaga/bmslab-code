@@ -292,6 +292,11 @@ export const apps = pgTable(
      * is empty, so two runs can never work on the same app at once.
      */
     activeRunId: uuid('active_run_id'),
+    /**
+     * The look the owner chose on the Design screen: the manifest's theme. Empty until they choose,
+     * and kept equal to the latest version's theme after that.
+     */
+    theme: jsonb('theme').$type<Record<string, unknown>>(),
     createdAt: createdAt(),
     updatedAt: at('updated_at').notNull().defaultNow(),
   },
@@ -734,6 +739,8 @@ export const runs = pgTable(
     prompt: text('prompt').notNull(),
     /** An old version to bring back. Such a run needs no builder: it re-checks that version's code and saves it as a new one. */
     restores: integer('restores'),
+    /** A look to give the app. Such a run needs no builder either: the theme goes into manifest.json and the code is re-checked. */
+    theme: jsonb('theme').$type<Record<string, unknown>>(),
     /** The agent session this run started or carried on. */
     sessionId: uuid('session_id'),
     /** The model the request router chose for this run. Empty means the default for its mode. */

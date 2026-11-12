@@ -66,8 +66,9 @@ a.k-cover {
   margin-top: 6px;
 }
 .k-stat-value {
+  font-family: var(--k-font-heading), var(--k-font), system-ui, sans-serif;
   font-size: 24px;
-  font-weight: 600;
+  font-weight: var(--k-heading-weight);
   line-height: 1.25;
   letter-spacing: -0.02em;
   font-variant-numeric: tabular-nums;
@@ -104,7 +105,7 @@ a.k-cover {
   align-items: center;
   gap: 8px;
   padding: 12px 14px;
-  border-bottom: 1px solid var(--k-border);
+  border-bottom: var(--k-line) solid var(--k-border);
 }
 .k-table-search {
   width: 240px;
@@ -141,14 +142,14 @@ a.k-cover {
   font-weight: 500;
   color: var(--k-muted);
   background: var(--k-surface);
-  border-bottom: 1px solid var(--k-border);
+  border-bottom: var(--k-line) solid var(--k-border);
   white-space: nowrap;
 }
 .k-table td,
 .k-table tbody th {
   height: 50px;
   padding: 0 14px;
-  border-bottom: 1px solid var(--k-border);
+  border-bottom: var(--k-line) solid var(--k-border);
   white-space: nowrap;
 }
 /* A row's own heading cell reads as an ordinary cell. */
@@ -218,7 +219,7 @@ a.k-cover {
   align-items: center;
   gap: 8px;
   padding: 10px 14px;
-  border-top: 1px solid var(--k-border);
+  border-top: var(--k-line) solid var(--k-border);
   font-size: 13px;
   color: var(--k-muted);
 }
@@ -262,7 +263,7 @@ a.k-cover {
   gap: 8px;
   height: 160px;
   margin-top: 16px;
-  border-bottom: 1px solid var(--k-border);
+  border-bottom: var(--k-line) solid var(--k-border);
 }
 .k-bar {
   flex: 1;
@@ -307,13 +308,12 @@ a.k-cover {
   flex-direction: column;
   align-items: center;
 }
-/* Grey is the board's own value for an ordinary step: no token is this light. */
 .k-timeline-dot {
   width: 10px;
   height: 10px;
   border-radius: var(--k-radius-full);
   margin-top: 4px;
-  background: #a1a1aa;
+  background: var(--k-placeholder);
 }
 .k-timeline-dot--primary {
   background: var(--k-primary);
@@ -363,7 +363,7 @@ a.k-cover {
   font-size: 13px;
 }
 .k-dl > div + div {
-  border-top: 1px solid var(--k-border);
+  border-top: var(--k-line) solid var(--k-border);
 }
 .k-dl dt {
   flex: none;
@@ -378,7 +378,7 @@ a.k-cover {
 }
 /* A header row straight above the list is ruled off, as on the board's record card. */
 .k-item + .k-dl {
-  border-top: 1px solid var(--k-border);
+  border-top: var(--k-line) solid var(--k-border);
 }
 
 /* Month calendar */
@@ -390,7 +390,7 @@ a.k-cover {
   align-items: center;
   gap: 8px;
   padding: 12px 14px;
-  border-bottom: 1px solid var(--k-border);
+  border-bottom: var(--k-line) solid var(--k-border);
 }
 .k-cal-title {
   font-weight: 600;
@@ -413,10 +413,10 @@ a.k-cover {
   height: 72px;
   vertical-align: top;
   padding: 6px;
-  border: 1px solid var(--k-border);
+  border: var(--k-bw) solid var(--k-border);
   font-size: 12px;
   width: 14.28%;
-  background: var(--k-bg);
+  background: var(--k-card-bg);
   /* Keeps the cell's fill from covering the shared grid lines. */
   background-clip: padding-box;
 }
@@ -450,7 +450,7 @@ a.k-cover {
 }
 /* Days of the months before and after: the board's own grey, lighter than any token. */
 .k-cal-out .k-cal-day {
-  color: #c4c4c8;
+  color: var(--k-faint);
 }
 .k-cal-day[aria-current='date'] {
   background: var(--k-primary);
@@ -516,11 +516,11 @@ button.k-ev {
 .k-product {
   overflow: hidden;
 }
-/* Without a photo the striped placeholder shows. The stripes are the board's own greys. */
+/* Without a photo the striped placeholder shows. */
 .k-product-media {
   position: relative;
   aspect-ratio: 4 / 3;
-  background: repeating-linear-gradient(45deg, #f4f4f5 0 10px, #ededef 10px 20px);
+  background: repeating-linear-gradient(45deg, var(--k-surface) 0 10px, var(--k-sunken) 10px 20px);
 }
 .k-product-media img {
   position: absolute;
@@ -602,7 +602,7 @@ button.k-ev {
   padding: 10px 14px;
 }
 .k-item + .k-item {
-  border-top: 1px solid var(--k-border);
+  border-top: var(--k-line) solid var(--k-border);
 }
 .k-item-lead {
   flex: none;
@@ -727,7 +727,7 @@ button.k-ev {
 }
 .k-totals > .k-totals-last {
   padding-top: 8px;
-  border-top: 1px solid var(--k-border);
+  border-top: var(--k-line) solid var(--k-border);
   font-weight: 600;
   font-size: 15px;
 }

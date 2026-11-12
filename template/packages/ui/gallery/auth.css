@@ -19,7 +19,7 @@
 /* The board's frame, at one fixed height so the full-page layouts can be compared side by side. */
 .gau-frame {
   height: 560px;
-  border: 1px solid #eaeaec;
+  border: 1px dashed var(--k-border-soft);
   border-radius: 12px;
   overflow: auto;
 }
@@ -29,7 +29,7 @@
 }
 /* The board's stand-in for the brand image, which each app sets for itself. */
 .gau-frame .k-auth-side {
-  background: repeating-linear-gradient(45deg, #f4f4f5 0 12px, #ededef 12px 24px);
+  background: repeating-linear-gradient(45deg, var(--k-surface) 0 12px, var(--k-sunken) 12px 24px);
 }
 .gau-side-note {
   font-family: ui-monospace, monospace;

@@ -46,7 +46,7 @@ function memory(spec: Spec): string {
 /** The first message of a run. */
 export function taskPrompt(spec: Spec, cwd: string): string {
   const { task } = spec
-  if (task.kind === 'restore') throw new Error('Restoring a version needs no builder')
+  if (task.kind === 'restore' || task.kind === 'design') throw new Error('Restoring a version or a new look needs no builder')
   const pointed = spec.context.selection
     ? `\nThe owner pointed at this in the preview: ${spec.context.selection.component} “${spec.context.selection.text}” (${spec.context.selection.source}).`
     : ''

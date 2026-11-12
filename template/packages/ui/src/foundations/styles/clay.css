@@ -1,0 +1,67 @@
+/*
+ * Claymorphism: very round, puffy boxes with soft inner shadows and a coloured glow, on a pastel page.
+ * Light values that are not worked out from other tokens are set again for dark below.
+ */
+.kit[data-style='clay'] {
+  --k-radius: 24px;
+  --k-bw: 0px;
+  --k-line: 1px;
+  --k-depth: 2;
+  --k-heading-weight: 800;
+  --k-heading-tracking: -0.01em;
+  --k-clay-glow: color-mix(in srgb, var(--k-primary) 22%, transparent);
+  --k-clay-hi: rgb(255 255 255 / 0.9);
+  --k-clay-lo: rgb(0 0 0 / 0.06);
+
+  --k-bg: #ffffff;
+  --k-surface: color-mix(in srgb, var(--k-primary) 6%, #fbf8f4);
+  --k-sunken: color-mix(in srgb, var(--k-primary) 10%, #f1ece6);
+  --k-track: color-mix(in srgb, var(--k-primary) 20%, #ddd6ce);
+  --k-text: #2b2533;
+  --k-muted: #645c6e;
+  --k-placeholder: #9a93a3;
+  --k-faint: #cfc8d6;
+  --k-border-soft: color-mix(in srgb, var(--k-primary) 12%, #ece6df);
+  --k-border-strong: #9a93a3;
+  --k-page-plain: color-mix(in srgb, var(--k-primary) 8%, #fdf8f2);
+  --k-page-gradient:
+    radial-gradient(70% 60% at 0% 0%, color-mix(in srgb, var(--k-primary) 25%, #fde2e4), transparent),
+    radial-gradient(60% 60% at 100% 100%, color-mix(in srgb, var(--k-primary) 20%, #dbeafe), transparent),
+    color-mix(in srgb, var(--k-primary) 8%, #fdf8f2);
+
+  --k-card-shadow: 0 calc(5px * var(--k-depth)) calc(16px * var(--k-depth)) var(--k-clay-glow),
+    inset -3px -4px 8px var(--k-clay-lo), inset 3px 3px 8px var(--k-clay-hi);
+  --k-shadow-sm: 0 4px 10px var(--k-clay-glow);
+  --k-shadow-lg: 0 16px 40px var(--k-clay-glow), inset 3px 3px 8px var(--k-clay-hi);
+  --k-shadow-xl: 0 24px 56px rgb(0 0 0 / 0.2), inset 3px 3px 8px var(--k-clay-hi);
+
+  --k-btn-shadow: inset 0 calc(-2px * var(--k-depth)) 0 rgb(0 0 0 / 0.16),
+    0 calc(3px * var(--k-depth)) calc(8px * var(--k-depth)) var(--k-clay-glow);
+  --k-btn-shadow-active: inset 0 1px 0 rgb(0 0 0 / 0.16);
+  --k-press: translateY(1px);
+  --k-input-bg: color-mix(in srgb, var(--k-primary) 4%, #faf8f6);
+  --k-input-shadow: inset 2px 2px 5px var(--k-clay-lo), inset -2px -2px 5px var(--k-clay-hi);
+  --k-bar-bg: var(--k-bg);
+}
+
+.kit[data-style='clay'][data-mode='dark'] {
+  --k-clay-glow: rgb(0 0 0 / 0.45);
+  --k-clay-hi: rgb(255 255 255 / 0.06);
+  --k-clay-lo: rgb(0 0 0 / 0.3);
+  --k-bg: #2a2733;
+  --k-surface: color-mix(in srgb, var(--k-primary) 8%, #24212c);
+  --k-sunken: #1f1c26;
+  --k-track: #4a4555;
+  --k-text: #f3eef8;
+  --k-muted: #b3abbf;
+  --k-placeholder: #7d758a;
+  --k-faint: #4a4555;
+  --k-border-soft: #3a3645;
+  --k-border-strong: #7d758a;
+  --k-page-plain: color-mix(in srgb, var(--k-primary) 12%, #1b1922);
+  --k-page-gradient:
+    radial-gradient(70% 60% at 0% 0%, color-mix(in srgb, var(--k-primary) 30%, transparent), transparent),
+    radial-gradient(60% 60% at 100% 100%, color-mix(in srgb, var(--k-primary) 18%, transparent), transparent),
+    color-mix(in srgb, var(--k-primary) 12%, #1b1922);
+  --k-input-bg: #221f2a;
+}

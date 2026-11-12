@@ -19,11 +19,11 @@
   gap: 12px;
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
   font-size: 11px;
-  color: #71717a;
+  color: var(--k-muted);
 }
 .gp-frame {
   height: 640px;
-  border: 1px solid #eaeaec;
+  border: 1px dashed var(--k-border-soft);
   border-radius: 12px;
   overflow: auto;
   background: var(--k-bg);
@@ -54,7 +54,7 @@
   width: 40px;
   height: 40px;
   border-radius: var(--k-radius);
-  background: repeating-linear-gradient(45deg, #f4f4f5 0 10px, #ededef 10px 20px);
+  background: repeating-linear-gradient(45deg, var(--k-surface) 0 10px, var(--k-sunken) 10px 20px);
 }
 .gp-amount {
   font-size: 13px;

@@ -1,0 +1,57 @@
+/*
+ * Soft UI: boxes the same colour as the page, raised by a light and a dark shadow, and inputs
+ * pressed in. Every value comes from --k-base, --k-hi and --k-lo, so dark only sets those again.
+ */
+.kit[data-style='soft'] {
+  --k-radius: 16px;
+  --k-bw: 0px;
+  --k-line: 1px;
+  --k-depth: 2;
+  --k-base: #e6e9ef;
+  --k-hi: #ffffff;
+  --k-lo: #c3c9d4;
+
+  --k-bg: var(--k-base);
+  --k-surface: #dde1e8;
+  --k-sunken: #d5dae2;
+  --k-track: #c3c9d4;
+  --k-text: #2d3644;
+  --k-muted: #556070;
+  --k-placeholder: #8590a0;
+  --k-faint: #b4bcc8;
+  --k-border-soft: #d1d6de;
+  --k-border-strong: #8590a0;
+  --k-page-plain: var(--k-base);
+  --k-page-gradient: linear-gradient(145deg, color-mix(in srgb, var(--k-primary) 12%, var(--k-base)), var(--k-base) 70%);
+
+  --k-card-bg: var(--k-base);
+  --k-float-bg: var(--k-base);
+  --k-card-shadow: calc(4px * var(--k-depth)) calc(4px * var(--k-depth)) calc(10px * var(--k-depth)) var(--k-lo),
+    calc(-4px * var(--k-depth)) calc(-4px * var(--k-depth)) calc(10px * var(--k-depth)) var(--k-hi);
+  --k-shadow-sm: 3px 3px 6px var(--k-lo), -3px -3px 6px var(--k-hi);
+  --k-shadow-lg: 10px 10px 24px var(--k-lo), -10px -10px 24px var(--k-hi);
+  --k-shadow-xl: 16px 16px 40px rgb(0 0 0 / 0.25);
+
+  --k-btn-shadow: calc(2px * var(--k-depth)) calc(2px * var(--k-depth)) calc(5px * var(--k-depth)) var(--k-lo),
+    calc(-2px * var(--k-depth)) calc(-2px * var(--k-depth)) calc(5px * var(--k-depth)) var(--k-hi);
+  --k-btn-shadow-active: inset 2px 2px 5px var(--k-lo), inset -2px -2px 5px var(--k-hi);
+  --k-input-bg: var(--k-base);
+  --k-input-shadow: inset 2px 2px 5px var(--k-lo), inset -2px -2px 5px var(--k-hi);
+  --k-bar-bg: var(--k-base);
+}
+
+.kit[data-style='soft'][data-mode='dark'] {
+  --k-base: #23262d;
+  --k-hi: #2e323b;
+  --k-lo: #16181d;
+  --k-surface: #2a2e36;
+  --k-sunken: #1f2228;
+  --k-track: #3a3f4a;
+  --k-text: #e3e8f0;
+  --k-muted: #9aa4b4;
+  --k-placeholder: #6b7484;
+  --k-faint: #4a5160;
+  --k-border-soft: #30343d;
+  --k-border-strong: #6b7484;
+  --k-shadow-xl: 16px 16px 40px rgb(0 0 0 / 0.5);
+}

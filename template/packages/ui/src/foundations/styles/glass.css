@@ -1,0 +1,73 @@
+/*
+ * Liquid Glass: see-through panels, blurred over a colourful background made from the primary colour.
+ * Light values that are not worked out from other tokens are set again for dark below.
+ */
+.kit[data-style='glass'] {
+  --k-radius: 16px;
+  --k-bw: 1px;
+  --k-line: 1px;
+  --k-depth: 1;
+
+  --k-bg: rgb(255 255 255 / 0.6);
+  --k-surface: rgb(255 255 255 / 0.45);
+  --k-sunken: rgb(15 23 42 / 0.07);
+  --k-track: rgb(15 23 42 / 0.2);
+  --k-text: #0f172a;
+  --k-muted: #475569;
+  --k-placeholder: #64748b;
+  --k-faint: #94a3b8;
+  --k-border-soft: rgb(255 255 255 / 0.75);
+  --k-border-strong: rgb(15 23 42 / 0.3);
+  --k-page-plain: linear-gradient(160deg, color-mix(in srgb, var(--k-primary) 12%, #f8fafc), #eef2f7);
+  --k-page-gradient:
+    radial-gradient(60% 50% at 0% 0%, color-mix(in srgb, var(--k-primary) 55%, transparent), transparent),
+    radial-gradient(50% 50% at 100% 15%, color-mix(in srgb, var(--k-primary) 30%, #f0abfc), transparent),
+    radial-gradient(60% 60% at 50% 100%, color-mix(in srgb, var(--k-primary) 25%, #67e8f9), transparent), #eef2ff;
+  --k-page: var(--k-page-gradient);
+
+  --k-card-bg: rgb(255 255 255 / 0.5);
+  --k-float-bg: rgb(255 255 255 / 0.8);
+  --k-blur: blur(20px) saturate(170%);
+  --k-card-shadow: inset 0 1px 0 rgb(255 255 255 / 0.7),
+    0 calc(8px * var(--k-depth)) calc(32px * var(--k-depth)) rgb(15 23 42 / calc(0.08 * var(--k-depth)));
+  --k-shadow-sm: 0 2px 8px rgb(15 23 42 / 0.08);
+  --k-shadow-lg: 0 16px 48px rgb(15 23 42 / 0.16);
+  --k-shadow-xl: 0 24px 64px rgb(15 23 42 / 0.22);
+
+  --k-btn-shadow: inset 0 1px 0 rgb(255 255 255 / 0.35);
+  --k-input-bg: rgb(255 255 255 / 0.55);
+  --k-bar-bg: rgb(255 255 255 / 0.4);
+  --k-bar-dark-bg: rgb(15 23 42 / 0.82);
+  --k-bar-dark-surface: rgb(255 255 255 / 0.08);
+  --k-bar-dark-line: rgb(255 255 255 / 0.12);
+}
+
+.kit[data-style='glass'][data-mode='dark'] {
+  --k-bg: rgb(255 255 255 / 0.08);
+  --k-surface: rgb(255 255 255 / 0.06);
+  --k-sunken: rgb(255 255 255 / 0.08);
+  --k-track: rgb(255 255 255 / 0.22);
+  --k-text: #f1f5f9;
+  --k-muted: #a3b1c6;
+  --k-placeholder: #718096;
+  --k-faint: #475569;
+  --k-border-soft: rgb(255 255 255 / 0.14);
+  --k-border-strong: rgb(255 255 255 / 0.42);
+  --k-page-plain: linear-gradient(160deg, color-mix(in srgb, var(--k-primary) 20%, #0b1020), #070a14);
+  --k-page-gradient:
+    radial-gradient(60% 50% at 0% 0%, color-mix(in srgb, var(--k-primary) 50%, transparent), transparent),
+    radial-gradient(50% 50% at 100% 15%, color-mix(in srgb, var(--k-primary) 30%, #7e22ce), transparent),
+    radial-gradient(60% 60% at 50% 100%, color-mix(in srgb, var(--k-primary) 25%, #0e7490), transparent), #0b1020;
+
+  --k-card-bg: rgb(255 255 255 / 0.06);
+  --k-float-bg: rgb(20 24 38 / 0.85);
+  --k-card-shadow: inset 0 1px 0 rgb(255 255 255 / 0.08),
+    0 calc(8px * var(--k-depth)) calc(32px * var(--k-depth)) rgb(0 0 0 / calc(0.3 * var(--k-depth)));
+  --k-shadow-sm: 0 2px 8px rgb(0 0 0 / 0.3);
+  --k-shadow-lg: 0 16px 48px rgb(0 0 0 / 0.5);
+  --k-shadow-xl: 0 24px 64px rgb(0 0 0 / 0.6);
+  --k-btn-shadow: inset 0 1px 0 rgb(255 255 255 / 0.15);
+  --k-input-bg: rgb(255 255 255 / 0.06);
+  --k-bar-bg: rgb(255 255 255 / 0.04);
+  --k-bar-dark-bg: rgb(0 0 0 / 0.45);
+}

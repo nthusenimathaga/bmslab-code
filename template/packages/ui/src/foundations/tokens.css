@@ -1,6 +1,10 @@
 /*
- * Theme tokens. An app sets three values (--k-primary, --k-radius, --k-font)
- * through <ThemeProvider>; every component reads the tokens below and follows.
+ * Theme tokens. Every component reads the tokens below, so a theme reaches the whole kit.
+ *
+ * <KitProvider> sets the app's choices on .kit: data-style picks one of the six styles in
+ * ./styles, data-mode is light or dark, data-sidebar can make the bar dark on its own, and the
+ * owner's adjustments (corners, border width and colour, shadow, background) arrive as inline
+ * values that win over the style's own. The values here are Minimal Modern, in light.
  */
 *,
 *::before,
@@ -13,41 +17,181 @@ body {
 }
 
 .kit {
+  /* Set by KitProvider from the primary colour, so text on and beside it stays readable. */
   --k-primary: #18181b;
-  --k-radius: 8px;
-  --k-font: 'Inter Variable';
-
   --k-primary-fg: #ffffff;
+  --k-primary-text: var(--k-primary);
+
+  --k-font: 'Inter Variable';
+  --k-font-heading: var(--k-font);
+  --k-heading-weight: 600;
+  --k-heading-tracking: -0.02em;
+
+  /* Neutrals. --k-bg is a box's own fill (cards, inputs); --k-page is behind everything. */
   --k-bg: #ffffff;
   --k-surface: #f7f7f8;
-  --k-border: #e4e4e7;
+  --k-sunken: #ededef;
+  --k-track: #d4d4d8;
   --k-text: #18181b;
   --k-muted: #71717a;
+  --k-placeholder: #a1a1aa;
+  --k-faint: #c4c4c8;
+  --k-border-soft: #e4e4e7;
+  --k-border-strong: #a1a1aa;
+  --k-border: var(--k-border-soft);
+  --k-page-plain: var(--k-bg);
+  --k-page-gradient:
+    radial-gradient(80% 60% at 0% 0%, color-mix(in srgb, var(--k-primary) 14%, transparent), transparent),
+    radial-gradient(60% 60% at 100% 100%, color-mix(in srgb, var(--k-primary) 8%, transparent), transparent),
+    var(--k-bg);
+  --k-page: var(--k-page-plain);
+
+  /* Status colours: a strong shade for icons and solid fills, and a tint, a line and ink for boxes. */
   --k-success: #15803d;
   --k-warning: #b45309;
   --k-danger: #b91c1c;
+  --k-danger-fg: #ffffff;
   --k-info: #1d4ed8;
+  --k-success-bg: #f0fdf4;
+  --k-success-line: #bbf7d0;
+  --k-success-ink: #166534;
+  --k-warning-bg: #fffbeb;
+  --k-warning-line: #fde68a;
+  --k-warning-ink: #92400e;
+  --k-danger-bg: #fef2f2;
+  --k-danger-line: #fecaca;
+  --k-danger-ink: #991b1b;
+  --k-info-bg: #eff6ff;
+  --k-info-line: #bfdbfe;
+  --k-info-ink: #1e40af;
 
+  /* Corners. */
+  --k-radius: 8px;
   --k-radius-sm: calc(var(--k-radius) / 2);
   --k-radius-md: var(--k-radius);
   --k-radius-lg: calc(var(--k-radius) + 4px);
   --k-radius-full: 999px;
 
-  /* Elevation: level 1 is a border, levels 2 and 3 are these shadows. */
+  /* Lines: --k-bw outlines a box, --k-line divides inside one. */
+  --k-bw: 1px;
+  --k-line: 1px;
+
+  /* Shadow strength, 0 to 3. A style's resting shadows grow with it. */
+  --k-depth: 0;
+  --k-card-bg: var(--k-bg);
+  --k-card-shadow: 0 1px 2px rgb(0 0 0 / calc(0.05 * var(--k-depth))),
+    0 calc(4px * var(--k-depth)) calc(12px * var(--k-depth)) rgb(0 0 0 / calc(0.04 * var(--k-depth)));
   --k-shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.06), 0 1px 3px rgba(0, 0, 0, 0.08);
   --k-shadow-lg: 0 12px 32px rgba(0, 0, 0, 0.12);
+  --k-shadow-xl: 0 24px 64px rgba(0, 0, 0, 0.18);
+  /* Menus, dialogs and sheets sit above the page. */
+  --k-float-bg: var(--k-bg);
+  --k-blur: none;
+  --k-overlay: rgba(24, 24, 27, 0.42);
 
+  /* Buttons and inputs. */
+  --k-btn-line: transparent;
+  --k-btn-shadow: none;
+  --k-btn-shadow-active: var(--k-btn-shadow);
+  --k-press: none;
+  --k-input-bg: var(--k-bg);
+  --k-input-shadow: none;
+
+  /* The sidebar's fill, and the colours it takes when the owner makes it dark. */
+  --k-bar-bg: var(--k-surface);
+  --k-bar-dark-bg: #18181b;
+  --k-bar-dark-surface: #27272a;
+  --k-bar-dark-line: #2e2e33;
+
+  /* A dark toast on a light page, a lighter one on a dark page. */
+  --k-toast-bg: #18181b;
+  --k-toast-fg: #fafafa;
+
+  color-scheme: light;
   font-family: var(--k-font), system-ui, sans-serif;
   font-size: 14px;
   line-height: 1.5;
   color: var(--k-text);
-  background: var(--k-bg);
+  background: var(--k-page);
   -webkit-font-smoothing: antialiased;
   min-height: 100vh;
 }
 
+/* Dark mode, shared by every style that does not bring its own. */
+.kit[data-mode='dark'] {
+  --k-bg: #18181b;
+  --k-surface: #27272a;
+  --k-sunken: #2e2e33;
+  --k-track: #52525b;
+  --k-text: #fafafa;
+  --k-muted: #a1a1aa;
+  --k-placeholder: #71717a;
+  --k-faint: #52525b;
+  --k-border-soft: #2e2e33;
+  --k-border-strong: #71717a;
+  --k-page-plain: #0f0f11;
+  --k-page-gradient:
+    radial-gradient(80% 60% at 0% 0%, color-mix(in srgb, var(--k-primary) 22%, transparent), transparent),
+    radial-gradient(60% 60% at 100% 100%, color-mix(in srgb, var(--k-primary) 12%, transparent), transparent),
+    #0f0f11;
+
+  --k-success: #4ade80;
+  --k-warning: #fbbf24;
+  --k-danger: #f87171;
+  --k-danger-fg: #18181b;
+  --k-info: #60a5fa;
+  --k-success-bg: rgb(34 197 94 / 0.12);
+  --k-success-line: rgb(34 197 94 / 0.32);
+  --k-success-ink: #86efac;
+  --k-warning-bg: rgb(245 158 11 / 0.12);
+  --k-warning-line: rgb(245 158 11 / 0.32);
+  --k-warning-ink: #fcd34d;
+  --k-danger-bg: rgb(239 68 68 / 0.12);
+  --k-danger-line: rgb(239 68 68 / 0.32);
+  --k-danger-ink: #fca5a5;
+  --k-info-bg: rgb(59 130 246 / 0.12);
+  --k-info-line: rgb(59 130 246 / 0.32);
+  --k-info-ink: #93c5fd;
+
+  --k-card-shadow: 0 1px 2px rgb(0 0 0 / calc(0.3 * var(--k-depth))),
+    0 calc(4px * var(--k-depth)) calc(12px * var(--k-depth)) rgb(0 0 0 / calc(0.25 * var(--k-depth)));
+  --k-shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.4), 0 1px 3px rgba(0, 0, 0, 0.3);
+  --k-shadow-lg: 0 12px 32px rgba(0, 0, 0, 0.5);
+  --k-shadow-xl: 0 24px 64px rgba(0, 0, 0, 0.6);
+  --k-overlay: rgba(0, 0, 0, 0.6);
+  --k-bar-bg: #141416;
+  --k-bar-dark-bg: #09090b;
+  --k-bar-dark-surface: #1c1c1f;
+  --k-bar-dark-line: #232326;
+  --k-toast-bg: #3f3f46;
+  --k-toast-fg: #fafafa;
+
+  color-scheme: dark;
+}
+
+/*
+ * A dark sidebar: the bar takes dark neutrals of its own, whatever the mode. Tokens that are
+ * worked out from others are set again here, because they were settled on .kit.
+ */
+.kit[data-sidebar='dark'] .k-shell-bar {
+  --k-bg: var(--k-bar-dark-bg);
+  --k-surface: var(--k-bar-dark-surface);
+  --k-sunken: var(--k-bar-dark-surface);
+  --k-text: #fafafa;
+  --k-muted: #a1a1aa;
+  --k-border: var(--k-bar-dark-line);
+  --k-card-bg: var(--k-bar-dark-bg);
+  --k-float-bg: var(--k-bar-dark-bg);
+  --k-input-bg: var(--k-bar-dark-surface);
+  --k-bar-bg: var(--k-bar-dark-bg);
+  --k-primary-text: color-mix(in srgb, var(--k-primary) 55%, #ffffff);
+  background: var(--k-bar-dark-bg);
+  color: var(--k-text);
+  color-scheme: dark;
+}
+
 .kit a {
-  color: var(--k-primary);
+  color: var(--k-primary-text);
 }
 
 .kit :focus-visible {
@@ -65,21 +209,23 @@ body {
 }
 
 /* Type scale: Display 32, H1 24, H2 18, H3 16, Body 14, Small 12. */
+/* Headings take the heading font of the pairing and the style's weight. Each group's titles do the same. */
 .k-display,
 .k-h1,
 .k-h2,
 .k-h3 {
   margin: 0;
-  font-weight: 600;
+  font-family: var(--k-font-heading), var(--k-font), system-ui, sans-serif;
+  font-weight: var(--k-heading-weight);
   line-height: 1.25;
 }
 .k-display {
   font-size: 32px;
-  letter-spacing: -0.02em;
+  letter-spacing: var(--k-heading-tracking);
 }
 .k-h1 {
   font-size: 24px;
-  letter-spacing: -0.02em;
+  letter-spacing: var(--k-heading-tracking);
 }
 .k-h2 {
   font-size: 18px;
@@ -109,17 +255,18 @@ body {
 }
 
 .k-card {
-  border: 1px solid var(--k-border);
+  border: var(--k-bw) solid var(--k-border);
   border-radius: var(--k-radius-lg);
-  background: var(--k-bg);
+  background: var(--k-card-bg);
+  box-shadow: var(--k-card-shadow);
+  backdrop-filter: var(--k-blur);
   min-width: 0;
 }
 .k-card--pad {
   padding: 16px;
 }
 .k-card--raised {
-  border-color: transparent;
-  box-shadow: var(--k-shadow-sm);
+  box-shadow: var(--k-shadow-sm), var(--k-card-shadow);
 }
 
 .k-sr {

@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { themeSchema } from './theme'
 
 /**
  * manifest.json: what an app is allowed to use and how it looks.
@@ -27,18 +28,8 @@ export const signInList = z
   .refine((list) => new Set(list).size === list.length, 'List each sign-in method once')
 
 export const layoutNames = ['sidebar', 'topbar', 'rail', 'split'] as const
-export const fontNames = ['Inter', 'DM Sans', 'Manrope'] as const
 
-/** Contrast of white text on a colour, by the WCAG formula. 4.5 or more is readable. */
-export function contrastWithWhite(hex: string): number {
-  const channel = (i: number) => {
-    const c = parseInt(hex.slice(1 + i * 2, 3 + i * 2), 16) / 255
-    return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4
-  }
-  const luminance = 0.2126 * channel(0) + 0.7152 * channel(1) + 0.0722 * channel(2)
-  return 1.05 / (luminance + 0.05)
-}
-
+export * from './theme'
 const writes = /\b(insert|update|delete|merge|truncate|drop|alter|create|grant|revoke|copy|call|do|set|lock|vacuum|refresh|comment|execute|prepare|listen|notify)\b/i
 
 /** A quick look at a metric's SQL: one statement that only reads. The database enforces it too. */
@@ -63,14 +54,8 @@ const metric = z.strictObject({
 export const manifestSchema = z.strictObject({
   /** The business name, as customers see it. */
   name: z.string().min(1).max(60),
-  theme: z.strictObject({
-    accent: z
-      .string()
-      .regex(/^#[0-9a-fA-F]{6}$/, 'Use a hex colour such as #0F766E')
-      .refine((hex) => contrastWithWhite(hex) >= 4.5, 'The accent colour must be dark enough for white text'),
-    radius: z.number().int().min(0).max(16),
-    font: z.enum(fontNames),
-  }),
+  /** The app's look. See ./theme.ts for the styles, font pairings and each style's limits. */
+  theme: themeSchema,
   layout: z.enum(layoutNames),
   capabilities: z
     .array(z.enum(capabilityNames))
@@ -105,7 +90,7 @@ export type Manifest = z.infer<typeof manifestSchema>
 
 export type ManifestResult = { ok: true; manifest: Manifest } | { ok: false; errors: string[] }
 
-/** Check a manifest. Errors read as "theme.accent: The accent colour must be dark enough for white text". */
+/** Check a manifest. Errors read as "theme.radius: Corners for Neo Brutalist go from 0 to 12". */
 export function validateManifest(input: unknown): ManifestResult {
   const result = manifestSchema.safeParse(input)
   if (result.success) return { ok: true, manifest: result.data }

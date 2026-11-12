@@ -51,7 +51,7 @@ function BuildPlan() {
         title={loaded.app.name}
         step="plan"
         back={
-          <Link to="/apps/$appId/brief" params={{ appId }} className="back" aria-label="Back to summary">
+          <Link to="/apps/$appId/design" params={{ appId }} className="back" aria-label="Back to Design">
             <BackIcon />
           </Link>
         }

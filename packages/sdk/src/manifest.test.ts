@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import { contrastWithWhite, isReadOnlySelect, validateManifest } from './manifest'
+import { isReadOnlySelect, styleRules, validateManifest } from './manifest'
 
 const valid = {
   name: "Lerato's Hair Studio",
-  theme: { accent: '#C2255C', radius: 8, font: 'Inter' },
+  theme: { style: 'minimal', primary: '#C2255C', font: 'clean' },
   layout: 'sidebar',
   capabilities: ['auth', 'sms'],
 }
@@ -18,8 +18,8 @@ describe('validateManifest', () => {
   })
 
   it('says where the problem is', () => {
-    const result = validateManifest({ ...valid, theme: { ...valid.theme, accent: '#FDE68A' } })
-    expect(result).toEqual({ ok: false, errors: ['theme.accent: The accent colour must be dark enough for white text'] })
+    const result = validateManifest({ ...valid, theme: { ...valid.theme, style: 'brutalist', radius: 20 } })
+    expect(result).toEqual({ ok: false, errors: ['theme.radius: Corners for Neo Brutalist go from 0 to 12'] })
   })
 
   it('refuses unknown fields, layouts and capabilities', () => {
@@ -73,15 +73,47 @@ describe('isReadOnlySelect', () => {
   })
 })
 
-describe('contrastWithWhite', () => {
-  it('matches the known extremes', () => {
-    expect(contrastWithWhite('#000000')).toBeCloseTo(21, 1)
-    expect(contrastWithWhite('#FFFFFF')).toBeCloseTo(1, 1)
+describe('theme', () => {
+  const theme = (t: object) => validateManifest({ ...valid, theme: t })
+
+  it('opens in light with a light sidebar unless told otherwise', () => {
+    expect(theme(valid.theme)).toMatchObject({ ok: true, manifest: { theme: { mode: 'light', sidebar: 'light' } } })
   })
 
-  it('passes every accent on the design boards', () => {
-    for (const accent of ['#18181B', '#1D4ED8', '#0F766E', '#C2255C']) {
-      expect(contrastWithWhite(accent)).toBeGreaterThanOrEqual(4.5)
+  it('takes any primary colour, light ones too', () => {
+    expect(theme({ ...valid.theme, primary: '#FDE68A' }).ok).toBe(true)
+    expect(theme({ ...valid.theme, primary: 'pink' }).ok).toBe(false)
+  })
+
+  it("keeps each adjustment within the style's limits", () => {
+    expect(theme({ ...valid.theme, style: 'clay', radius: 32, shadow: 3 }).ok).toBe(true)
+    expect(theme({ ...valid.theme, style: 'soft', shadow: 0 })).toEqual({
+      ok: false,
+      errors: ['theme.shadow: Shadows for Soft UI go from 1 to 3'],
+    })
+    expect(theme({ ...valid.theme, style: 'brutalist', borderColor: 'soft' })).toEqual({
+      ok: false,
+      errors: ['theme.borderColor: Neo Brutalist borders can be strong or primary'],
+    })
+  })
+
+  it("starts every style inside its own limits", () => {
+    for (const rule of Object.values(styleRules)) {
+      const d = rule.defaults
+      expect(d.radius).toBeGreaterThanOrEqual(rule.radius[0])
+      expect(d.radius).toBeLessThanOrEqual(rule.radius[1])
+      expect(d.border).toBeGreaterThanOrEqual(rule.border[0])
+      expect(d.border).toBeLessThanOrEqual(rule.border[1])
+      expect(d.shadow).toBeGreaterThanOrEqual(rule.shadow[0])
+      expect(d.shadow).toBeLessThanOrEqual(rule.shadow[1])
+      expect(rule.borderColors).toContain(d.borderColor)
     }
+  })
+
+  it('reads the old three-value theme as Minimal Modern', () => {
+    expect(theme({ accent: '#C2255C', radius: 12, font: 'Manrope' })).toMatchObject({
+      ok: true,
+      manifest: { theme: { style: 'minimal', primary: '#C2255C', font: 'smooth', radius: 12, mode: 'light' } },
+    })
   })
 })

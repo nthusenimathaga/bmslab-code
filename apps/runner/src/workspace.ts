@@ -99,6 +99,13 @@ export function createWorkspace(appDir: string, options: { registryUrl?: string;
       await install()
     },
 
+    /** Give manifest.json this theme, leaving the rest of it as it is. */
+    async setTheme(theme: Record<string, unknown>) {
+      const file = join(appDir, 'manifest.json')
+      const manifest = JSON.parse(await readFile(file, 'utf8')) as Record<string, unknown>
+      await writeFile(file, `${JSON.stringify({ ...manifest, theme }, null, 2)}\n`)
+    },
+
     /** A fingerprint of the code as it stands, to tell whether anything changed between two moments. */
     async tree(): Promise<string> {
       await git('add', '--all')

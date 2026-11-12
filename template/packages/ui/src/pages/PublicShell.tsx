@@ -1,6 +1,7 @@
 import { useRef, type MouseEvent, type ReactNode } from 'react'
 import { cn } from '../foundations/cn'
-import { KitLink } from '../foundations/KitProvider'
+import { KitLink, useKitTheme } from '../foundations/KitProvider'
+import { ModeSwitch } from '../layouts/ModeSwitch'
 
 export type PublicShellProps = {
   /** The business name, written beside the logo. It links to the home page. */
@@ -42,6 +43,8 @@ export function PublicShell({
   className,
   children,
 }: PublicShellProps) {
+  const theme = useKitTheme()
+  const logo = logoSrc ?? theme.logo
   const main = useRef<HTMLElement>(null)
 
   // The focus is moved by hand, so the address, and with it the app's router, is left alone.
@@ -59,10 +62,13 @@ export function PublicShell({
       <div className="k-public-column">
         <header className="k-public-bar">
           <KitLink href={homeHref} className="k-logo k-public-brand">
-            {logoSrc ? <img className="k-logo-mark" src={logoSrc} alt="" /> : <span className="k-logo-mark" />}
+            {logo ? <img className="k-logo-mark" src={logo} alt="" /> : <span className="k-logo-mark" />}
             <span className="k-logo-name">{brand}</span>
           </KitLink>
-          {actions != null && <div className="k-public-actions">{actions}</div>}
+          <div className="k-public-actions">
+            {actions}
+            <ModeSwitch />
+          </div>
         </header>
 
         <main id={mainId} ref={main} tabIndex={-1} className="k-public-main">

@@ -11,7 +11,7 @@ import type {
   VersionSummary,
   WorkspaceView,
 } from '@bms/shared/workspace'
-import { and, asc, desc, eq, inArray } from 'drizzle-orm'
+import { and, asc, desc, eq, inArray, sql } from 'drizzle-orm'
 import type { Member } from '../../core/http'
 import type { AppService } from '../apps/service'
 import { findApp, latestPlan } from '../briefs/service'
@@ -148,7 +148,9 @@ export function createWorkspaceViews(deps: { db: Db; runs: RunService; apps: App
       .from(schema.questions)
       .innerJoin(schema.runs, eq(schema.runs.id, schema.questions.runId))
       .where(eq(schema.runs.chatId, chat.id))
-    const chatRuns = await db.select({ id: schema.runs.id, prompt: schema.runs.prompt, restores: schema.runs.restores }).from(schema.runs).where(eq(schema.runs.chatId, chat.id))
+    const chatRuns = await db
+      .select({ id: schema.runs.id, prompt: schema.runs.prompt, restores: schema.runs.restores, theme: sql<boolean>`${schema.runs.theme} is not null` })
+      .from(schema.runs).where(eq(schema.runs.chatId, chat.id))
 
     const messages = rows.flatMap((row): ChatMessage[] => {
       const base = { id: row.id, at: row.createdAt.toISOString() }

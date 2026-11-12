@@ -7,6 +7,7 @@ const spec = (task: Spec['task'], more: Partial<Spec> = {}): Spec => ({
   mode: 'build',
   model: 'm',
   app: { id: 'a', name: 'Lerato "Bookings"' },
+  theme: null,
   task,
   context: {},
   sessionId: null,

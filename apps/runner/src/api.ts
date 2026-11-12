@@ -9,6 +9,7 @@ export type Task =
   | { kind: 'step'; key: string; title: string; detail: string; recipe: string | null; n: number; of: number }
   | { kind: 'change' | 'question'; text: string }
   | { kind: 'restore'; version: number; commit: string; label: string }
+  | { kind: 'design'; label: string }
 
 export type Spec = {
   runId: string
@@ -17,6 +18,8 @@ export type Spec = {
   /** A stronger model for the attempt after one that failed its checks. */
   escalationModel?: string
   app: { id: string; name: string }
+  /** The look the app should have. manifest.json's theme is set to it before any work starts. */
+  theme: Record<string, unknown> | null
   task: Task
   context: {
     attachment?: { key: string; name: string; type: string }

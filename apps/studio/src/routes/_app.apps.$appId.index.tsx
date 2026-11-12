@@ -62,6 +62,12 @@ function Workspace() {
             </Link>
           </nav>
           {dashboard ? <span className="gap" /> : <AddressBar preview={preview} />}
+          {ws.app.canEdit && !live && (
+            <Link to="/apps/$appId/design" params={{ appId }} className="b b-sm" title="Change your app's style, colours and fonts">
+              <Icon name="palette" size={14} />
+              Design
+            </Link>
+          )}
           {ws.live.version !== null && <EnvSwitch env={env} onPick={setEnv} />}
           <PublishButton appId={appId} name={ws.app.name} env={env} live={ws.live} canEdit={ws.app.canEdit} />
         </div>

@@ -1,5 +1,5 @@
 import { briefSections, missing, type Brief, type BriefSection } from '@bms/shared/brief'
-import { Link, createFileRoute, useRouter } from '@tanstack/react-router'
+import { Link, createFileRoute } from '@tanstack/react-router'
 import { useState } from 'react'
 import { BackIcon } from '../components/BackIcon'
 import { FlowBar } from '../components/FlowBar'
@@ -14,7 +14,6 @@ export const Route = createFileRoute('/_app/apps/$appId/brief/')({
 })
 
 function BriefSummary() {
-  const router = useRouter()
   const { appId } = Route.useParams()
   const app = Route.useLoaderData()
   const { me } = Route.useRouteContext()
@@ -30,11 +29,6 @@ function BriefSummary() {
       setBrief(saved.data)
     })
     if (ok) setEditing(null)
-  }
-
-  const createPlan = async () => {
-    const ok = await action.run(() => api(`/apps/${appId}/plan`, { method: 'POST' }))
-    if (ok) await router.navigate({ to: '/apps/$appId/plan', params: { appId } })
   }
 
   return (
@@ -73,7 +67,7 @@ function BriefSummary() {
 
           <div style={{ marginTop: 32, display: 'flex', flexDirection: 'column', gap: 12 }}>
             {canEdit && todo.length > 0 && (
-              <p className="note note-ok">Still needed before a plan can be made: {todo.map((item) => item.label).join(', ')}.</p>
+              <p className="note note-ok">Still needed before you go on: {todo.map((item) => item.label).join(', ')}.</p>
             )}
             <Problem>{action.error}</Problem>
           </div>
@@ -88,9 +82,15 @@ function BriefSummary() {
                   <Link className="b" to="/apps/$appId/brief/chat" params={{ appId }}>
                     Edit in chat
                   </Link>
-                  <button className="b bp" style={{ padding: '0 16px' }} disabled={action.busy || todo.length > 0} onClick={createPlan}>
-                    Create plan
-                  </button>
+                  {todo.length > 0 ? (
+                    <button className="b bp" style={{ padding: '0 16px' }} disabled>
+                      Next: Design
+                    </button>
+                  ) : (
+                    <Link className="b bp" style={{ padding: '0 16px' }} to="/apps/$appId/design" params={{ appId }}>
+                      Next: Design
+                    </Link>
+                  )}
                 </>
               )
             )}

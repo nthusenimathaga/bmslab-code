@@ -11,6 +11,7 @@ You are trusted to write good code. This is only what you could not work out for
 
 - **Where you write.** `apps/web`, `apps/server`, `packages/schema`, `packages/shared`, `tests`. Everything else is locked and is laid over the app again at every build, so a change there is lost.
 - **The manifest** changes only through `set_manifest`, whole each time. Its schema is `packages/sdk/src/manifest.ts`. Declare what the app uses; turn on only what the owner asked for.
+- **The look** is the manifest's `theme`, which the owner sets on the Design screen. Copy it unchanged into every `set_manifest`, and change it only when the owner asks for a different look. Pages take it from the kit's tokens, so never hard-code a colour, font, border or shadow: use `border` or `border-2` for lines and `font-heading` for headings, and they follow the chosen style.
 - **Screens come from `@app/ui`.** Read `packages/ui/src` for what exists and `packages/ui/eslint` for the rules the lint enforces. If the kit lacks something, compose what it has; do not write a new primitive.
 - **The outside world is `@bmslab/sdk`.** Database, sign-in, email, SMS, files, payments and outside APIs. Read `packages/sdk/src`. The server has no other way out, and no secrets: the platform holds every key.
 - **Packages.** Only the ones the Dependencies check allows. Build what is missing rather than reach for a library.

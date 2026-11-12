@@ -10,9 +10,9 @@
 }
 .gl-pick {
   padding: 10px;
-  border: 1px solid #eaeaec;
+  border: 1px dashed var(--k-border-soft);
   border-radius: 12px;
-  background: #ffffff;
+  background: var(--k-card-bg);
   cursor: pointer;
   font: inherit;
   color: inherit;
@@ -28,7 +28,7 @@
 .gl-thumb {
   height: 84px;
   border-radius: 6px;
-  background: #f4f4f5;
+  background: var(--k-surface);
   display: flex;
   gap: 4px;
   padding: 6px;
@@ -57,12 +57,12 @@
   margin: 24px 0 0;
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
   font-size: 12px;
-  color: #71717a;
+  color: var(--k-muted);
 }
 
 .gl-frame {
   margin-top: 20px;
-  border: 1px solid #eaeaec;
+  border: 1px dashed var(--k-border-soft);
   border-radius: 12px;
   overflow: hidden;
   height: 660px;
@@ -83,7 +83,7 @@
   justify-content: center;
   align-items: center;
   gap: 40px;
-  background: #f4f4f5;
+  background: var(--k-surface);
 }
 /* 390 pixels of screen inside the bezel. */
 .gl-phone {
@@ -111,16 +111,16 @@
 }
 .gl-uses div {
   padding: 16px;
-  border: 1px solid #f0f0f2;
+  border: 1px dashed var(--k-border-soft);
   border-radius: 12px;
-  background: #fcfcfd;
+  background: var(--k-surface);
   font-size: 13px;
   line-height: 1.55;
-  color: #52525b;
+  color: var(--k-muted);
 }
 .gl-uses b {
   display: block;
-  color: #18181b;
+  color: var(--k-text);
   font-weight: 600;
   margin-bottom: 4px;
 }
@@ -134,8 +134,11 @@
   flex: 1;
   min-width: 0;
   padding: 14px 16px;
-  border: 1px solid var(--k-border);
+  border: var(--k-bw) solid var(--k-border);
   border-radius: var(--k-radius-lg);
+  background: var(--k-card-bg);
+  box-shadow: var(--k-card-shadow);
+  backdrop-filter: var(--k-blur);
 }
 .gl-stat p {
   margin: 0;
@@ -145,20 +148,23 @@
 .gl-stat p + p {
   margin-top: 4px;
   font-size: 22px;
-  font-weight: 600;
+  font-family: var(--k-font-heading), var(--k-font), sans-serif;
+  font-weight: var(--k-heading-weight);
   color: var(--k-text);
 }
 .gl-rows {
-  border: 1px solid var(--k-border);
+  border: var(--k-bw) solid var(--k-border);
   border-radius: var(--k-radius-lg);
-  overflow: hidden;
+  background: var(--k-card-bg);
+  box-shadow: var(--k-card-shadow);
+  backdrop-filter: var(--k-blur);
 }
 .gl-row {
   display: flex;
   align-items: center;
   gap: 10px;
   padding: 10px 14px;
-  border-top: 1px solid var(--k-border);
+  border-top: var(--k-line) solid var(--k-border);
   font-size: 13px;
 }
 .gl-row:first-child {

@@ -1,5 +1,5 @@
 import { schema, type Db } from '@bms/db'
-import { validateManifest } from '@bmslab/sdk/manifest'
+import { darkEnoughForWhite, pairingFonts, validateManifest } from '@bmslab/sdk/manifest'
 import { and, eq } from 'drizzle-orm'
 import type { FastifyInstance } from 'fastify'
 import type { AppsConfig } from '../../core/config'
@@ -43,13 +43,13 @@ export function edgeRoutes(app: FastifyInstance, deps: { db: Db; config: AppsCon
     // An app that has an address and nothing published looks, to the public, like no app at all.
     if (!found?.app.pausedAt || !found.manifest) return html(404, nothingHere(host, config.STUDIO_URL))
     const manifest = validateManifest(found.manifest)
-    const theme = manifest.ok ? manifest.manifest.theme : { accent: '#003560', font: '' }
+    const theme = manifest.ok ? manifest.manifest.theme : null
     return html(
       503,
       takingABreak({
         name: found.app.businessName ?? found.app.name,
-        accent: theme.accent,
-        font: theme.font,
+        accent: theme ? darkEnoughForWhite(theme.primary) : '#003560',
+        font: theme ? pairingFonts[theme.font].body : '',
         phone: found.workspace?.phone ?? null,
         town: found.workspace?.town ?? null,
       }),

@@ -3,6 +3,7 @@ import { GetObjectCommand, PutObjectCommand, type S3Client } from '@aws-sdk/clie
 import { schema, type Db } from '@bms/db'
 import { newId } from '@bms/shared'
 import { briefSchema, emptyBrief, type Brief, type BriefMessage } from '@bms/shared/brief'
+import { themeSchema } from '@bmslab/sdk/manifest'
 import { and, desc, eq, isNull } from 'drizzle-orm'
 import type { FastifyBaseLogger } from 'fastify'
 import { refuse, type Member } from '../../core/http'
@@ -113,6 +114,10 @@ export function createBriefService(deps: { db: Db; agent: BriefAgent; storage: S
         stage: stage(plan),
         canEdit: viewer.role !== 'viewer',
         brief: { data: brief.data, messages: brief.messages, locked: brief.lockedAt !== null },
+        /** The app's look: the one chosen on the Design screen, else the one its Test version has, else null for the default. */
+        theme: lookOf(found.theme ?? (await testTheme(db, found.id))),
+        /** Whether the app has been built, so a new look becomes a new version. */
+        built: (await db.select({ n: schema.versions.n }).from(schema.versions).where(eq(schema.versions.appId, found.id)).limit(1)).length > 0,
       }
     },
 
@@ -171,3 +176,19 @@ export function createBriefService(deps: { db: Db; agent: BriefAgent; storage: S
 }
 
 export type BriefService = ReturnType<typeof createBriefService>
+
+/** The look in the app's Test manifest, for apps built before the Design screen. */
+async function testTheme(db: Db, appId: string) {
+  const [test] = await db
+    .select({ manifest: schema.appEnvs.manifest })
+    .from(schema.appEnvs)
+    .where(and(eq(schema.appEnvs.appId, appId), eq(schema.appEnvs.env, 'test')))
+    .limit(1)
+  return (test?.manifest as { theme?: unknown } | null)?.theme ?? null
+}
+
+/** A stored look in today's shape. Versions made before the Design screen keep the older one. */
+function lookOf(theme: unknown) {
+  const parsed = themeSchema.safeParse(theme)
+  return parsed.success ? parsed.data : null
+}

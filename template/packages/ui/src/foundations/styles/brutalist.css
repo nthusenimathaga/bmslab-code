@@ -1,0 +1,61 @@
+/*
+ * Neo Brutalist: thick outlines, hard offset shadows that grow with the shadow strength, flat colour,
+ * and buttons that press down into their shadow.
+ * Light values that are not worked out from other tokens are set again for dark below.
+ */
+.kit[data-style='brutalist'] {
+  --k-radius: 4px;
+  --k-bw: 2px;
+  --k-line: 2px;
+  --k-depth: 2;
+  --k-ink: #000000;
+  --k-heading-weight: 700;
+  --k-heading-tracking: -0.03em;
+
+  --k-bg: #ffffff;
+  --k-surface: #f4f4f0;
+  --k-sunken: #e6e6df;
+  --k-track: #bdbdb5;
+  --k-text: #000000;
+  --k-muted: #4a4a45;
+  --k-placeholder: #8a8a83;
+  --k-faint: #bdbdb5;
+  --k-border-soft: #c9c9c1;
+  --k-border-strong: var(--k-ink);
+  --k-border: var(--k-border-strong);
+  --k-page-plain: #f4f4f0;
+  --k-page-gradient: linear-gradient(135deg, color-mix(in srgb, var(--k-primary) 24%, #f4f4f0), #f4f4f0 65%);
+
+  --k-card-shadow: calc(2px * var(--k-depth)) calc(2px * var(--k-depth)) 0 var(--k-ink);
+  --k-shadow-sm: 2px 2px 0 var(--k-ink);
+  --k-shadow-lg: 5px 5px 0 var(--k-ink);
+  --k-shadow-xl: 8px 8px 0 var(--k-ink);
+
+  --k-btn-line: var(--k-ink);
+  --k-btn-shadow: calc(1.5px * var(--k-depth)) calc(1.5px * var(--k-depth)) 0 var(--k-ink);
+  --k-btn-shadow-active: 0 0 0 var(--k-ink);
+  --k-press: translate(calc(1.5px * var(--k-depth)), calc(1.5px * var(--k-depth)));
+
+  --k-bar-bg: var(--k-bg);
+  --k-bar-dark-bg: #000000;
+  --k-bar-dark-surface: #1f1f1f;
+  --k-bar-dark-line: #3a3a3a;
+  --k-toast-bg: #000000;
+}
+
+.kit[data-style='brutalist'][data-mode='dark'] {
+  --k-ink: #f4f4f0;
+  --k-bg: #161616;
+  --k-surface: #222220;
+  --k-sunken: #2c2c29;
+  --k-track: #55554f;
+  --k-text: #f4f4f0;
+  --k-muted: #b8b8b0;
+  --k-placeholder: #7d7d76;
+  --k-faint: #55554f;
+  --k-border-soft: #4a4a45;
+  --k-page-plain: #0c0c0c;
+  --k-page-gradient: linear-gradient(135deg, color-mix(in srgb, var(--k-primary) 30%, #0c0c0c), #0c0c0c 65%);
+  --k-bar-dark-bg: #000000;
+  --k-toast-bg: #2c2c29;
+}

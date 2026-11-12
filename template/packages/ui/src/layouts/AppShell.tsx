@@ -3,7 +3,8 @@ import { Avatar } from '../atoms/Avatar'
 import { cn } from '../foundations/cn'
 import { Icon } from '../foundations/Icon'
 import type { IconName } from '../foundations/icons'
-import { KitLink, useLayout, type LayoutName } from '../foundations/KitProvider'
+import { KitLink, useKitTheme, useLayout, type LayoutName } from '../foundations/KitProvider'
+import { ModeSwitch } from './ModeSwitch'
 import { ShellMenu } from './ShellMenu'
 import { splitTabs } from './tabs'
 
@@ -108,6 +109,8 @@ function ShellAccount({ user }: { user: ShellUser }) {
  * and below 768 pixels every one of them becomes a top bar with bottom tabs.
  */
 export function AppShell({ brand, logoSrc, nav, user, actions, aside, className, children }: AppShellProps) {
+  const theme = useKitTheme()
+  const logo = logoSrc ?? theme.logo
   const layout = useLayout()
   const main = useRef<HTMLElement>(null)
   const { tabs, more } = splitTabs(nav)
@@ -126,7 +129,7 @@ export function AppShell({ brand, logoSrc, nav, user, actions, aside, className,
 
       <header className="k-shell-bar">
         <span className="k-logo">
-          {logoSrc ? <img className="k-logo-mark" src={logoSrc} alt="" /> : <span className="k-logo-mark" />}
+          {logo ? <img className="k-logo-mark" src={logo} alt="" /> : <span className="k-logo-mark" />}
           <span className="k-logo-name">{brand}</span>
         </span>
         <nav className="k-shell-nav" aria-label="Main">
@@ -138,12 +141,13 @@ export function AppShell({ brand, logoSrc, nav, user, actions, aside, className,
             ))}
           </ul>
         </nav>
-        {(actions != null || user) && (
-          <div className="k-shell-end">
-            {actions != null && <div className="k-shell-actions">{actions}</div>}
-            {user && <ShellAccount user={user} />}
+        <div className="k-shell-end">
+          <div className="k-shell-actions">
+            {actions}
+            <ModeSwitch />
           </div>
-        )}
+          {user && <ShellAccount user={user} />}
+        </div>
       </header>
 
       <div className="k-shell-body">

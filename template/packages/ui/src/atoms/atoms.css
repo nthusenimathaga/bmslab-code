@@ -10,7 +10,7 @@
   gap: 6px;
   height: 36px;
   padding: 0 14px;
-  border: 1px solid transparent;
+  border: var(--k-bw) solid var(--k-btn-line);
   border-radius: var(--k-radius);
   font: inherit;
   font-size: 14px;
@@ -25,30 +25,46 @@
   color: var(--k-primary-fg);
 }
 .k-btn--secondary {
-  background: var(--k-bg);
+  background: var(--k-card-bg);
   border-color: var(--k-border);
   color: var(--k-text);
 }
+/* A style can give the solid buttons a shadow and a pressed look. */
+.k-btn--primary,
+.k-btn--secondary,
+.k-btn--danger {
+  box-shadow: var(--k-btn-shadow);
+}
+.k-btn--primary:active:not([disabled]),
+.k-btn--secondary:active:not([disabled]),
+.k-btn--danger:active:not([disabled]) {
+  box-shadow: var(--k-btn-shadow-active);
+  transform: var(--k-press);
+}
 .k-btn--ghost {
   background: transparent;
+  border-color: transparent;
   color: var(--k-text);
 }
 .k-btn--danger {
   background: var(--k-danger);
-  color: var(--k-primary-fg);
+  color: var(--k-danger-fg);
 }
 .k-btn--link {
   height: auto;
   padding: 0;
+  border-color: transparent;
   background: none;
-  color: var(--k-primary);
+  color: var(--k-primary-text);
   text-decoration: underline;
   text-underline-offset: 3px;
 }
 /* A link drawn as a button keeps the button's text colour, not the kit's link colour. */
-a.k-btn--primary,
-a.k-btn--danger {
+a.k-btn--primary {
   color: var(--k-primary-fg);
+}
+a.k-btn--danger {
+  color: var(--k-danger-fg);
 }
 a.k-btn--secondary,
 a.k-btn--ghost {
@@ -104,7 +120,7 @@ a.k-btn--ghost {
   border-radius: 0;
 }
 .k-btn-group > .k-btn:not(:first-child) {
-  margin-left: -1px;
+  margin-left: calc(var(--k-bw) * -1);
 }
 .k-btn-group > .k-btn:first-child {
   border-top-left-radius: var(--k-radius);
@@ -152,21 +168,22 @@ a.k-btn--ghost {
   width: 100%;
   height: 38px;
   padding: 0 12px;
-  border: 1px solid var(--k-border);
+  border: var(--k-bw) solid var(--k-border);
   border-radius: var(--k-radius);
-  background: var(--k-bg);
+  background: var(--k-input-bg);
+  box-shadow: var(--k-input-shadow);
   font: inherit;
   font-size: 14px;
   color: var(--k-text);
 }
 .k-input::placeholder {
-  color: #a1a1aa;
+  color: var(--k-placeholder);
 }
 /* The focus ring replaces the kit's outline. The --focus class draws the same state without focus. */
 .k-input:focus,
 .k-input--focus {
   outline: none;
-  border-color: var(--k-primary);
+  border-color: var(--k-primary-text);
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--k-primary) 18%, transparent);
 }
 .k-input--error {
@@ -178,7 +195,7 @@ a.k-btn--ghost {
 }
 .k-input[disabled] {
   background: var(--k-surface);
-  color: #a1a1aa;
+  color: var(--k-placeholder);
 }
 textarea.k-input {
   height: auto;
@@ -192,9 +209,10 @@ textarea.k-input {
   display: flex;
   align-items: stretch;
   height: 38px;
-  border: 1px solid var(--k-border);
+  border: var(--k-bw) solid var(--k-border);
   border-radius: var(--k-radius);
-  background: var(--k-bg);
+  background: var(--k-input-bg);
+  box-shadow: var(--k-input-shadow);
   overflow: hidden;
 }
 .k-group input {
@@ -216,10 +234,10 @@ textarea.k-input {
   outline: none;
 }
 .k-group input::placeholder {
-  color: #a1a1aa;
+  color: var(--k-placeholder);
 }
 .k-group:focus-within {
-  border-color: var(--k-primary);
+  border-color: var(--k-primary-text);
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--k-primary) 18%, transparent);
 }
 .k-group--error {
@@ -233,7 +251,7 @@ textarea.k-input {
   background: var(--k-surface);
 }
 .k-group input:disabled {
-  color: #a1a1aa;
+  color: var(--k-placeholder);
 }
 .k-group--search input {
   padding-left: 0;
@@ -248,11 +266,11 @@ textarea.k-input {
   font-size: 13px;
 }
 .k-addon--prefix {
-  border-right: 1px solid var(--k-border);
+  border-right: var(--k-line) solid var(--k-border);
   background: var(--k-surface);
 }
 .k-addon--suffix {
-  border-left: 1px solid var(--k-border);
+  border-left: var(--k-line) solid var(--k-border);
   background: var(--k-surface);
 }
 
@@ -262,7 +280,7 @@ textarea.k-input {
   width: 16px;
   height: 16px;
   margin: 0;
-  accent-color: var(--k-primary);
+  accent-color: var(--k-primary-text);
 }
 .k-choice {
   display: flex;
@@ -307,7 +325,7 @@ textarea.k-input {
   padding: 2px;
   border: 0;
   border-radius: var(--k-radius-full);
-  background: #d4d4d8;
+  background: var(--k-track);
   display: inline-flex;
   cursor: pointer;
 }
@@ -340,7 +358,7 @@ textarea.k-input {
   height: 22px;
   padding: 0 8px;
   border-radius: var(--k-radius-full);
-  border: 1px solid var(--k-border);
+  border: var(--k-bw) solid var(--k-border);
   background: var(--k-surface);
   font-size: 12px;
   font-weight: 500;
@@ -348,28 +366,28 @@ textarea.k-input {
   white-space: nowrap;
 }
 .k-badge--success {
-  background: #f0fdf4;
-  border-color: #bbf7d0;
-  color: #166534;
+  background: var(--k-success-bg);
+  border-color: var(--k-success-line);
+  color: var(--k-success-ink);
 }
 .k-badge--warning {
-  background: #fffbeb;
-  border-color: #fde68a;
-  color: #92400e;
+  background: var(--k-warning-bg);
+  border-color: var(--k-warning-line);
+  color: var(--k-warning-ink);
 }
 .k-badge--danger {
-  background: #fef2f2;
-  border-color: #fecaca;
-  color: #991b1b;
+  background: var(--k-danger-bg);
+  border-color: var(--k-danger-line);
+  color: var(--k-danger-ink);
 }
 .k-badge--info {
-  background: #eff6ff;
-  border-color: #bfdbfe;
-  color: #1e40af;
+  background: var(--k-info-bg);
+  border-color: var(--k-info-line);
+  color: var(--k-info-ink);
 }
 .k-badge--solid {
   background: var(--k-primary);
-  border-color: var(--k-primary);
+  border-color: var(--k-primary-text);
   color: var(--k-primary-fg);
 }
 .k-dot {
@@ -386,9 +404,9 @@ textarea.k-input {
   gap: 4px;
   height: 28px;
   padding: 0 6px 0 10px;
-  border: 1px solid var(--k-border);
+  border: var(--k-bw) solid var(--k-border);
   border-radius: var(--k-radius);
-  background: var(--k-bg);
+  background: var(--k-card-bg);
   font-size: 13px;
 }
 /* Without a remove button the padding is even. */
@@ -416,7 +434,7 @@ textarea.k-input {
   height: 32px;
   border-radius: var(--k-radius-full);
   background: var(--k-surface);
-  border: 1px solid var(--k-border);
+  border: var(--k-bw) solid var(--k-border);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -477,7 +495,7 @@ textarea.k-input {
 .k-progress {
   height: 6px;
   border-radius: var(--k-radius-full);
-  background: #ededef;
+  background: var(--k-sunken);
   overflow: hidden;
 }
 .k-progress span {
@@ -491,7 +509,7 @@ textarea.k-input {
 .k-skel {
   display: block;
   border-radius: var(--k-radius-sm);
-  background: #ededef;
+  background: var(--k-sunken);
 }
 .k-skel--circle {
   border-radius: var(--k-radius-full);
@@ -517,7 +535,7 @@ textarea.k-input {
   width: 20px;
   height: 20px;
   border-color: var(--k-border);
-  border-top-color: var(--k-primary);
+  border-top-color: var(--k-primary-text);
 }
 .k-spinner {
   display: inline-flex;

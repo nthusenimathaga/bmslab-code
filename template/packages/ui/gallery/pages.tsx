@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import {
   AppShell,
   Avatar,
@@ -16,6 +16,8 @@ import {
   Input,
   ItemList,
   KitProvider,
+  useColorMode,
+  useKitTheme,
   ListItem,
   ListPage,
   Maintenance,
@@ -35,17 +37,13 @@ import {
   Timeline,
   VatNumberInput,
   defaultOpeningHours,
-  defaultTheme,
-  fontFamilies,
   paymentMethods,
   type BookingStep,
   type CheckoutLine,
   type DataTableColumn,
-  type FontName,
   type LinkProps,
   type NavItem,
   type Slot,
-  type Theme,
 } from '../src'
 import { dateWords, formatPhone, formatRand } from '../src/formats'
 import './pages.css'
@@ -53,31 +51,12 @@ import './pages.css'
 const brand = 'Your Business'
 const whatsapp = '+27821234567'
 
-const fontNames = Object.keys(fontFamilies) as FontName[]
-
 /**
- * The theme chosen in the gallery bar. It reaches this page only as the CSS variables the outer
- * KitProvider sets, so it is read back from them after every render and handed to the nested one.
- * The Layouts page does the same.
+ * The theme chosen in the gallery bar, handed to the nested KitProvider this page draws, with
+ * the mode the gallery is in.
  */
 function usePageTheme() {
-  const probe = useRef<HTMLDivElement>(null)
-  const [theme, setTheme] = useState<Theme>(defaultTheme)
-
-  useLayoutEffect(() => {
-    if (!probe.current) return
-    const css = getComputedStyle(probe.current)
-    const family = css.getPropertyValue('--k-font').trim()
-    const radius = parseFloat(css.getPropertyValue('--k-radius'))
-    const next: Theme = {
-      accent: css.getPropertyValue('--k-primary').trim() || defaultTheme.accent,
-      radius: Number.isFinite(radius) ? radius : defaultTheme.radius,
-      font: fontNames.find((name) => fontFamilies[name] === family) ?? defaultTheme.font,
-    }
-    if (next.accent !== theme.accent || next.radius !== theme.radius || next.font !== theme.font) setTheme(next)
-  })
-
-  return [theme, probe] as const
+  return [useKitTheme(), useColorMode().mode] as const
 }
 
 /** Stands in for the app router's link: the gallery has no pages to go to, so a press goes nowhere. */
@@ -598,11 +577,11 @@ function HomeDemo() {
 
 /** The Page templates board: its eight pages in order, each in a frame that scrolls on its own. */
 export function PagesDemo() {
-  const [theme, probe] = usePageTheme()
+  const [theme, mode] = usePageTheme()
 
   return (
-    <div ref={probe} className="gp-pages">
-      <KitProvider theme={theme} layout="sidebar" link={DemoLink}>
+    <div className="gp-pages">
+      <KitProvider theme={theme} mode={mode} layout="sidebar" link={DemoLink}>
         <Frame name="<AppShell> · <ListPage>" note="records, search and filters, paging">
           <ListDemo />
         </Frame>

@@ -8,7 +8,7 @@
   display: flex;
   min-height: 100vh;
   min-height: 100dvh;
-  background: var(--k-bg);
+  background: var(--k-page);
 }
 .k-auth-main {
   flex: 1 1 50%;
@@ -91,9 +91,11 @@ img.k-auth-logo-mark {
 }
 .k-auth--centered .k-auth-card {
   padding: 28px 24px;
-  border: 1px solid var(--k-border);
+  border: var(--k-bw) solid var(--k-border);
   border-radius: var(--k-radius-lg);
-  background: var(--k-bg);
+  background: var(--k-card-bg);
+  box-shadow: var(--k-card-shadow);
+  backdrop-filter: var(--k-blur);
 }
 .k-auth--centered .k-auth-foot {
   text-align: center;
@@ -121,9 +123,10 @@ img.k-auth-logo-mark {
   text-align: center;
 }
 .k-auth-title {
+  font-family: var(--k-font-heading), var(--k-font), system-ui, sans-serif;
   margin: 0;
   font-size: 22px;
-  font-weight: 600;
+  font-weight: var(--k-heading-weight);
   line-height: normal;
   letter-spacing: -0.02em;
 }
@@ -224,7 +227,7 @@ img.k-auth-logo-mark {
   flex: none;
   width: 44px;
   height: 44px;
-  border: 1px solid var(--k-border);
+  border: var(--k-bw) solid var(--k-border);
   border-radius: var(--k-radius-full);
   background: var(--k-surface);
   display: flex;
@@ -236,7 +239,7 @@ img.k-auth-logo-mark {
 }
 .k-auth-icon--success {
   border-color: transparent;
-  background: #f0fdf4;
+  background: var(--k-success-bg);
   color: var(--k-success);
 }
 

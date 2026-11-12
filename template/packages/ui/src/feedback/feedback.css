@@ -11,31 +11,31 @@
   display: flex;
   gap: 10px;
   padding: 12px 14px;
-  border: 1px solid var(--k-border);
+  border: var(--k-bw) solid var(--k-border);
   border-radius: var(--k-radius);
-  background: var(--k-bg);
+  background: var(--k-card-bg);
   font-size: 13px;
   line-height: 1.5;
 }
 .k-alert--info {
-  background: #eff6ff;
-  border-color: #bfdbfe;
-  color: #1e3a8a;
+  background: var(--k-info-bg);
+  border-color: var(--k-info-line);
+  color: var(--k-info-ink);
 }
 .k-alert--success {
-  background: #f0fdf4;
-  border-color: #bbf7d0;
-  color: #14532d;
+  background: var(--k-success-bg);
+  border-color: var(--k-success-line);
+  color: var(--k-success-ink);
 }
 .k-alert--warning {
-  background: #fffbeb;
-  border-color: #fde68a;
-  color: #78350f;
+  background: var(--k-warning-bg);
+  border-color: var(--k-warning-line);
+  color: var(--k-warning-ink);
 }
 .k-alert--danger {
-  background: #fef2f2;
-  border-color: #fecaca;
-  color: #7f1d1d;
+  background: var(--k-danger-bg);
+  border-color: var(--k-danger-line);
+  color: var(--k-danger-ink);
 }
 .k-alert-body {
   flex: 1;
@@ -78,7 +78,7 @@
   cursor: pointer;
 }
 
-/* Toast. The light text and the icon colours are the board's own: no token is made for a dark surface. */
+/* Toast. It stays dark in both modes, so the bright icon colours are the board's own. */
 .k-toast {
   display: flex;
   align-items: center;
@@ -87,16 +87,16 @@
   max-width: 360px;
   padding: 12px 12px 12px 14px;
   border-radius: var(--k-radius);
-  background: var(--k-text);
-  color: #fafafa;
+  background: var(--k-toast-bg);
+  color: var(--k-toast-fg);
   font-size: 13px;
   line-height: normal;
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.18);
+  box-shadow: var(--k-shadow-lg);
 }
 .k-toast button {
   border: 0;
   background: transparent;
-  color: #fafafa;
+  color: var(--k-toast-fg);
   font: inherit;
   font-weight: 600;
   cursor: pointer;
@@ -124,7 +124,7 @@
 }
 /* The kit's focus ring is the accent colour, which would not show on the dark toast. */
 .k-toast :focus-visible {
-  outline-color: #fafafa;
+  outline-color: var(--k-toast-fg);
 }
 
 /*
@@ -153,10 +153,11 @@
 .k-consent {
   width: 100%;
   padding: 14px 16px;
-  border: 1px solid var(--k-border);
+  border: var(--k-bw) solid var(--k-border);
   border-radius: var(--k-radius-lg);
-  background: var(--k-bg);
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.1);
+  background: var(--k-float-bg);
+  backdrop-filter: var(--k-blur);
+  box-shadow: var(--k-shadow-lg);
 }
 .k-consent--fixed {
   position: fixed;
@@ -190,22 +191,23 @@
 /*
  * Dialog and sheet are native <dialog> elements opened as modals: the browser keeps focus inside,
  * closes on Escape and draws them above everything, while they stay inside .kit and keep its colours.
- * The dimmed background is the board's value; a ::backdrop cannot read the tokens in every browser.
+ * The dimmed background is a token; a browser whose ::backdrop cannot read it uses the board's value.
  */
 .k-modal::backdrop,
 .k-sheet::backdrop {
-  background: rgba(24, 24, 27, 0.42);
+  background: var(--k-overlay, rgba(24, 24, 27, 0.42));
 }
 .k-modal {
   width: calc(100% - 32px);
   max-width: 380px;
   max-height: calc(100dvh - 32px);
   padding: 0;
-  border: 1px solid var(--k-border);
+  border: var(--k-bw) solid var(--k-border);
   border-radius: var(--k-radius-lg);
-  background: var(--k-bg);
+  background: var(--k-float-bg);
+  backdrop-filter: var(--k-blur);
   color: var(--k-text);
-  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.18);
+  box-shadow: var(--k-shadow-xl);
   flex-direction: column;
   overflow: hidden;
 }
@@ -231,9 +233,10 @@
   min-width: 0;
 }
 .k-modal-title {
+  font-family: var(--k-font-heading), var(--k-font), system-ui, sans-serif;
   margin: 0;
   font-size: 16px;
-  font-weight: 600;
+  font-weight: var(--k-heading-weight);
   line-height: normal;
 }
 .k-modal-desc {
@@ -283,7 +286,7 @@
   justify-content: center;
 }
 .k-confirm-icon--danger {
-  background: #fef2f2;
+  background: var(--k-danger-bg);
   color: var(--k-danger);
 }
 .k-confirm-icon + .k-modal-title {
@@ -305,29 +308,31 @@
   margin: 0;
   padding: 0;
   border: 0;
-  border-left: 1px solid var(--k-border);
-  background: var(--k-bg);
+  border-left: var(--k-line) solid var(--k-border);
+  background: var(--k-float-bg);
+  backdrop-filter: var(--k-blur);
   color: var(--k-text);
   flex-direction: column;
 }
 .k-sheet--left {
   inset: 0 auto 0 0;
   border-left: 0;
-  border-right: 1px solid var(--k-border);
+  border-right: var(--k-line) solid var(--k-border);
 }
 .k-sheet-head {
   flex: none;
   display: flex;
   align-items: center;
   padding: 16px;
-  border-bottom: 1px solid var(--k-border);
+  border-bottom: var(--k-line) solid var(--k-border);
 }
 .k-sheet-title {
+  font-family: var(--k-font-heading), var(--k-font), system-ui, sans-serif;
   flex: 1;
   min-width: 0;
   margin: 0;
   font-size: 15px;
-  font-weight: 600;
+  font-weight: var(--k-heading-weight);
   line-height: normal;
 }
 /* The negative margin keeps the header at the height of its title. */
@@ -345,7 +350,7 @@
   display: flex;
   gap: 8px;
   padding: 14px 16px;
-  border-top: 1px solid var(--k-border);
+  border-top: var(--k-line) solid var(--k-border);
 }
 
 /* Dropdown menu */
@@ -354,10 +359,11 @@
 }
 .k-menu {
   width: 220px;
-  border: 1px solid var(--k-border);
+  border: var(--k-bw) solid var(--k-border);
   border-radius: var(--k-radius);
-  background: var(--k-bg);
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.1);
+  background: var(--k-float-bg);
+  backdrop-filter: var(--k-blur);
+  box-shadow: var(--k-shadow-lg);
   padding: 4px;
 }
 /*
@@ -423,7 +429,7 @@
 .k-tabs {
   display: flex;
   gap: 20px;
-  border-bottom: 1px solid var(--k-border);
+  border-bottom: var(--k-line) solid var(--k-border);
 }
 .k-tab {
   padding: 0 0 10px;
@@ -448,7 +454,7 @@ a.k-tab {
 .k-tab[aria-selected='true'],
 .k-tab[aria-current='page'] {
   color: var(--k-text);
-  border-bottom-color: var(--k-primary);
+  border-bottom-color: var(--k-primary-text);
   font-weight: 500;
 }
 .k-count {
@@ -457,7 +463,7 @@ a.k-tab {
   padding: 0 5px;
   border-radius: var(--k-radius-full);
   background: var(--k-surface);
-  border: 1px solid var(--k-border);
+  border: var(--k-bw) solid var(--k-border);
   font-size: 11px;
   display: inline-flex;
   align-items: center;
@@ -465,12 +471,12 @@ a.k-tab {
   color: var(--k-muted);
 }
 
-/* Segmented control. The track is the board's grey: a shade darker than --k-surface, with no token of its own. */
+/* Segmented control, on the sunken grey. */
 .k-seg {
   display: inline-flex;
   padding: 3px;
   border-radius: calc(var(--k-radius) + 2px);
-  background: #f0f0f2;
+  background: var(--k-sunken);
   gap: 2px;
 }
 .k-seg button {
@@ -599,7 +605,7 @@ a.k-tab {
 .k-stepn {
   width: 24px;
   height: 24px;
-  border: 1px solid var(--k-border);
+  border: var(--k-bw) solid var(--k-border);
   border-radius: var(--k-radius-full);
   background: var(--k-bg);
   color: var(--k-muted);
@@ -642,7 +648,7 @@ a.k-tab {
 .k-state-icon {
   width: 44px;
   height: 44px;
-  border: 1px solid var(--k-border);
+  border: var(--k-bw) solid var(--k-border);
   border-radius: var(--k-radius-full);
   background: var(--k-surface);
   color: var(--k-muted);
@@ -652,13 +658,14 @@ a.k-tab {
 }
 .k-state-icon--danger {
   border: 0;
-  background: #fef2f2;
+  background: var(--k-danger-bg);
   color: var(--k-danger);
 }
 .k-state-title {
+  font-family: var(--k-font-heading), var(--k-font), system-ui, sans-serif;
   margin: 4px 0 0;
   font-size: 15px;
-  font-weight: 600;
+  font-weight: var(--k-heading-weight);
   line-height: normal;
 }
 .k-state-text {

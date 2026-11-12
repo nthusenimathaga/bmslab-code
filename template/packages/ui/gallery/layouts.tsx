@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState } from 'react'
+import { useState } from 'react'
 import {
   AppShell,
   Avatar,
@@ -6,17 +6,17 @@ import {
   Button,
   FilterNav,
   KitProvider,
+  useColorMode,
+  useKitTheme,
+  type ColorMode,
+  type Theme,
   ListPane,
   ListPaneItem,
   PageHeader,
   SearchInput,
-  defaultTheme,
-  fontFamilies,
-  type FontName,
   type LayoutName,
   type LinkProps,
   type NavItem,
-  type Theme,
 } from '../src'
 import './layouts.css'
 import { Section, Spec } from './parts'
@@ -109,30 +109,12 @@ const filters = [
   { label: 'Cancelled', count: 0 },
 ]
 
-const fontNames = Object.keys(fontFamilies) as FontName[]
-
 /**
- * The theme chosen in the gallery bar. It reaches this page only as the CSS variables the outer
- * KitProvider sets, so it is read back from them after every render and handed to the nested one.
+ * The theme chosen in the gallery bar, handed to the nested KitProvider this page draws, with
+ * the mode the gallery is in.
  */
 function usePageTheme() {
-  const probe = useRef<HTMLDivElement>(null)
-  const [theme, setTheme] = useState<Theme>(defaultTheme)
-
-  useLayoutEffect(() => {
-    if (!probe.current) return
-    const css = getComputedStyle(probe.current)
-    const family = css.getPropertyValue('--k-font').trim()
-    const radius = parseFloat(css.getPropertyValue('--k-radius'))
-    const next: Theme = {
-      accent: css.getPropertyValue('--k-primary').trim() || defaultTheme.accent,
-      radius: Number.isFinite(radius) ? radius : defaultTheme.radius,
-      font: fontNames.find((name) => fontFamilies[name] === family) ?? defaultTheme.font,
-    }
-    if (next.accent !== theme.accent || next.radius !== theme.radius || next.font !== theme.font) setTheme(next)
-  })
-
-  return [theme, probe] as const
+  return [useKitTheme(), useColorMode().mode] as const
 }
 
 /** Stands in for the app router's link: the gallery has no pages to go to, so a press goes nowhere. */
@@ -241,7 +223,7 @@ function ClientPage({ name }: { name: string }) {
   )
 }
 
-function Preview({ choice, theme }: { choice: Choice; theme: Theme }) {
+function Preview({ choice, theme, mode }: { choice: Choice; theme: Theme; mode: ColorMode }) {
   const [filter, setFilter] = useState('All today')
   const [client, setClient] = useState('Thandi Mokoena')
   const phone = choice === 'phone'
@@ -274,7 +256,7 @@ function Preview({ choice, theme }: { choice: Choice; theme: Theme }) {
 
   const shell = (
     // The phone look does not depend on the layout, so any of the four will do under it.
-    <KitProvider layout={phone ? 'sidebar' : choice} theme={theme} link={DemoLink}>
+    <KitProvider layout={phone ? 'sidebar' : choice} theme={theme} mode={mode} link={DemoLink}>
       <AppShell
         className={phone ? 'k-shell--phone' : undefined}
         brand="Your Business"
@@ -307,11 +289,11 @@ function Preview({ choice, theme }: { choice: Choice; theme: Theme }) {
 /** The Layouts board: pick a shell and see it drawn, then the parts on their own. */
 export function LayoutsDemo() {
   const [choice, setChoice] = useState<Choice>('sidebar')
-  const [theme, probe] = usePageTheme()
+  const [theme, mode] = usePageTheme()
   const chosen = choices.find((c) => c.id === choice) ?? choices[0]!
 
   return (
-    <div ref={probe}>
+    <div>
       <div className="gl-picker" role="group" aria-label="Layout">
         {choices.map((c) => (
           <button
@@ -339,7 +321,7 @@ export function LayoutsDemo() {
       </div>
 
       <p className="gl-tag">{chosen.tag}</p>
-      <Preview choice={choice} theme={theme} />
+      <Preview choice={choice} theme={theme} mode={mode} />
 
       <div className="gl-uses">
         <div>

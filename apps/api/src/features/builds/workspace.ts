@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { PutObjectCommand, type S3Client } from '@aws-sdk/client-s3'
 import { schema, type Db } from '@bms/db'
 import { and, desc, eq } from 'drizzle-orm'
+import { themeSchema } from '@bmslab/sdk/manifest'
 import { z } from 'zod'
 import { refuse, type Member } from '../../core/http'
 import type { AppService } from '../apps/service'
@@ -14,7 +15,7 @@ import { CHANGE_BUDGET, QUESTION_BUDGET, openRun, type RunService } from './serv
 
 /**
  * The workspace screen's side of building: chats and what the owner says in them, the owner's
- * answers and decisions, and going back to an old version.
+ * answers and decisions, going back to an old version, and giving the app a new look.
  */
 
 type Run = typeof schema.runs.$inferSelect
@@ -55,9 +56,28 @@ export function createWorkspaceService(deps: { db: Db; runs: RunService; apps: A
     return { restoring: n, chatId: chat.id }
   }
 
+  /**
+   * Save the look the owner chose on the Design screen. Before the first build it is only kept,
+   * and the build starts from it. After that it becomes a new version, re-checked like any other.
+   */
+  async function design(viewer: Member, appId: string, input: unknown) {
+    const found = await findApp(db, viewer, appId)
+    const parsed = themeSchema.safeParse(input)
+    if (!parsed.success) throw refuse(400, 'invalid', parsed.error.issues[0]?.message ?? 'That look can’t be saved.')
+    const theme = parsed.data
+    await db.update(schema.apps).set({ theme, updatedAt: new Date() }).where(eq(schema.apps.id, found.id))
+    const [latest] = await db.select({ n: schema.versions.n }).from(schema.versions).where(eq(schema.versions.appId, found.id)).limit(1)
+    const [chat] = latest ? await db.select().from(schema.chats).where(eq(schema.chats.appId, found.id)).orderBy(desc(schema.chats.updatedAt)).limit(1) : []
+    if (!chat) return { theme, applying: false as const }
+    await db.insert(schema.chatMessages).values({ chatId: chat.id, role: 'user', kind: 'text', text: 'Change the look', data: { mode: 'build' } })
+    await runs.enqueue({ appId: found.id, chatId: chat.id, mode: 'build', prompt: 'New look', theme, budget: 0, userId: viewer.user.id })
+    return { theme, applying: true as const, chatId: chat.id }
+  }
+
   return {
     findChat,
     findRun,
+    design,
 
     async newChat(viewer: Member, appId: string) {
       const found = await findApp(db, viewer, appId)

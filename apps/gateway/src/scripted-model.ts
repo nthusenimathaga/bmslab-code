@@ -96,9 +96,9 @@ function script(task: NonNullable<ReturnType<typeof currentTask>>, files: Map<st
     return /fail the checks/i.test(task.title) ? [write('apps/server/src/broken.ts', BROKEN), { say: 'I tried another way, but it still does not pass.' }] : [{ say: 'Nothing more to change.' }]
   }
   if (task.kind === 'change') {
-    const manifest = JSON.parse(files.get('manifest.json')!) as { theme: { accent: string } }
-    manifest.theme.accent = '#D6336C'
-    return [{ tool: TOOL.manifest, input: { manifest } }, label('Done. I darkened the pink slightly so text on it stays readable.', 'Colours')]
+    const manifest = JSON.parse(files.get('manifest.json')!) as { theme: { primary: string } }
+    manifest.theme.primary = '#D6336C'
+    return [{ tool: TOOL.manifest, input: { manifest } }, label('Done. The pink is now a little deeper.', 'Colours')]
   }
   if (/fail the checks/i.test(task.title)) return [write('apps/server/src/broken.ts', BROKEN), label(`${task.title} is in.`, task.title)]
 

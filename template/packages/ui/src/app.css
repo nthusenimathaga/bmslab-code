@@ -1,8 +1,8 @@
 /*
  * The one stylesheet an app's web side imports. It brings in the kit and sets Tailwind up
- * so that utility classes can only reach the theme: its colours, corners, font and type scale.
+ * so that utility classes can only reach the theme: its colours, corners, lines, fonts and type scale.
  */
-@layer theme, components, utilities;
+@layer theme, base, components, utilities;
 
 @import 'tailwindcss/theme.css' layer(theme);
 @import './styles.css' layer(components);
@@ -35,8 +35,14 @@
   --shadow-sm: var(--k-shadow-sm);
   --shadow-lg: var(--k-shadow-lg);
 
+  /* `border` and `border-2` follow the style's outline, which is 0 in styles without outlines. */
+  --default-border-width: var(--k-bw);
+  --border-width-*: initial;
+  --border-width-2: calc(var(--k-bw) * 2);
+
   --font-*: initial;
   --font-sans: var(--k-font), system-ui, sans-serif;
+  --font-heading: var(--k-font-heading), var(--k-font), system-ui, sans-serif;
 
   /* Display 32, H1 24, H2 18, H3 16, Body 14, Small 12. */
   --text-*: initial;
@@ -46,4 +52,26 @@
   --text-h3: 16px;
   --text-body: 14px;
   --text-small: 12px;
+}
+
+/* A border without a colour class takes the style's border colour, not the text colour. */
+@layer base {
+  :where(.kit *, .kit ::before, .kit ::after) {
+    border-color: var(--k-border);
+  }
+}
+
+/* Lines between rows follow the style's inner line, which stays visible where boxes have no outline. */
+@utility divide-y {
+  & > :not(:last-child) {
+    border-top-width: 0;
+    border-bottom-width: var(--k-line);
+  }
+}
+
+@utility divide-x {
+  & > :not(:last-child) {
+    border-inline-start-width: 0;
+    border-inline-end-width: var(--k-line);
+  }
 }

@@ -14,7 +14,7 @@
   /* The second height allows for a phone's address bar; browsers that do not know it keep the first. */
   height: 100vh;
   height: 100dvh;
-  background: var(--k-bg);
+  background: var(--k-page);
 }
 
 /* Skip link: off screen until the keyboard reaches it. */
@@ -44,7 +44,7 @@ a.k-shell-skip:focus {
   gap: 12px;
   height: 52px;
   padding: 0 16px;
-  border-bottom: 1px solid var(--k-border);
+  border-bottom: var(--k-line) solid var(--k-border);
 }
 .k-shell-end {
   flex: none;
@@ -94,7 +94,7 @@ a.k-shell-skip:focus {
 }
 .k-shell-aside {
   flex: none;
-  border-bottom: 1px solid var(--k-border);
+  border-bottom: var(--k-line) solid var(--k-border);
 }
 .k-shell-main {
   flex: 1 0 auto;
@@ -228,7 +228,7 @@ a.k-nav-a--current {
   flex: none;
   display: flex;
   height: 60px;
-  border-top: 1px solid var(--k-border);
+  border-top: var(--k-line) solid var(--k-border);
 }
 .k-shell-tabs > .k-shell-list {
   flex: 1;
@@ -268,7 +268,7 @@ a.k-shell-tab {
 }
 .k-shell-tab--current,
 a.k-shell-tab--current {
-  color: var(--k-primary);
+  color: var(--k-primary-text);
 }
 /* Drawn inside the tab, so the edge of the screen does not cut the ring off. */
 .k-shell-tab:focus-visible {
@@ -286,9 +286,10 @@ a.k-shell-tab--current {
   z-index: 30;
   min-width: 200px;
   padding: 6px;
-  border: 1px solid var(--k-border);
+  border: var(--k-bw) solid var(--k-border);
   border-radius: var(--k-radius-lg);
-  background: var(--k-bg);
+  background: var(--k-float-bg);
+  backdrop-filter: var(--k-blur);
   box-shadow: var(--k-shadow-lg);
   font-size: 13px;
 }
@@ -329,7 +330,7 @@ a.k-shell-tab--current {
     width: 260px;
     overflow-y: auto;
     border-bottom: 0;
-    border-right: 1px solid var(--k-border);
+    border-right: var(--k-line) solid var(--k-border);
   }
   .k-shell:not(.k-shell--phone) .k-shell-main {
     flex: 1;
@@ -354,7 +355,7 @@ a.k-shell-tab--current {
     justify-content: flex-start;
     height: auto;
     border-bottom: 0;
-    border-right: 1px solid var(--k-border);
+    border-right: var(--k-line) solid var(--k-border);
   }
   .k-shell--sidebar:not(.k-shell--phone) .k-shell-end,
   .k-shell--rail:not(.k-shell--phone) .k-shell-end,
@@ -380,7 +381,8 @@ a.k-shell-tab--current {
     padding: 16px 12px;
   }
   .k-shell--sidebar:not(.k-shell--phone) .k-shell-bar {
-    background: var(--k-surface);
+    background: var(--k-bar-bg);
+    backdrop-filter: var(--k-blur);
   }
   .k-shell--split:not(.k-shell--phone) .k-shell-bar {
     width: 220px;
@@ -398,7 +400,7 @@ a.k-shell-tab--current {
   .k-shell--sidebar:not(.k-shell--phone) .k-shell-user,
   .k-shell--split:not(.k-shell--phone) .k-shell-user {
     padding: 14px 6px 8px;
-    border-top: 1px solid var(--k-border);
+    border-top: var(--k-line) solid var(--k-border);
     font-size: 13px;
   }
   .k-shell--sidebar:not(.k-shell--phone) .k-shell-user-btn,
@@ -498,9 +500,10 @@ a.k-shell-tab--current {
   min-width: 0;
 }
 .k-page-title {
+  font-family: var(--k-font-heading), var(--k-font), system-ui, sans-serif;
   margin: 0;
   font-size: 20px;
-  font-weight: 600;
+  font-weight: var(--k-heading-weight);
   line-height: 1.25;
   letter-spacing: -0.01em;
 }
@@ -525,9 +528,10 @@ a.k-shell-tab--current {
 
 /* The title of a second column: filters or a list */
 .k-pane-title {
+  font-family: var(--k-font-heading), var(--k-font), system-ui, sans-serif;
   margin: 0;
   font-size: 15px;
-  font-weight: 600;
+  font-weight: var(--k-heading-weight);
 }
 
 /* Filter column. It brings its own grey, so the current filter can stand out in white. */
@@ -563,7 +567,7 @@ a.k-shell-tab--current {
   display: flex;
   align-items: center;
   padding: 16px;
-  border-bottom: 1px solid var(--k-border);
+  border-bottom: var(--k-line) solid var(--k-border);
   background: var(--k-bg);
 }
 .k-list-pane-head > .k-pane-title {
@@ -581,7 +585,7 @@ a.k-shell-tab--current {
   width: 100%;
   padding: 12px 16px;
   border: 0;
-  border-bottom: 1px solid var(--k-border);
+  border-bottom: var(--k-line) solid var(--k-border);
   background: none;
   font: inherit;
   font-size: 13px;

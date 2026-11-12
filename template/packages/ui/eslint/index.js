@@ -61,6 +61,28 @@ const noArbitraryValues = {
   },
 }
 
+// border-4, border-t-8, divide-y-3: fixed widths. border, border-2 and border-0 follow the style.
+const fixedLine = /(?:^|[\s:])((?:border|divide)(?:-[xytrblse])?-(?:[13-9]|\d{2,}))(?=$|\s)/
+
+const styleLines = {
+  meta: {
+    type: 'problem',
+    docs: { description: 'Border widths follow the style the owner chose' },
+    messages: { fixed: 'Do not use "{{found}}". Use "border" or "border-2", which follow the app\'s style.' },
+    schema: [],
+  },
+  create(context) {
+    const check = (node, text) => {
+      const found = typeof text === 'string' && fixedLine.exec(text)
+      if (found) context.report({ node, messageId: 'fixed', data: { found: found[1] } })
+    }
+    return {
+      Literal: (node) => check(node, node.value),
+      TemplateElement: (node) => check(node, node.value.cooked),
+    }
+  },
+}
+
 const isFunction = (node) =>
   node && ['FunctionDeclaration', 'FunctionExpression', 'ArrowFunctionExpression'].includes(node.type)
 
@@ -131,6 +153,7 @@ export const kit = {
     'no-raw-elements': noRawElements,
     'no-inline-style': noInlineStyle,
     'no-arbitrary-values': noArbitraryValues,
+    'style-lines': styleLines,
     'page-layout': pageLayout,
   },
 }
@@ -148,6 +171,7 @@ export function kitConfig(appRoot = '') {
         'kit/no-raw-elements': 'error',
         'kit/no-inline-style': 'error',
         'kit/no-arbitrary-values': 'error',
+        'kit/style-lines': 'error',
         'no-restricted-imports': [
           'error',
           {

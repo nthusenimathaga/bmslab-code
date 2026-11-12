@@ -1,6 +1,6 @@
 {
   "name": "Lerato's Hair Studio",
-  "theme": { "accent": "#C2255C", "radius": 12, "font": "DM Sans" },
+  "theme": { "style": "minimal", "primary": "#C2255C", "font": "modern", "mode": "light", "sidebar": "light", "radius": 12 },
   "layout": "sidebar",
   "capabilities": ["auth", "sms", "email", "payments"],
   "signIn": ["sms", "email"],

@@ -149,8 +149,8 @@ export function createRunService(deps: {
   }
 
   /** The run's title: its step's name, or the start of what the owner asked. */
-  const titleOf = (run: Pick<Run, 'prompt' | 'restores'>) =>
-    run.restores ? `Restoring version ${run.restores}` : run.prompt.length > 60 ? `${run.prompt.slice(0, 57).trimEnd()}…` : run.prompt
+  const titleOf = (run: { prompt: string; restores: number | null; theme: unknown }) =>
+    run.restores ? `Restoring version ${run.restores}` : run.theme ? 'New look' : run.prompt.length > 60 ? `${run.prompt.slice(0, 57).trimEnd()}…` : run.prompt
 
   // ---------------------------------------------------------------------------------------
   // The queue
@@ -163,6 +163,8 @@ export function createRunService(deps: {
     budget: number
     stepKey?: string
     restores?: number
+    /** A look to apply, from the Design screen. */
+    theme?: Record<string, unknown>
     context?: schema.RunContext
     sessionId?: string | null
     /** The model the request router chose. Left out, the run uses the default for its mode. */
@@ -179,6 +181,7 @@ export function createRunService(deps: {
         budget: input.budget,
         stepKey: input.stepKey,
         restores: input.restores,
+        theme: input.theme,
         context: input.context ?? {},
         sessionId: input.sessionId,
         model: input.model,
@@ -338,7 +341,7 @@ export function createRunService(deps: {
   /** Let go of the app, and carry a chat's session on to its next message. */
   async function release(run: Run) {
     await db.update(schema.apps).set({ activeRunId: null, updatedAt: new Date() }).where(and(eq(schema.apps.id, run.appId), eq(schema.apps.activeRunId, run.id)))
-    if (!run.stepKey && !run.restores && run.sessionId) await db.update(schema.chats).set({ sessionId: run.sessionId }).where(eq(schema.chats.id, run.chatId))
+    if (!run.stepKey && !run.restores && !run.theme && run.sessionId) await db.update(schema.chats).set({ sessionId: run.sessionId }).where(eq(schema.chats.id, run.chatId))
     await db.update(schema.chats).set({ updatedAt: new Date() }).where(eq(schema.chats.id, run.chatId))
     kick()
   }
@@ -448,13 +451,21 @@ export function createRunService(deps: {
       appId: run.appId,
       n,
       label: outcome.label,
-      madeBy: run.restores ? 'owner' : 'builder',
+      madeBy: run.restores || run.theme ? 'owner' : 'builder',
       userId: run.createdBy,
       runId: run.id,
       restores: run.restores,
       checks: outcome.gates.filter((g) => g.ok).length,
       commit: outcome.commit!,
     })
+    // The app's look follows its latest version, so the Design screen opens on what the app has.
+    const [test] = await db
+      .select({ manifest: schema.appEnvs.manifest })
+      .from(schema.appEnvs)
+      .where(and(eq(schema.appEnvs.appId, run.appId), eq(schema.appEnvs.env, 'test')))
+      .limit(1)
+    const theme = (test?.manifest as { theme?: Record<string, unknown> } | null)?.theme
+    if (theme) await db.update(schema.apps).set({ theme }).where(eq(schema.apps.id, run.appId))
     return n
   }
 
@@ -511,9 +522,13 @@ export function createRunService(deps: {
         /** A stronger model for the second attempt, after a first that failed its checks. */
         escalationModel: config.ESCALATION_MODEL,
         app: { id: run.appId, name: app!.name },
+        /** The look the app should have: manifest.json's theme is set to it before any work starts. */
+        theme: run.theme ?? app!.theme ?? null,
         task: restored
           ? ({ kind: 'restore', version: restored.n, commit: restored.commit, label: `Version ${restored.n} restored` } as const)
-          : step
+          : run.theme
+            ? ({ kind: 'design', label: 'New look' } as const)
+            : step
             ? ({ kind: 'step', key: step.key, title: step.title, detail: step.detail, recipe: step.recipe, n: plan!.steps.indexOf(step) + 1, of: plan!.steps.length } as const)
             : ({ kind: run.mode === 'plan' ? 'question' : 'change', text: run.prompt } as const),
         context: run.context,
@@ -657,6 +672,7 @@ export function createRunService(deps: {
         prompt: run.prompt,
         stepKey: run.stepKey ?? undefined,
         restores: run.restores ?? undefined,
+        theme: run.theme ?? undefined,
         context: run.context,
         budget: step?.budget ?? run.budget,
         userId,

@@ -222,7 +222,7 @@ test('a change asked for in chat becomes a version, and Undo takes it back', asy
   await owner.getByRole('button', { name: 'Send' }).click()
   const colours = cards('version').filter({ hasText: 'Colours' })
   await expect(colours).toContainText('Version 4', { timeout: 5 * MINUTE })
-  await expect(cards('text').filter({ hasText: 'I darkened the pink slightly' })).toBeVisible()
+  await expect(cards('text').filter({ hasText: 'The pink is now a little deeper' })).toBeVisible()
 
   // Undo is on the newest version only, and makes a new version from the one before it.
   await expect(cards('version').filter({ hasText: 'Version 3 ' }).getByRole('button', { name: 'Restore' })).toBeVisible()

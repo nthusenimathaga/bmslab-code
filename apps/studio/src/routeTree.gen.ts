@@ -33,6 +33,7 @@ import { Route as AppAdminAccessRouteImport } from './routes/_app.admin_.access'
 import { Route as AppAdminBuildsIndexRouteImport } from './routes/_app.admin.builds.index'
 import { Route as AppAdminBuildsIdRouteImport } from './routes/_app.admin.builds.$id'
 import { Route as AppAppsAppIdIndexRouteImport } from './routes/_app.apps.$appId.index'
+import { Route as AppAppsAppIdDesignRouteImport } from './routes/_app.apps.$appId.design'
 import { Route as AppAppsAppIdHistoryRouteImport } from './routes/_app.apps.$appId.history'
 import { Route as AppAppsAppIdPlanRouteImport } from './routes/_app.apps.$appId.plan'
 import { Route as AppAppsAppIdReleaseRouteImport } from './routes/_app.apps.$appId.release'
@@ -159,6 +160,11 @@ const AppAppsAppIdIndexRoute = AppAppsAppIdIndexRouteImport.update({
   path: '/apps/$appId/',
   getParentRoute: () => AppRoute,
 } as any)
+const AppAppsAppIdDesignRoute = AppAppsAppIdDesignRouteImport.update({
+  id: '/apps/$appId/design',
+  path: '/apps/$appId/design',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppAppsAppIdHistoryRoute = AppAppsAppIdHistoryRouteImport.update({
   id: '/apps/$appId/history',
   path: '/apps/$appId/history',
@@ -212,6 +218,7 @@ export interface FileRoutesByFullPath {
   '/admin/access': typeof AppAdminAccessRoute
   '/admin/': typeof AppAdminIndexRoute
   '/admin/builds/$id': typeof AppAdminBuildsIdRoute
+  '/apps/$appId/design': typeof AppAppsAppIdDesignRoute
   '/apps/$appId/history': typeof AppAppsAppIdHistoryRoute
   '/apps/$appId/plan': typeof AppAppsAppIdPlanRoute
   '/apps/$appId/release': typeof AppAppsAppIdReleaseRoute
@@ -242,6 +249,7 @@ export interface FileRoutesByTo {
   '/admin/access': typeof AppAdminAccessRoute
   '/admin': typeof AppAdminIndexRoute
   '/admin/builds/$id': typeof AppAdminBuildsIdRoute
+  '/apps/$appId/design': typeof AppAppsAppIdDesignRoute
   '/apps/$appId/history': typeof AppAppsAppIdHistoryRoute
   '/apps/$appId/plan': typeof AppAppsAppIdPlanRoute
   '/apps/$appId/release': typeof AppAppsAppIdReleaseRoute
@@ -275,6 +283,7 @@ export interface FileRoutesById {
   '/_app/admin_/access': typeof AppAdminAccessRoute
   '/_app/admin/': typeof AppAdminIndexRoute
   '/_app/admin/builds/$id': typeof AppAdminBuildsIdRoute
+  '/_app/apps/$appId/design': typeof AppAppsAppIdDesignRoute
   '/_app/apps/$appId/history': typeof AppAppsAppIdHistoryRoute
   '/_app/apps/$appId/plan': typeof AppAppsAppIdPlanRoute
   '/_app/apps/$appId/release': typeof AppAppsAppIdReleaseRoute
@@ -308,6 +317,7 @@ export interface FileRouteTypes {
     | '/admin/access'
     | '/admin/'
     | '/admin/builds/$id'
+    | '/apps/$appId/design'
     | '/apps/$appId/history'
     | '/apps/$appId/plan'
     | '/apps/$appId/release'
@@ -338,6 +348,7 @@ export interface FileRouteTypes {
     | '/admin/access'
     | '/admin'
     | '/admin/builds/$id'
+    | '/apps/$appId/design'
     | '/apps/$appId/history'
     | '/apps/$appId/plan'
     | '/apps/$appId/release'
@@ -370,6 +381,7 @@ export interface FileRouteTypes {
     | '/_app/admin_/access'
     | '/_app/admin/'
     | '/_app/admin/builds/$id'
+    | '/_app/apps/$appId/design'
     | '/_app/apps/$appId/history'
     | '/_app/apps/$appId/plan'
     | '/_app/apps/$appId/release'
@@ -558,6 +570,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppAppsAppIdIndexRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/apps/$appId/design': {
+      id: '/_app/apps/$appId/design'
+      path: '/apps/$appId/design'
+      fullPath: '/apps/$appId/design'
+      preLoaderRoute: typeof AppAppsAppIdDesignRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/apps/$appId/history': {
       id: '/_app/apps/$appId/history'
       path: '/apps/$appId/history'
@@ -641,6 +660,7 @@ interface AppRouteChildren {
   AppTeamRoute: typeof AppTeamRoute
   AppIndexRoute: typeof AppIndexRoute
   AppAdminAccessRoute: typeof AppAdminAccessRoute
+  AppAppsAppIdDesignRoute: typeof AppAppsAppIdDesignRoute
   AppAppsAppIdHistoryRoute: typeof AppAppsAppIdHistoryRoute
   AppAppsAppIdPlanRoute: typeof AppAppsAppIdPlanRoute
   AppAppsAppIdReleaseRoute: typeof AppAppsAppIdReleaseRoute
@@ -660,6 +680,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppTeamRoute: AppTeamRoute,
   AppIndexRoute: AppIndexRoute,
   AppAdminAccessRoute: AppAdminAccessRoute,
+  AppAppsAppIdDesignRoute: AppAppsAppIdDesignRoute,
   AppAppsAppIdHistoryRoute: AppAppsAppIdHistoryRoute,
   AppAppsAppIdPlanRoute: AppAppsAppIdPlanRoute,
   AppAppsAppIdReleaseRoute: AppAppsAppIdReleaseRoute,

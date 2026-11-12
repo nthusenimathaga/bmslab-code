@@ -12,7 +12,8 @@ import { createWorkspace } from './workspace'
  * The agent runner: the one program a build sandbox runs. It does one run and exits.
  *
  *   1. Ask the platform what the run is, and fetch the app's code.
- *   2. Let the builder work on it (or, to restore a version, put the old code back).
+ *   2. Let the builder work on it (or, to restore a version, put the old code back; for a new
+ *      look, write the owner's theme into manifest.json).
  *   3. Run the nine checks. If they fail, the builder gets one more try.
  *   4. Hand back a commit and a built app, or say why there is none.
  *
@@ -82,6 +83,14 @@ async function main() {
       void api.event({ type: 'checks', data: { attempt: 1 } })
       if (!(await check()).ok) return await report({ kind: 'failed', summary: `Version ${spec.task.version} no longer passes the checks, so it was not restored. Your current version is unchanged.`, gates })
       return await finish(spec.task.label, `Version ${spec.task.version} is back, saved as a new version.`)
+    }
+
+    // The app starts from the look the owner chose; a new look on its own needs no builder either.
+    if (spec.theme) await workspace.setTheme(spec.theme)
+    if (spec.task.kind === 'design') {
+      void api.event({ type: 'checks', data: { attempt: 1 } })
+      if (!(await check()).ok) return await report({ kind: 'failed', summary: 'The new look did not pass the checks, so it was not saved. Your app looks as it did.', gates })
+      return await finish(spec.task.label, 'Your app has its new look. See it in Test, and Publish to put it Online.')
     }
 
     const title = spec.task.kind === 'step' ? spec.task.title : spec.task.text.slice(0, 60)

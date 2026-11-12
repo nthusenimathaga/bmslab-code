@@ -84,6 +84,11 @@ export function workspaceRoutes(app: FastifyInstance, { db }: Context, deps: { w
     workspace.restore(member(req, 'editor'), req.params.id, Number(req.params.n)),
   )
 
+  // The Design screen: the app's style, colour, fonts, mode and adjustments.
+  app.put<{ Params: { id: string } }>('/api/apps/:id/design', { bodyLimit: 256 * 1024 }, async (req) =>
+    workspace.design(member(req, 'editor'), req.params.id, (req.body as { theme?: unknown } | null)?.theme),
+  )
+
   // Look at an old version before restoring it.
   app.post<{ Params: { id: string; n: string } }>('/api/apps/:id/versions/:n/view', async (req) =>
     workspace.showVersion(member(req), req.params.id, Number(req.params.n) || 0),

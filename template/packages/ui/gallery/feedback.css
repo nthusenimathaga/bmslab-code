@@ -6,8 +6,8 @@
   min-height: 240px;
   border-radius: 10px;
   background:
-    repeating-linear-gradient(0deg, #f4f4f5 0 1px, transparent 1px 22px),
-    #fafafa;
+    repeating-linear-gradient(0deg, var(--k-sunken) 0 1px, transparent 1px 22px),
+    var(--k-surface);
   overflow: hidden;
   display: flex;
   align-items: center;

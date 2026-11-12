@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import { cn } from '../foundations/cn'
-import { KitLink } from '../foundations/KitProvider'
+import { KitLink, useKitTheme } from '../foundations/KitProvider'
 
 export type AuthLayoutProps = {
   /** `split` puts the form beside a brand panel. `centered` puts it in a card in the middle of the page. */
@@ -37,10 +37,12 @@ export function AuthLayout({
   className,
   children,
 }: AuthLayoutProps) {
+  const theme = useKitTheme()
+  const mark = logoSrc ?? theme.logo
   const split = variant === 'split'
   const logo = (
     <span className="k-auth-logo">
-      {logoSrc ? <img className="k-auth-logo-mark" src={logoSrc} alt="" /> : <span className="k-auth-logo-mark" />}
+      {mark ? <img className="k-auth-logo-mark" src={mark} alt="" /> : <span className="k-auth-logo-mark" />}
       {brand}
     </span>
   )

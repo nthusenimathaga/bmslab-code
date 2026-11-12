@@ -2,10 +2,10 @@ import { Link } from '@tanstack/react-router'
 import { useState, type ReactNode } from 'react'
 import { DeleteDraft } from '../features/apps/components/DeleteDraft'
 
-type FlowBarProps = { title: string; step: 'brief' | 'plan'; back: ReactNode; deletable?: { id: string; name: string } | null }
+type FlowBarProps = { title: string; step: 'brief' | 'design' | 'plan'; back: ReactNode; deletable?: { id: string; name: string } | null }
 
 /**
- * The bar across the top of the new-app pages: where the owner is between brief, plan and build.
+ * The bar across the top of the new-app pages: where the owner is between brief, design, plan and build.
  * With `deletable`, the owner can also delete the app while it is still a brief or a plan.
  */
 export function FlowBar({ title, step, back, deletable }: FlowBarProps) {
@@ -17,6 +17,10 @@ export function FlowBar({ title, step, back, deletable }: FlowBarProps) {
       <ol aria-label="Progress">
         <li className={step === 'brief' ? 'now' : undefined} aria-current={step === 'brief' ? 'step' : undefined}>
           Brief
+        </li>
+        <li className={`dash${step !== 'brief' ? ' done' : ''}`} aria-hidden="true" />
+        <li className={step === 'design' ? 'now' : undefined} aria-current={step === 'design' ? 'step' : undefined}>
+          Design
         </li>
         <li className={`dash${step === 'plan' ? ' done' : ''}`} aria-hidden="true" />
         <li className={step === 'plan' ? 'now' : undefined} aria-current={step === 'plan' ? 'step' : undefined}>

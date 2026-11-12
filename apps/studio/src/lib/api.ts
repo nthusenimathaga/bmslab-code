@@ -58,6 +58,10 @@ export type AppDetail = {
   stage: Stage
   canEdit: boolean
   brief: { data: Brief; messages: BriefMessage[]; locked: boolean }
+  /** The look chosen on the Design screen, as manifest.json's theme. Null until the owner chooses. */
+  theme: Record<string, unknown> | null
+  /** Whether the app has been built, so a new look becomes a new version. */
+  built: boolean
 }
 
 export type PlanStep = {

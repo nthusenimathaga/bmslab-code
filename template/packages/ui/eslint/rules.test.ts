@@ -44,6 +44,19 @@ tester.run('no-arbitrary-values', rule('no-arbitrary-values'), {
   ],
 })
 
+tester.run('style-lines', rule('style-lines'), {
+  valid: [
+    '<div className="border rounded-lg border-border" />',
+    '<div className="border-2 border-t-0 divide-y" />',
+    '<p>The border-4 rule</p>',
+  ],
+  invalid: [
+    { code: '<div className="p-4 border-4" />', errors: [{ messageId: 'fixed' }] },
+    { code: '<div className={cn("border-t-8", x)} />', errors: 1 },
+    { code: '<ul className="md:divide-y-3" />', errors: 1 },
+  ],
+})
+
 tester.run('page-layout', rule('page-layout'), {
   valid: [
     'export default function Home() { return <AppShell brand="x" nav={nav}><p>Hi</p></AppShell> }',

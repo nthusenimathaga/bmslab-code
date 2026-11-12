@@ -1,6 +1,6 @@
 {
   "name": "New app",
-  "theme": { "accent": "#18181B", "radius": 8, "font": "Inter" },
+  "theme": { "style": "minimal", "primary": "#18181B", "font": "clean", "mode": "light", "sidebar": "light" },
   "layout": "sidebar",
   "capabilities": ["auth"],
   "signIn": []
