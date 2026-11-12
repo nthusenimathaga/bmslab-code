@@ -7,6 +7,11 @@ import { createMailer } from './core/mail'
 import { createNotifier } from './core/notify'
 import { createStorage, storageRoundTrip } from './core/storage'
 import { accountRoutes } from './features/account/routes'
+import { createAdminAccess } from './features/admin/access'
+import { createMetrics } from './features/admin/metrics'
+import { adminRoutes } from './features/admin/routes'
+import { createAdmin } from './features/admin/service'
+import { createAudit } from './features/audit/service'
 import { createAppService } from './features/apps/service'
 import { authRoutes } from './features/auth/routes'
 import { billingRoutes } from './features/billing/routes'
@@ -31,6 +36,8 @@ import { edgeRoutes } from './features/edge/routes'
 import { helpRoutes } from './features/help/routes'
 import { createHelpService } from './features/help/service'
 import { planRoutes } from './features/plans/routes'
+import { createPrivacy } from './features/privacy/service'
+import { createSafety } from './features/safety/service'
 import { createPlanService } from './features/plans/service'
 import { publishRoutes } from './features/publish/routes'
 import { createPublishService } from './features/publish/service'
@@ -82,38 +89,44 @@ const apps = createAppService(db, building)
 const events = createEvents(db, building.DATABASE_DIRECT_URL, app.log)
 const notify = createNotifier({ db, mail: context.mail, studioUrl: config.STUDIO_URL, log: app.log })
 const billing = createBilling({ db, config: { ...paying, STUDIO_URL: config.STUDIO_URL, SECRETS_KEY: building.SECRETS_KEY }, notify, log: app.log })
-const runs = createRunService({ db, config: building, apps, events, storage: s3, notify, creditsUsed: billing.creditsUsed, log: app.log })
+const audit = createAudit({ db, storage: s3, bucket: config.S3_PLATFORM_BUCKET })
+const runs = createRunService({ db, config: building, apps, events, storage: s3, notify, audit, creditsUsed: billing.creditsUsed, log: app.log })
+const help = createHelpService({ db, mail: context.mail, studioUrl: config.STUDIO_URL, supportEmail: paying.SUPPORT_EMAIL, log: app.log })
+const safety = createSafety({ db, apps, audit, notify, help, log: app.log })
 const team = createTeamService(context)
 const briefs = createBriefService({ db, agent, storage: s3, bucket: config.S3_PLATFORM_BUCKET })
-const plans = createPlanService({ db, agent, apps, runs })
+const plans = createPlanService({ db, agent, apps, runs, safety })
 const router = createRouter({ ...config, ...building }, app.log)
 const workspace = createWorkspaceService({ db, runs, apps, router, storage: s3, bucket: config.S3_PLATFORM_BUCKET })
 const share = createShareService({ db, config: building, apps })
 const logs = createLogs(building.LOGS_URL, app.log)
-const publish = createPublishService({ db, config: building, apps, logs, share, notify, log: app.log })
+const publish = createPublishService({ db, config: building, apps, logs, share, notify, safety, audit, log: app.log })
 const domains = createDomainService({ db, config: building, apps, log: app.log, billing, notify })
 // A domain is registered, or renewed, when its invoice is paid.
 billing.onPaid('domain', domains.registerPaid)
-const help = createHelpService({ db, mail: context.mail, studioUrl: config.STUDIO_URL, supportEmail: paying.SUPPORT_EMAIL, log: app.log })
 const views = createWorkspaceViews({ db, runs, apps, share, publish })
-const dashboard = createDashboard({ db, apps, runs, logs, config: { ...building, PAYFAST_ONLINE: paying.PAYFAST_ONLINE }, storage: s3, log: app.log })
+const privacy = createPrivacy({ db, apps, notify, storage: s3, bucket: config.S3_PLATFORM_BUCKET, log: app.log })
+const dashboard = createDashboard({ db, apps, runs, logs, privacy, config: { ...building, PAYFAST_ONLINE: paying.PAYFAST_ONLINE }, storage: s3, log: app.log })
+const access = createAdminAccess({ db, secretsKey: building.SECRETS_KEY })
+const admin = createAdmin({ db, config: { ...building, STUDIO_URL: config.STUDIO_URL }, apps, runs, share, help, mail: context.mail, audit, metrics: createMetrics(building.METRICS_URL, app.log) })
 
 handleErrors(app)
 guardRequests(app, context)
-authRoutes(app, context)
+authRoutes(app, context, audit)
 accountRoutes(app, context)
 creditRoutes(app, context)
-teamRoutes(app, team)
+teamRoutes(app, team, audit)
 briefRoutes(app, briefs)
 planRoutes(app, plans)
 workspaceRoutes(app, context, { workspace, views, events })
 runApiRoutes(app, { runs, events })
 shareRoutes(app, share)
-dashboardRoutes(app, dashboard)
-publishRoutes(app, publish)
+dashboardRoutes(app, dashboard, { privacy, audit })
+publishRoutes(app, publish, audit)
 domainRoutes(app, domains)
 billingRoutes(app, billing)
 helpRoutes(app, help)
+adminRoutes(app, context, { access, admin, safety, audit })
 edgeRoutes(app, { db, config: building, edge: apps.edge, domains })
 
 let stopQueue = () => {}
@@ -128,11 +141,15 @@ dashboard
   })
 
 // Housekeeping that follows the clock: the edge's routes, domains waiting for their DNS record,
-// deleted apps whose 30 days are up, the monthly charge with its reminders, and domain renewals.
+// owners to tell about a Safety stop or a data request, deleted apps whose 30 days are up, the
+// monthly charge with its reminders, domain renewals, and the audit log's nightly export.
 const stopEdge = apps.edge.start(app.log)
-const minutely = setInterval(() => void domains.tick().catch((err: unknown) => app.log.error(err)), 60_000)
+const everyMinute = () => {
+  for (const job of [() => domains.tick(), () => safety.tick(), () => privacy.tick()]) void job().catch((err: unknown) => app.log.error(err))
+}
+const minutely = setInterval(everyMinute, 60_000)
 const everyHour = () => {
-  for (const job of [() => apps.purge(), () => billing.tick(), () => domains.renewals()]) void job().catch((err: unknown) => app.log.error(err))
+  for (const job of [() => apps.purge(), () => billing.tick(), () => domains.renewals(), () => audit.exportDue()]) void job().catch((err: unknown) => app.log.error(err))
 }
 const hourly = setInterval(everyHour, 60 * 60_000)
 // Once soon after starting too, so a restart on the 1st does not put the charge off by an hour.

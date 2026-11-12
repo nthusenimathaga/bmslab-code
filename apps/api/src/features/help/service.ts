@@ -1,5 +1,6 @@
 import { schema, type Db } from '@bms/db'
 import { HELP_ACCESS_DAYS, helpTopics, type Help, type HelpRequest, type HelpTopic } from '@bms/shared/account'
+import type { AdminHelpRequest } from '@bms/shared/admin'
 import { and, asc, desc, eq, inArray, isNull } from 'drizzle-orm'
 import type { FastifyBaseLogger } from 'fastify'
 import { refuse, type Member } from '../../core/http'
@@ -88,12 +89,43 @@ export function createHelpService(deps: { db: Db; mail: Mailer; studioUrl: strin
       const [ticket] = await db.select().from(schema.tickets).where(and(eq(schema.tickets.id, ticketId), eq(schema.tickets.workspaceId, viewer.workspace.id))).limit(1)
       if (!ticket) throw refuse(404, 'not_found', 'We can’t find that request.')
       await db.insert(schema.ticketMessages).values({ ticketId, from: 'owner', name: viewer.user.name ?? viewer.user.email, text })
-      await db.update(schema.tickets).set({ status: 'open', updatedAt: new Date() }).where(eq(schema.tickets.id, ticketId))
+      // A request the team opened is, from the first reply, the request of the owner who answered.
+      await db.update(schema.tickets).set({ status: 'open', updatedAt: new Date(), userId: ticket.userId ?? viewer.user.id }).where(eq(schema.tickets.id, ticketId))
       return publicView((await requests(eq(schema.tickets.id, ticketId)))[0]!)
     },
 
     // -------------------------------------------------------------------------------------
-    // The team. Until the admin console exists these are operator commands.
+    // The team, from the admin console.
+
+    /** Every request for the console's Help page: the ones waiting for the team first. */
+    async forTeam(): Promise<AdminHelpRequest[]> {
+      const all = await requests(undefined)
+      const names = await db.select({ id: schema.workspaces.id, name: schema.workspaces.name }).from(schema.workspaces)
+      const order = { open: 0, answered: 1, closed: 2 }
+      return all
+        .sort((a, b) => order[a.status] - order[b.status])
+        .map((r) => ({ ...publicView(r), workspace: names.find((w) => w.id === r.workspaceId)?.name ?? '', canOpenTest: Boolean(r.appId && r.accessUntil && r.accessUntil > new Date()) }))
+    },
+
+    /**
+     * The team writes to a workspace first: a message to its owners, or a request for proof.
+     * It is a help request like any other, so the owner's reply comes back to the team.
+     */
+    async write(workspaceId: string, from: string, message: { topic: HelpTopic; appId?: string | null; text: string }) {
+      const [ticket] = await db.insert(schema.tickets).values({ workspaceId, topic: message.topic, appId: message.appId, status: 'answered' }).returning()
+      await db.insert(schema.ticketMessages).values({ ticketId: ticket!.id, from: 'team', name: `${from} · BMS Lab`, text: message.text })
+      const owners = await db
+        .select({ email: schema.users.email })
+        .from(schema.memberships)
+        .innerJoin(schema.users, eq(schema.users.id, schema.memberships.userId))
+        .where(and(eq(schema.memberships.workspaceId, workspaceId), eq(schema.memberships.role, 'owner')))
+      for (const owner of owners) {
+        await mail
+          .send({ to: owner.email, subject: 'A message from BMS Lab', text: `${from} from BMS Lab wrote:\n\n${message.text}\n\nReply on your Help page:\n${deps.studioUrl}/help` })
+          .catch((err: unknown) => log.error(err))
+      }
+      return ticket!.id
+    },
 
     /** Requests waiting for the team, newest activity first. */
     waiting: () => requests(eq(schema.tickets.status, 'open')),

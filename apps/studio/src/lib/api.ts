@@ -38,6 +38,8 @@ export type Me = {
   role: Role | null
   workspaces: { id: string; name: string; role: Role }[]
   credits: number | null
+  /** Why BMS Lab has building and publishing on hold for this workspace, or null. */
+  suspended: string | null
   needs: { business: boolean; terms: boolean }
 }
 

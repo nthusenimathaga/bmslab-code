@@ -1,0 +1,85 @@
+/* The admin console, from the Admin and X-* design boards */
+.adm > nav .foot { margin-top: auto; padding: 0 10px; display: flex; flex-direction: column; gap: 10px; font-size: 12px; color: #8fa6bd; }
+.adm > nav .foot button { border: 0; background: transparent; padding: 0; color: #c9d8e8; font-size: 12px; text-align: left; }
+.adm > nav .foot button:hover { color: #fff; }
+.adm > nav a:hover { color: #fff; background: rgba(255, 255, 255, 0.05); }
+.adm .head { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px; }
+.adm .head > div:first-child { flex: 1 1 260px; min-width: 0; }
+.adm .b { height: 32px; padding: 0 12px; font-size: 13px; }
+.adm .in { height: 32px; padding: 0 10px; font-size: 13px; }
+.adm textarea.in { height: auto; padding: 8px 10px; line-height: 1.5; resize: vertical; }
+.adm .lab { font-size: 12px; color: var(--ink-2); }
+.adm .bd { color: var(--danger); border-color: #f3c1bc; }
+.adm .bdf { background: var(--danger); border-color: var(--danger); color: #fff; }
+.adm .h2 { margin: 0; font-size: 14px; font-weight: 600; }
+.adm .dot { display: inline-block; width: 6px; height: 6px; margin-right: 8px; vertical-align: middle; }
+.adm .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; }
+.adm .num { font-variant-numeric: tabular-nums; }
+
+.kpis { margin-top: 24px; display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+.kpis > div { padding: 16px 18px; border-left: 1px solid var(--line); margin-left: -1px; }
+.kpis p:nth-child(1), .kpis p:nth-child(3) { font-size: 12px; color: var(--subtle); }
+.kpis p:nth-child(2) { margin: 6px 0 2px; font-size: 24px; font-weight: 600; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+
+.adm .cols > section { min-width: 0; }
+.tw { border: 1px solid var(--line); border-radius: 10px; overflow-x: auto; }
+.t { width: 100%; border-collapse: collapse; font-size: 13px; }
+.t th { padding: 9px 14px; text-align: left; font-weight: 500; color: var(--subtle); background: var(--surface-2); border-bottom: 1px solid var(--line); white-space: nowrap; }
+.t td { padding: 11px 14px; border-top: 1px solid var(--line); vertical-align: top; }
+.t tbody tr:first-child td { border-top: 0; }
+.t td.r, .t th.r { text-align: right; }
+.t td small { display: block; font-size: 12px; color: var(--subtle); }
+.t tr[aria-selected='true'] td { background: var(--surface); }
+.t tr.choose { cursor: pointer; }
+.t a { text-decoration: none; font-weight: 500; color: var(--ink); }
+.t a:hover { text-decoration: underline; }
+.gauge { display: flex; align-items: center; gap: 8px; min-width: 120px; }
+.gauge > span:first-child { flex: 1; height: 4px; border-radius: 2px; background: var(--line); overflow: hidden; }
+.gauge i { display: block; height: 4px; border-radius: 2px; background: var(--navy); }
+.gauge i.busy { background: var(--orange); }
+.gauge > span:last-child { width: 34px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.adm dl.facts { margin: 0; }
+.adm aside.about { flex: 1 1 300px; max-width: 360px; min-width: 0; padding: 18px; border: 1px solid var(--line); border-radius: 12px; display: flex; flex-direction: column; gap: 12px; }
+.adm aside.about dl { margin: 4px 0 0; display: flex; flex-direction: column; gap: 8px; font-size: 13px; }
+.adm aside.about dl > div { display: flex; justify-content: space-between; gap: 12px; }
+.adm aside.about dd { margin: 0; text-align: right; }
+.adm .inline { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-end; }
+.adm .inline > label { flex: 1 1 150px; min-width: 0; }
+.adm .panel { margin-top: 24px; padding: 18px; border: 1px solid var(--line); border-radius: 12px; }
+.adm .made { margin-top: 14px; padding: 10px 12px; border-radius: 8px; background: var(--navy-tint); display: flex; flex-wrap: wrap; align-items: center; gap: 12px; font-size: 13px; }
+.seg { display: inline-flex; padding: 2px; border-radius: 8px; background: var(--well); }
+.seg button { height: 28px; padding: 0 10px; border: 0; border-radius: 6px; background: transparent; color: var(--muted); font-size: 13px; }
+.seg button[aria-selected='true'] { background: #fff; color: var(--ink); font-weight: 500; box-shadow: 0 1px 2px rgba(10, 15, 26, 0.08); }
+.bsteps { list-style: none; margin: 10px 0 0; padding: 0; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; font-size: 13px; }
+.bsteps li { padding: 10px 14px; display: flex; align-items: center; gap: 4px; }
+.bsteps li + li { border-top: 1px solid var(--line); }
+.bsteps li > span:nth-child(2) { flex: 1; min-width: 0; }
+.bsteps li.failed { background: #fff8f7; font-weight: 600; }
+.buildlog { margin: 10px 0 0; padding: 14px 16px; border-radius: 10px; background: #0b1622; color: #c9d3df; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; line-height: 1.7; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 420px; overflow: auto; }
+.buildlog .good { color: #7dd3a8; }
+.buildlog .bad { color: #f4a39a; }
+.buildlog time { color: #8fa3b8; margin-right: 10px; }
+.thread { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 12px; font-size: 13px; }
+.review ul.thread li { display: block; padding: 10px 12px; border-radius: 10px; background: var(--surface); line-height: 1.55; white-space: pre-wrap; }
+.review ul.thread li.team { background: var(--navy-tint); }
+.review ul.thread li b { display: block; font-weight: 500; font-size: 12px; color: var(--subtle); margin-bottom: 2px; }
+
+/* The second factor */
+.factor { width: 100%; max-width: 380px; display: flex; flex-direction: column; gap: 16px; }
+.factor h1 { font-size: 24px; font-weight: 600; letter-spacing: -0.02em; }
+.factor .qr { align-self: flex-start; padding: 10px; border: 1px solid var(--line); border-radius: 12px; line-height: 0; }
+.factor code { padding: 8px 10px; border-radius: 8px; background: var(--surface); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 13px; letter-spacing: 0.06em; overflow-wrap: anywhere; }
+
+/* Pages anyone can read: the terms, and Report a problem */
+.doc { width: 100%; max-width: 720px; margin: 0 auto; padding: 40px 24px 80px; }
+.doc header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 40px; }
+.doc h1 { font-size: 30px; font-weight: 600; letter-spacing: -0.025em; }
+.doc h2 { margin-top: 40px; font-size: 20px; font-weight: 600; letter-spacing: -0.015em; }
+.doc h3 { margin: 24px 0 0; font-size: 15px; font-weight: 600; }
+.doc p, .doc li { margin-top: 10px; line-height: 1.65; color: var(--ink-2); }
+.doc ul { margin: 0; padding-left: 20px; }
+.doc .draft { margin-top: 16px; }
+.doc form { margin-top: 24px; display: flex; flex-direction: column; gap: 16px; }
+.doc textarea.in { height: auto; padding: 10px 12px; line-height: 1.5; resize: vertical; }
+.hold { margin: 0 0 20px; padding: 12px 14px; border-radius: 10px; background: var(--danger-tint); color: var(--danger); font-size: 13px; line-height: 1.55; }
+.review > footer[hidden] { display: none; }

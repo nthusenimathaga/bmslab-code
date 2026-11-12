@@ -1,6 +1,7 @@
 import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { expect, type Browser, type Page } from '@playwright/test'
+import { totpCode } from '../packages/shared/src/totp'
 
 /** What the phase checks share: operator commands, the platform's recorded mail, and signing in. */
 
@@ -34,6 +35,30 @@ export async function signIn(page: Page, email: string, inviteCode?: string) {
   expect(code, 'a sign-in code was emailed').toBeTruthy()
   await page.getByLabel('Code').fill(code!)
   await page.getByRole('button', { name: 'Sign in' }).click()
+}
+
+/**
+ * Open the admin console as someone on the BMS Lab team. The first time, the page shows the
+ * key for an authenticator app; the check plays that app and types the code it would show.
+ * Gives back the key, for a check that signs in again later.
+ */
+export async function openAdmin(page: Page, secret?: string): Promise<string> {
+  await page.goto('/admin')
+  await expect(page.getByRole('heading', { name: /Set up your second factor|Enter your code|Overview/ })).toBeVisible()
+  if (await page.getByRole('heading', { name: 'Overview' }).isVisible()) return secret ?? ''
+  const key = secret ?? (await page.getByTestId('totp-secret').textContent())!
+  await page.getByRole('textbox', { name: 'Code' }).fill(totpCode(key))
+  await page.getByRole('button', { name: 'Open the admin console' }).click()
+  await expect(page.getByRole('heading', { name: 'Overview' })).toBeVisible()
+  return key
+}
+
+/** Save the app's privacy notice as it was drafted, which Publish asks for. */
+export async function savePrivacyNotice(owner: Page, appId: string) {
+  const headers = { origin: new URL(owner.url()).origin }
+  const settings = (await (await owner.request.get(`/api/apps/${appId}/dashboard/settings`)).json()) as { privacy: { notice: string } }
+  const saved = await owner.request.put(`/api/apps/${appId}/dashboard/privacy`, { headers, data: { notice: settings.privacy.notice } })
+  expect(saved.status()).toBe(200)
 }
 
 export const newPage = async (browser: Browser) => (await browser.newContext({ ignoreHTTPSErrors: true })).newPage()

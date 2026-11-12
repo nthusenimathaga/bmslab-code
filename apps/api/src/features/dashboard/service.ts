@@ -35,6 +35,7 @@ import { findApp } from '../briefs/service'
 import type { RunService } from '../builds/service'
 import { addRow, changeRow, changeUser, figure, inviteUser, listTables, listUsers, readRows, series, tableCsv, withDatabase } from './database'
 import type { Logs, LogType } from './logs'
+import type { Privacy } from '../privacy/service'
 
 /**
  * The dashboard: an app's own data as the studio shows it, in Test or in Live.
@@ -81,7 +82,7 @@ const viewOnly = (err: unknown): never => {
   throw err
 }
 
-export function createDashboard(deps: { db: Db; apps: AppService; runs: RunService; logs: Logs; config: AppsConfig & { PAYFAST_ONLINE: boolean }; storage: S3Client; log: FastifyBaseLogger }) {
+export function createDashboard(deps: { db: Db; apps: AppService; runs: RunService; logs: Logs; privacy: Privacy; config: AppsConfig & { PAYFAST_ONLINE: boolean }; storage: S3Client; log: FastifyBaseLogger }) {
   const { db, apps, logs, config } = deps
 
   /**
@@ -417,6 +418,9 @@ export function createDashboard(deps: { db: Db; apps: AppService; runs: RunServi
         canManage: viewer.role === 'owner',
         export: latest ? exportState(latest) : null,
         purgeDays: PURGE_DAYS,
+        privacy: await deps.privacy.notice(app, viewer.workspace),
+        requests: await deps.privacy.requests(app.id),
+        offline: app.offlineAt ? (app.stoppedReason ?? 'BMS Lab has taken this app offline.') : null,
       }
     },
 

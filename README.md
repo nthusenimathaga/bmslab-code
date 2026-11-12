@@ -36,7 +36,7 @@ make mail TO=you@example.co.za
 | `make e2e` | End-to-end checks against the running cluster |
 | `make gates APP=examples/salon` | Runs the nine build gates on an app |
 | `make invite EMAIL=… BUSINESS=…` | Creates an invite code for a new owner |
-| `make reviewer EMAIL=…` | Makes someone who has signed in one of the BMS Lab team, who review what owners publish |
+| `make operator EMAIL=…` | Makes someone who has signed in one of the BMS Lab team, who run the admin console |
 | `make release APP=…` | Puts an app's Test version in Live without a review |
 | `make mail TO=…` | Shows the newest email the platform sent to an address |
 | `make builds` | Lists build sandboxes that are running |
@@ -46,7 +46,7 @@ make mail TO=you@example.co.za
 ## Layout
 
 ```
-apps/api           Fastify API (sign-in, teams, briefs, plans, credits, the run service, publishing, domains, the edge's routes), the setup job and the operator commands
+apps/api           Fastify API (sign-in, teams, briefs, plans, credits, the run service, publishing, domains, the edge's routes, the admin console, Safety, the audit log), the setup job and the operator commands
 apps/gateway       capability gateway: email, SMS, payments, outside calls, file storage and bundles for client apps; providers' webhooks; and the model proxy for build sandboxes
 apps/app-runner    the one program every client app's pod runs
 apps/runner        the agent runner, the one program every build sandbox runs
@@ -111,7 +111,30 @@ The same setting decides who builds. With `anthropic`, build sandboxes reach Cla
 
 Without those lines the driver is `fake`: one scripted question for each thing the brief still needs, and a scripted builder that writes the salon example whatever the brief says. The phase checks need `fake` and say so if they find Claude switched on; remove the `AI_DRIVER` line and deploy again before running them.
 
-Until the admin console exists, a Safety flag that blocks a plan is listed and dismissed from the API pod with `flag:list` and `flag:dismiss <id>`, run the same way as the app commands below.
+A Safety flag that blocks a plan is looked at on the admin console's Safety page.
+
+## The admin console
+
+How the BMS Lab team runs the platform, at https://build.bmslab.localhost/admin. It opens for someone on the team (`make operator EMAIL=…`) whose browser has also given a code from an authenticator app in the last twelve hours. The first visit shows the key to put in that app, as a QR code; `operator:reset <email>` forgets it when a phone is lost.
+
+| Page | Does |
+|---|---|
+| Overview | Live apps, builds, reviews waiting and credits used today; each server's CPU, memory and state; email this hour against the cap; the builds under way |
+| Review | The queue of first publishes and flagged changes |
+| Workspaces | Each workspace's owner, apps, credits and state; adjust credits with a reason, write to the owner, suspend |
+| Invites | Create an invite (emailed), revoke one that is waiting, and see who asked for access |
+| Builds | One build's steps, log and the builder's summary; cancel, retry, and open the app in Test when the build failed or the owner allowed it |
+| Help | What owners wrote, and the team's answers |
+| Safety | Flags from the automatic checks and from "Report a problem"; dismiss, ask the client for proof, take the app offline |
+| Audit log | Every action by the team, clients and the system; filter, search, download as CSV |
+
+The server figures come from VictoriaMetrics (`deploy/base/metrics.yaml`), which collects from a node exporter on every node and from kube-state-metrics.
+
+**The audit log** is a table that only grows: the platform's database role has no right to change it, and a trigger refuses a change, a delete or a truncate from any role, a superuser included. Every hour the API writes an export for each day that has ended, to `audit/<day>.jsonl` in the platform bucket; each export starts with the SHA-256 of the one before it. `audit:verify` reads them all back and says if one does not follow from the last or no longer matches the database. An operator command that changes something is written to the log too.
+
+**Safety.** Three automatic checks raise flags: on the brief (activities that need a licence), at publish (a name or wording that passes itself off as a bank or SARS, a form that asks for a card's security code or a banking password) and on sending (many different people written to within an hour; too many bounces, which also stops the app's sending). An open flag holds its app back: no plan is made and its next publish is reviewed. An open flag of high severity holds the whole workspace back, as a suspension does, until someone has looked; dismissing it lifts that. Anyone can report an app at https://build.bmslab.localhost/report, which the "Nothing here yet" page links to; a report arrives as a flag. Taking an app offline stops its Live pod, stops what it sends, shows visitors a neutral "unavailable" page and tells its owners why.
+
+**Privacy.** An app's owner writes its privacy notice under Settings on the dashboard, starting from a draft, and cannot publish without one. The app shows it at `/privacy`, where a signed-in person can ask for a copy of their data or for its deletion. The request waits in Settings for the owner; on approval the platform finds the person's row in the app's sign-in table and every row that points at it, and writes them to a zip or deletes them. The terms, the acceptable use policy and the operator agreement people accept at first setup are at https://build.bmslab.localhost/terms.
 
 ## Building
 
@@ -163,10 +186,10 @@ Logs come from VictoriaLogs, which keeps what every pod prints for 30 days; vlag
 
 Publish, in the workspace's top bar, releases the Test version as it is at that moment. The dialog shows a checklist: the version's build checks, errors logged in Test, a Live value for every key the app needs, and whether Live's data can take the version. A line that blocks stops the publish and says why; a warning only informs.
 
-A first publish, and a later one that adds file uploads, payments or an own domain or that has an open Safety flag, waits for someone on the BMS Lab team. The owner sees where it stands and keeps building in Test; the review is of the version that was submitted. The reviewer works at https://build.bmslab.localhost/admin/review, and can open that version, approve it, ask for changes or reject it. Make a signed-in person a reviewer with:
+A first publish, and a later one that adds file uploads, payments or an own domain or that has an open Safety flag, waits for someone on the BMS Lab team. The owner sees where it stands and keeps building in Test; the review is of the version that was submitted. The reviewer works on the admin console's Review page, and can open that version, approve it, ask for changes or reject it. Make a signed-in person one of the team with:
 
 ```bash
-make reviewer EMAIL=you@example.co.za
+make operator EMAIL=you@example.co.za
 ```
 
 Any other publish goes straight out. Either way the rollout (`rollout` in `apps/api/src/features/apps/service.ts`) runs in this order, and anything that stops it leaves Live as it was, with a reason the owner can read:
@@ -224,4 +247,4 @@ kubectl --context k3d-bmslab -n bmslab exec deployment/api -- node api/ops.cjs b
 
 Locally `BILLING_DRIVER=fake` charges no card, the platform's own PayFast keys are PayFast's published sandbox keys, and `PAYFAST_ONLINE=false` keeps the platform from calling PayFast at all.
 
-Owners write to the team from the Help page, from a failed build and from a domain that is waiting for its record. Until the admin console exists the team answers with operator commands: `help:list`, `help:reply <id> "<text>" --name Sipho`, and `help:open <id>` for a link to the app in Test when the owner allowed it. Notices to owners (a question from the builder, a failed charge, a reviewer's decision) go by email and SMS as each owner chose on their account page; `make mail TO=<address or phone number>` shows the newest one.
+Owners write to the team from the Help page, from a failed build and from a domain that is waiting for its record. The team reads and answers them on the admin console's Help page. Notices to owners (a question from the builder, a failed charge, a reviewer's decision) go by email and SMS as each owner chose on their account page; `make mail TO=<address or phone number>` shows the newest one.

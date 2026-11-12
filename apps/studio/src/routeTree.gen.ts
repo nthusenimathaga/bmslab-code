@@ -10,15 +10,27 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as AppRouteImport } from './routes/_app'
+import { Route as ReportRouteImport } from './routes/report'
 import { Route as SigninRouteImport } from './routes/signin'
+import { Route as TermsRouteImport } from './routes/terms'
 import { Route as WelcomeRouteImport } from './routes/welcome'
 import { Route as AppIndexRouteImport } from './routes/_app.index'
 import { Route as AppAccountRouteImport } from './routes/_app.account'
+import { Route as AppAdminRouteImport } from './routes/_app.admin'
 import { Route as AppBillingRouteImport } from './routes/_app.billing'
 import { Route as AppHelpRouteImport } from './routes/_app.help'
 import { Route as AppNewRouteImport } from './routes/_app.new'
 import { Route as AppTeamRouteImport } from './routes/_app.team'
+import { Route as AppAdminIndexRouteImport } from './routes/_app.admin.index'
+import { Route as AppAdminAuditRouteImport } from './routes/_app.admin.audit'
+import { Route as AppAdminHelpRouteImport } from './routes/_app.admin.help'
+import { Route as AppAdminInvitesRouteImport } from './routes/_app.admin.invites'
 import { Route as AppAdminReviewRouteImport } from './routes/_app.admin.review'
+import { Route as AppAdminSafetyRouteImport } from './routes/_app.admin.safety'
+import { Route as AppAdminWorkspacesRouteImport } from './routes/_app.admin.workspaces'
+import { Route as AppAdminAccessRouteImport } from './routes/_app.admin_.access'
+import { Route as AppAdminBuildsIndexRouteImport } from './routes/_app.admin.builds.index'
+import { Route as AppAdminBuildsIdRouteImport } from './routes/_app.admin.builds.$id'
 import { Route as AppAppsAppIdIndexRouteImport } from './routes/_app.apps.$appId.index'
 import { Route as AppAppsAppIdHistoryRouteImport } from './routes/_app.apps.$appId.history'
 import { Route as AppAppsAppIdPlanRouteImport } from './routes/_app.apps.$appId.plan'
@@ -31,9 +43,19 @@ const AppRoute = AppRouteImport.update({
   id: '/_app',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ReportRoute = ReportRouteImport.update({
+  id: '/report',
+  path: '/report',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const SigninRoute = SigninRouteImport.update({
   id: '/signin',
   path: '/signin',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const TermsRoute = TermsRouteImport.update({
+  id: '/terms',
+  path: '/terms',
   getParentRoute: () => rootRouteImport,
 } as any)
 const WelcomeRoute = WelcomeRouteImport.update({
@@ -49,6 +71,11 @@ const AppIndexRoute = AppIndexRouteImport.update({
 const AppAccountRoute = AppAccountRouteImport.update({
   id: '/account',
   path: '/account',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppAdminRoute = AppAdminRouteImport.update({
+  id: '/admin',
+  path: '/admin',
   getParentRoute: () => AppRoute,
 } as any)
 const AppBillingRoute = AppBillingRouteImport.update({
@@ -71,10 +98,55 @@ const AppTeamRoute = AppTeamRouteImport.update({
   path: '/team',
   getParentRoute: () => AppRoute,
 } as any)
+const AppAdminIndexRoute = AppAdminIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => AppAdminRoute,
+} as any)
+const AppAdminAuditRoute = AppAdminAuditRouteImport.update({
+  id: '/audit',
+  path: '/audit',
+  getParentRoute: () => AppAdminRoute,
+} as any)
+const AppAdminHelpRoute = AppAdminHelpRouteImport.update({
+  id: '/help',
+  path: '/help',
+  getParentRoute: () => AppAdminRoute,
+} as any)
+const AppAdminInvitesRoute = AppAdminInvitesRouteImport.update({
+  id: '/invites',
+  path: '/invites',
+  getParentRoute: () => AppAdminRoute,
+} as any)
 const AppAdminReviewRoute = AppAdminReviewRouteImport.update({
-  id: '/admin/review',
-  path: '/admin/review',
+  id: '/review',
+  path: '/review',
+  getParentRoute: () => AppAdminRoute,
+} as any)
+const AppAdminSafetyRoute = AppAdminSafetyRouteImport.update({
+  id: '/safety',
+  path: '/safety',
+  getParentRoute: () => AppAdminRoute,
+} as any)
+const AppAdminWorkspacesRoute = AppAdminWorkspacesRouteImport.update({
+  id: '/workspaces',
+  path: '/workspaces',
+  getParentRoute: () => AppAdminRoute,
+} as any)
+const AppAdminAccessRoute = AppAdminAccessRouteImport.update({
+  id: '/admin_/access',
+  path: '/admin/access',
   getParentRoute: () => AppRoute,
+} as any)
+const AppAdminBuildsIndexRoute = AppAdminBuildsIndexRouteImport.update({
+  id: '/builds/',
+  path: '/builds/',
+  getParentRoute: () => AppAdminRoute,
+} as any)
+const AppAdminBuildsIdRoute = AppAdminBuildsIdRouteImport.update({
+  id: '/builds/$id',
+  path: '/builds/$id',
+  getParentRoute: () => AppAdminRoute,
 } as any)
 const AppAppsAppIdIndexRoute = AppAppsAppIdIndexRouteImport.update({
   id: '/apps/$appId/',
@@ -114,24 +186,38 @@ const AppAppsAppIdBriefGuidedRoute = AppAppsAppIdBriefGuidedRouteImport.update({
 
 export interface FileRoutesByFullPath {
   '/': typeof AppIndexRoute
+  '/report': typeof ReportRoute
   '/signin': typeof SigninRoute
+  '/terms': typeof TermsRoute
   '/welcome': typeof WelcomeRoute
   '/account': typeof AppAccountRoute
+  '/admin': typeof AppAdminRouteWithChildren
   '/billing': typeof AppBillingRoute
   '/help': typeof AppHelpRoute
   '/new': typeof AppNewRoute
   '/team': typeof AppTeamRoute
+  '/admin/audit': typeof AppAdminAuditRoute
+  '/admin/help': typeof AppAdminHelpRoute
+  '/admin/invites': typeof AppAdminInvitesRoute
   '/admin/review': typeof AppAdminReviewRoute
+  '/admin/safety': typeof AppAdminSafetyRoute
+  '/admin/workspaces': typeof AppAdminWorkspacesRoute
+  '/admin/access': typeof AppAdminAccessRoute
+  '/admin/': typeof AppAdminIndexRoute
+  '/admin/builds/$id': typeof AppAdminBuildsIdRoute
   '/apps/$appId/history': typeof AppAppsAppIdHistoryRoute
   '/apps/$appId/plan': typeof AppAppsAppIdPlanRoute
   '/apps/$appId/release': typeof AppAppsAppIdReleaseRoute
+  '/admin/builds/': typeof AppAdminBuildsIndexRoute
   '/apps/$appId/': typeof AppAppsAppIdIndexRoute
   '/apps/$appId/brief/chat': typeof AppAppsAppIdBriefChatRoute
   '/apps/$appId/brief/guided': typeof AppAppsAppIdBriefGuidedRoute
   '/apps/$appId/brief/': typeof AppAppsAppIdBriefIndexRoute
 }
 export interface FileRoutesByTo {
+  '/report': typeof ReportRoute
   '/signin': typeof SigninRoute
+  '/terms': typeof TermsRoute
   '/welcome': typeof WelcomeRoute
   '/account': typeof AppAccountRoute
   '/billing': typeof AppBillingRoute
@@ -139,10 +225,19 @@ export interface FileRoutesByTo {
   '/new': typeof AppNewRoute
   '/team': typeof AppTeamRoute
   '/': typeof AppIndexRoute
+  '/admin/audit': typeof AppAdminAuditRoute
+  '/admin/help': typeof AppAdminHelpRoute
+  '/admin/invites': typeof AppAdminInvitesRoute
   '/admin/review': typeof AppAdminReviewRoute
+  '/admin/safety': typeof AppAdminSafetyRoute
+  '/admin/workspaces': typeof AppAdminWorkspacesRoute
+  '/admin/access': typeof AppAdminAccessRoute
+  '/admin': typeof AppAdminIndexRoute
+  '/admin/builds/$id': typeof AppAdminBuildsIdRoute
   '/apps/$appId/history': typeof AppAppsAppIdHistoryRoute
   '/apps/$appId/plan': typeof AppAppsAppIdPlanRoute
   '/apps/$appId/release': typeof AppAppsAppIdReleaseRoute
+  '/admin/builds': typeof AppAdminBuildsIndexRoute
   '/apps/$appId': typeof AppAppsAppIdIndexRoute
   '/apps/$appId/brief/chat': typeof AppAppsAppIdBriefChatRoute
   '/apps/$appId/brief/guided': typeof AppAppsAppIdBriefGuidedRoute
@@ -151,18 +246,30 @@ export interface FileRoutesByTo {
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/_app': typeof AppRouteWithChildren
+  '/report': typeof ReportRoute
   '/signin': typeof SigninRoute
+  '/terms': typeof TermsRoute
   '/welcome': typeof WelcomeRoute
   '/_app/account': typeof AppAccountRoute
+  '/_app/admin': typeof AppAdminRouteWithChildren
   '/_app/billing': typeof AppBillingRoute
   '/_app/help': typeof AppHelpRoute
   '/_app/new': typeof AppNewRoute
   '/_app/team': typeof AppTeamRoute
   '/_app/': typeof AppIndexRoute
+  '/_app/admin/audit': typeof AppAdminAuditRoute
+  '/_app/admin/help': typeof AppAdminHelpRoute
+  '/_app/admin/invites': typeof AppAdminInvitesRoute
   '/_app/admin/review': typeof AppAdminReviewRoute
+  '/_app/admin/safety': typeof AppAdminSafetyRoute
+  '/_app/admin/workspaces': typeof AppAdminWorkspacesRoute
+  '/_app/admin_/access': typeof AppAdminAccessRoute
+  '/_app/admin/': typeof AppAdminIndexRoute
+  '/_app/admin/builds/$id': typeof AppAdminBuildsIdRoute
   '/_app/apps/$appId/history': typeof AppAppsAppIdHistoryRoute
   '/_app/apps/$appId/plan': typeof AppAppsAppIdPlanRoute
   '/_app/apps/$appId/release': typeof AppAppsAppIdReleaseRoute
+  '/_app/admin/builds/': typeof AppAdminBuildsIndexRoute
   '/_app/apps/$appId/': typeof AppAppsAppIdIndexRoute
   '/_app/apps/$appId/brief/chat': typeof AppAppsAppIdBriefChatRoute
   '/_app/apps/$appId/brief/guided': typeof AppAppsAppIdBriefGuidedRoute
@@ -172,24 +279,38 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/report'
     | '/signin'
+    | '/terms'
     | '/welcome'
     | '/account'
+    | '/admin'
     | '/billing'
     | '/help'
     | '/new'
     | '/team'
+    | '/admin/audit'
+    | '/admin/help'
+    | '/admin/invites'
     | '/admin/review'
+    | '/admin/safety'
+    | '/admin/workspaces'
+    | '/admin/access'
+    | '/admin/'
+    | '/admin/builds/$id'
     | '/apps/$appId/history'
     | '/apps/$appId/plan'
     | '/apps/$appId/release'
+    | '/admin/builds/'
     | '/apps/$appId/'
     | '/apps/$appId/brief/chat'
     | '/apps/$appId/brief/guided'
     | '/apps/$appId/brief/'
   fileRoutesByTo: FileRoutesByTo
   to:
+    | '/report'
     | '/signin'
+    | '/terms'
     | '/welcome'
     | '/account'
     | '/billing'
@@ -197,10 +318,19 @@ export interface FileRouteTypes {
     | '/new'
     | '/team'
     | '/'
+    | '/admin/audit'
+    | '/admin/help'
+    | '/admin/invites'
     | '/admin/review'
+    | '/admin/safety'
+    | '/admin/workspaces'
+    | '/admin/access'
+    | '/admin'
+    | '/admin/builds/$id'
     | '/apps/$appId/history'
     | '/apps/$appId/plan'
     | '/apps/$appId/release'
+    | '/admin/builds'
     | '/apps/$appId'
     | '/apps/$appId/brief/chat'
     | '/apps/$appId/brief/guided'
@@ -208,18 +338,30 @@ export interface FileRouteTypes {
   id:
     | '__root__'
     | '/_app'
+    | '/report'
     | '/signin'
+    | '/terms'
     | '/welcome'
     | '/_app/account'
+    | '/_app/admin'
     | '/_app/billing'
     | '/_app/help'
     | '/_app/new'
     | '/_app/team'
     | '/_app/'
+    | '/_app/admin/audit'
+    | '/_app/admin/help'
+    | '/_app/admin/invites'
     | '/_app/admin/review'
+    | '/_app/admin/safety'
+    | '/_app/admin/workspaces'
+    | '/_app/admin_/access'
+    | '/_app/admin/'
+    | '/_app/admin/builds/$id'
     | '/_app/apps/$appId/history'
     | '/_app/apps/$appId/plan'
     | '/_app/apps/$appId/release'
+    | '/_app/admin/builds/'
     | '/_app/apps/$appId/'
     | '/_app/apps/$appId/brief/chat'
     | '/_app/apps/$appId/brief/guided'
@@ -228,7 +370,9 @@ export interface FileRouteTypes {
 }
 export interface RootRouteChildren {
   AppRoute: typeof AppRouteWithChildren
+  ReportRoute: typeof ReportRoute
   SigninRoute: typeof SigninRoute
+  TermsRoute: typeof TermsRoute
   WelcomeRoute: typeof WelcomeRoute
 }
 
@@ -241,11 +385,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/report': {
+      id: '/report'
+      path: '/report'
+      fullPath: '/report'
+      preLoaderRoute: typeof ReportRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/signin': {
       id: '/signin'
       path: '/signin'
       fullPath: '/signin'
       preLoaderRoute: typeof SigninRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/terms': {
+      id: '/terms'
+      path: '/terms'
+      fullPath: '/terms'
+      preLoaderRoute: typeof TermsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/welcome': {
@@ -267,6 +425,13 @@ declare module '@tanstack/react-router' {
       path: '/account'
       fullPath: '/account'
       preLoaderRoute: typeof AppAccountRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/admin': {
+      id: '/_app/admin'
+      path: '/admin'
+      fullPath: '/admin'
+      preLoaderRoute: typeof AppAdminRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/billing': {
@@ -297,12 +462,75 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppTeamRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/admin/': {
+      id: '/_app/admin/'
+      path: '/'
+      fullPath: '/admin/'
+      preLoaderRoute: typeof AppAdminIndexRouteImport
+      parentRoute: typeof AppAdminRoute
+    }
+    '/_app/admin/audit': {
+      id: '/_app/admin/audit'
+      path: '/audit'
+      fullPath: '/admin/audit'
+      preLoaderRoute: typeof AppAdminAuditRouteImport
+      parentRoute: typeof AppAdminRoute
+    }
+    '/_app/admin/help': {
+      id: '/_app/admin/help'
+      path: '/help'
+      fullPath: '/admin/help'
+      preLoaderRoute: typeof AppAdminHelpRouteImport
+      parentRoute: typeof AppAdminRoute
+    }
+    '/_app/admin/invites': {
+      id: '/_app/admin/invites'
+      path: '/invites'
+      fullPath: '/admin/invites'
+      preLoaderRoute: typeof AppAdminInvitesRouteImport
+      parentRoute: typeof AppAdminRoute
+    }
     '/_app/admin/review': {
       id: '/_app/admin/review'
-      path: '/admin/review'
+      path: '/review'
       fullPath: '/admin/review'
       preLoaderRoute: typeof AppAdminReviewRouteImport
+      parentRoute: typeof AppAdminRoute
+    }
+    '/_app/admin/safety': {
+      id: '/_app/admin/safety'
+      path: '/safety'
+      fullPath: '/admin/safety'
+      preLoaderRoute: typeof AppAdminSafetyRouteImport
+      parentRoute: typeof AppAdminRoute
+    }
+    '/_app/admin/workspaces': {
+      id: '/_app/admin/workspaces'
+      path: '/workspaces'
+      fullPath: '/admin/workspaces'
+      preLoaderRoute: typeof AppAdminWorkspacesRouteImport
+      parentRoute: typeof AppAdminRoute
+    }
+    '/_app/admin_/access': {
+      id: '/_app/admin_/access'
+      path: '/admin/access'
+      fullPath: '/admin/access'
+      preLoaderRoute: typeof AppAdminAccessRouteImport
       parentRoute: typeof AppRoute
+    }
+    '/_app/admin/builds/': {
+      id: '/_app/admin/builds/'
+      path: '/builds'
+      fullPath: '/admin/builds/'
+      preLoaderRoute: typeof AppAdminBuildsIndexRouteImport
+      parentRoute: typeof AppAdminRoute
+    }
+    '/_app/admin/builds/$id': {
+      id: '/_app/admin/builds/$id'
+      path: '/builds/$id'
+      fullPath: '/admin/builds/$id'
+      preLoaderRoute: typeof AppAdminBuildsIdRouteImport
+      parentRoute: typeof AppAdminRoute
     }
     '/_app/apps/$appId/': {
       id: '/_app/apps/$appId/'
@@ -356,14 +584,43 @@ declare module '@tanstack/react-router' {
   }
 }
 
+interface AppAdminRouteChildren {
+  AppAdminAuditRoute: typeof AppAdminAuditRoute
+  AppAdminHelpRoute: typeof AppAdminHelpRoute
+  AppAdminInvitesRoute: typeof AppAdminInvitesRoute
+  AppAdminReviewRoute: typeof AppAdminReviewRoute
+  AppAdminSafetyRoute: typeof AppAdminSafetyRoute
+  AppAdminWorkspacesRoute: typeof AppAdminWorkspacesRoute
+  AppAdminIndexRoute: typeof AppAdminIndexRoute
+  AppAdminBuildsIdRoute: typeof AppAdminBuildsIdRoute
+  AppAdminBuildsIndexRoute: typeof AppAdminBuildsIndexRoute
+}
+
+const AppAdminRouteChildren: AppAdminRouteChildren = {
+  AppAdminAuditRoute: AppAdminAuditRoute,
+  AppAdminHelpRoute: AppAdminHelpRoute,
+  AppAdminInvitesRoute: AppAdminInvitesRoute,
+  AppAdminReviewRoute: AppAdminReviewRoute,
+  AppAdminSafetyRoute: AppAdminSafetyRoute,
+  AppAdminWorkspacesRoute: AppAdminWorkspacesRoute,
+  AppAdminIndexRoute: AppAdminIndexRoute,
+  AppAdminBuildsIdRoute: AppAdminBuildsIdRoute,
+  AppAdminBuildsIndexRoute: AppAdminBuildsIndexRoute,
+}
+
+const AppAdminRouteWithChildren = AppAdminRoute._addFileChildren(
+  AppAdminRouteChildren,
+)
+
 interface AppRouteChildren {
   AppAccountRoute: typeof AppAccountRoute
+  AppAdminRoute: typeof AppAdminRouteWithChildren
   AppBillingRoute: typeof AppBillingRoute
   AppHelpRoute: typeof AppHelpRoute
   AppNewRoute: typeof AppNewRoute
   AppTeamRoute: typeof AppTeamRoute
   AppIndexRoute: typeof AppIndexRoute
-  AppAdminReviewRoute: typeof AppAdminReviewRoute
+  AppAdminAccessRoute: typeof AppAdminAccessRoute
   AppAppsAppIdHistoryRoute: typeof AppAppsAppIdHistoryRoute
   AppAppsAppIdPlanRoute: typeof AppAppsAppIdPlanRoute
   AppAppsAppIdReleaseRoute: typeof AppAppsAppIdReleaseRoute
@@ -375,12 +632,13 @@ interface AppRouteChildren {
 
 const AppRouteChildren: AppRouteChildren = {
   AppAccountRoute: AppAccountRoute,
+  AppAdminRoute: AppAdminRouteWithChildren,
   AppBillingRoute: AppBillingRoute,
   AppHelpRoute: AppHelpRoute,
   AppNewRoute: AppNewRoute,
   AppTeamRoute: AppTeamRoute,
   AppIndexRoute: AppIndexRoute,
-  AppAdminReviewRoute: AppAdminReviewRoute,
+  AppAdminAccessRoute: AppAdminAccessRoute,
   AppAppsAppIdHistoryRoute: AppAppsAppIdHistoryRoute,
   AppAppsAppIdPlanRoute: AppAppsAppIdPlanRoute,
   AppAppsAppIdReleaseRoute: AppAppsAppIdReleaseRoute,
@@ -394,7 +652,9 @@ const AppRouteWithChildren = AppRoute._addFileChildren(AppRouteChildren)
 
 const rootRouteChildren: RootRouteChildren = {
   AppRoute: AppRouteWithChildren,
+  ReportRoute: ReportRoute,
   SigninRoute: SigninRoute,
+  TermsRoute: TermsRoute,
   WelcomeRoute: WelcomeRoute,
 }
 export const routeTree = rootRouteImport

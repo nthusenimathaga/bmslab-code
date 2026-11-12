@@ -56,6 +56,8 @@ export async function startFakeGateway(appName: string): Promise<{ url: string; 
     }
     if (route === 'POST /v1/consents' || route === 'DELETE /v1/consents') return send(204)
     if (route === 'GET /v1/keys/public') return send(200, { keys: {} })
+    if (route === 'GET /v1/privacy') return send(200, { business: 'Test business', notice: null })
+    if (route === 'POST /v1/privacy/requests') return send(200, { id: 'request-1' })
     if (route === 'GET /v1/storage') {
       const prefix = url.searchParams.get('prefix') ?? ''
       const objects = [...files].filter(([key]) => key.startsWith(prefix)).map(([key, f]) => ({ key, size: f.data.length }))

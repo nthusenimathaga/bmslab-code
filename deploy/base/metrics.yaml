@@ -1,0 +1,191 @@
+# Metrics, for the admin overview. A node exporter on every node reports how busy its CPU and
+# memory are; kube-state-metrics reports what Kubernetes knows about each node (whether it is
+# ready, and what it is for); VictoriaMetrics collects both every half minute and keeps a month.
+apiVersion: v1
+kind: Service
+metadata:
+  name: victoria-metrics
+spec:
+  selector: { app: victoria-metrics }
+  ports:
+    - port: 8428
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: victoria-metrics
+spec:
+  serviceName: victoria-metrics
+  replicas: 1
+  selector:
+    matchLabels: { app: victoria-metrics }
+  template:
+    metadata:
+      labels: { app: victoria-metrics }
+    spec:
+      enableServiceLinks: false
+      automountServiceAccountToken: false
+      nodeSelector: { bmslab.co.za/platform: "true" }
+      securityContext: { runAsNonRoot: true, runAsUser: 10001, fsGroup: 10001 }
+      containers:
+        - name: victoria-metrics
+          image: victoriametrics/victoria-metrics:v1.155.0
+          args:
+            - -storageDataPath=/data
+            - -retentionPeriod=30d
+            - -httpListenAddr=:8428
+            - -promscrape.config=/etc/metrics/scrape.yml
+            # It keeps a handful of series, so its caches are held small.
+            - -memory.allowedBytes=64MiB
+          ports:
+            - containerPort: 8428
+          readinessProbe:
+            httpGet: { path: /health, port: 8428 }
+            periodSeconds: 5
+          resources:
+            requests: { cpu: 50m, memory: 96Mi }
+            limits: { memory: 384Mi }
+          securityContext: { allowPrivilegeEscalation: false, readOnlyRootFilesystem: true }
+          volumeMounts:
+            - name: data
+              mountPath: /data
+            - name: config
+              mountPath: /etc/metrics
+              readOnly: true
+      volumes:
+        - name: config
+          configMap: { name: metrics-config }
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+      spec:
+        accessModes: [ReadWriteOnce]
+        resources:
+          requests: { storage: 5Gi }
+---
+# kube-state-metrics reads the nodes from the Kubernetes API, and nothing else.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: kube-state-metrics
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: bmslab-kube-state-metrics
+rules:
+  - apiGroups: [""]
+    resources: [nodes]
+    verbs: [list, watch]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: bmslab-kube-state-metrics
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: bmslab-kube-state-metrics
+subjects:
+  - kind: ServiceAccount
+    name: kube-state-metrics
+    namespace: bmslab
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: kube-state-metrics
+spec:
+  selector: { app: kube-state-metrics }
+  ports:
+    - port: 8080
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: kube-state-metrics
+spec:
+  replicas: 1
+  selector:
+    matchLabels: { app: kube-state-metrics }
+  template:
+    metadata:
+      labels: { app: kube-state-metrics }
+    spec:
+      serviceAccountName: kube-state-metrics
+      enableServiceLinks: false
+      nodeSelector: { bmslab.co.za/platform: "true" }
+      securityContext: { runAsNonRoot: true, runAsUser: 65534 }
+      containers:
+        - name: kube-state-metrics
+          image: registry.k8s.io/kube-state-metrics/kube-state-metrics:v2.20.0
+          args:
+            - --resources=nodes
+            # The labels pods are scheduled by, which say what each node is for.
+            - --metric-labels-allowlist=nodes=[bmslab.co.za/platform,bmslab.co.za/runtime,bmslab.co.za/data,bmslab.co.za/sandbox,bmslab.co.za/edge]
+          ports:
+            - containerPort: 8080
+          readinessProbe:
+            httpGet: { path: /readyz, port: 8081 }
+            periodSeconds: 5
+          resources:
+            requests: { cpu: 10m, memory: 32Mi }
+            limits: { memory: 128Mi }
+          securityContext: { allowPrivilegeEscalation: false, readOnlyRootFilesystem: true }
+---
+# One address for every node's exporter. It runs on the node's own network, so its name there
+# is the node's name, which is how its figures are matched to the node.
+apiVersion: v1
+kind: Service
+metadata:
+  name: node-exporter
+spec:
+  clusterIP: None
+  selector: { app: node-exporter }
+  ports:
+    - port: 9100
+---
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  name: node-exporter
+spec:
+  selector:
+    matchLabels: { app: node-exporter }
+  template:
+    metadata:
+      labels: { app: node-exporter }
+    spec:
+      enableServiceLinks: false
+      automountServiceAccountToken: false
+      hostNetwork: true
+      hostPID: true
+      # Every node is measured, whatever the node is for.
+      tolerations:
+        - operator: Exists
+      securityContext: { runAsNonRoot: true, runAsUser: 65534 }
+      containers:
+        - name: node-exporter
+          image: prom/node-exporter:v1.12.1
+          args:
+            - --path.procfs=/host/proc
+            - --path.sysfs=/host/sys
+            - --path.rootfs=/host/root
+            - --web.listen-address=:9100
+          ports:
+            - containerPort: 9100
+          resources:
+            requests: { cpu: 10m, memory: 24Mi }
+            limits: { memory: 96Mi }
+          securityContext: { allowPrivilegeEscalation: false, readOnlyRootFilesystem: true }
+          volumeMounts:
+            - { name: proc, mountPath: /host/proc, readOnly: true }
+            - { name: sys, mountPath: /host/sys, readOnly: true }
+            - { name: root, mountPath: /host/root, readOnly: true, mountPropagation: HostToContainer }
+      volumes:
+        - name: proc
+          hostPath: { path: /proc }
+        - name: sys
+          hostPath: { path: /sys }
+        - name: root
+          hostPath: { path: / }

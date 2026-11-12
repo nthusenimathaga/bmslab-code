@@ -29,7 +29,7 @@ export function TopBar({ me, current }: TopBarProps) {
           </Link>
         ))}
         {me.operator && (
-          <Link to="/admin/review" className="nl">
+          <Link to="/admin" className="nl">
             Admin
           </Link>
         )}

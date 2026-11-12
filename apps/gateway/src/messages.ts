@@ -1,7 +1,7 @@
 import { createHmac, timingSafeEqual } from 'node:crypto'
 import { schema, type Db } from '@bms/db'
 import { bulksmsEvents, emailDriver, resendEvent, smsDriver, type EmailMessage } from '@bms/providers'
-import { BOUNCE_LIMIT, COMPLAINT_LIMIT, RATE_MIN_EMAILS, isStop, marketingBlocked } from '@bms/shared/limits'
+import { BOUNCE_LIMIT, BULK_RECIPIENTS_PER_HOUR, COMPLAINT_LIMIT, RATE_MIN_EMAILS, isStop, marketingBlocked } from '@bms/shared/limits'
 import { and, asc, desc, eq, gte, inArray, sql } from 'drizzle-orm'
 import type { FastifyBaseLogger, FastifyInstance } from 'fastify'
 import { z } from 'zod'
@@ -20,6 +20,9 @@ import { mayReceiveTest, tenantOf, type Tenant } from './tenant'
  *     the law allows;
  *   - each app has a daily limit by plan, and all apps together an hourly limit on email,
  *     under which the rest wait their turn.
+ * Two Safety checks watch the sending itself. An app whose mail bounces or draws complaints too
+ * often is stopped, and an app that writes to many different people within an hour is flagged
+ * for a person at BMS Lab to look at.
  * What the providers report afterwards (delivered, bounced, complained, a reply of STOP) comes
  * back through the webhooks at the bottom and lands in the same log.
  */
@@ -144,7 +147,36 @@ export function createMessages(deps: { db: Db; config: GatewayConfig; events: Ap
       await log_({ status: 'failed', detail: 'The provider did not accept it.' })
       throw new Refused(502, 'send_failed', 'The message could not be sent.')
     }
-    return log_({ status: 'sent', providerId: result.providerId })
+    const sent = await log_({ status: 'sent', providerId: result.providerId })
+    if (tenant.env === 'live') await watchBulk(tenant, channel).catch((err: unknown) => log.error(err))
+    return sent
+  }
+
+  /** Record something a Safety check on sending found, for the admin console, and say so in the audit log. */
+  async function flag(app: { appId: string; workspaceId: string | null; name: string }, found: { rule: string; reason: string; evidence: string; done: string }) {
+    await db.insert(schema.safetyFlags).values({ workspaceId: app.workspaceId, appId: app.appId, source: 'sending', severity: 'medium', ...found })
+    await db.insert(schema.auditLog).values({ actor: 'system', who: 'System', role: 'Safety', action: `Flagged ${app.name}: ${found.reason}`, origin: 'gateway', workspaceId: app.workspaceId, appId: app.appId })
+  }
+
+  /**
+   * Flag a Live app that writes to many different people within an hour: the mark of a list
+   * that was imported, not of customers being served. Nothing is stopped; a person looks.
+   * An app is flagged for this once.
+   */
+  async function watchBulk(tenant: Tenant, channel: 'email' | 'sms') {
+    const [hour] = await db
+      .select({ people: sql<number>`count(distinct ${schema.messageLog.recipient})::int` })
+      .from(schema.messageLog)
+      .where(and(eq(schema.messageLog.appId, tenant.appId), eq(schema.messageLog.env, 'live'), eq(schema.messageLog.channel, channel), inArray(schema.messageLog.status, [...counted]), gte(schema.messageLog.createdAt, sql`now() - interval '1 hour'`)))
+    if (!hour || hour.people < BULK_RECIPIENTS_PER_HOUR) return
+    const [known] = await db.select({ id: schema.safetyFlags.id }).from(schema.safetyFlags).where(and(eq(schema.safetyFlags.appId, tenant.appId), eq(schema.safetyFlags.rule, 'bulk-sending'))).limit(1)
+    if (known) return
+    await flag(tenant, {
+      rule: 'bulk-sending',
+      reason: 'The app wrote to many different people within an hour, so it is not clear each of them asked to hear from it.',
+      evidence: `${hour.people} different ${channel === 'sms' ? 'numbers were texted' : 'addresses were emailed'} in the last hour`,
+      done: 'Nothing was stopped. Sending stays inside the app’s daily limit and the hourly cap on email.',
+    })
   }
 
   /** Send the emails that were waiting, oldest first, while this hour has room. */
@@ -190,11 +222,15 @@ export function createMessages(deps: { db: Db; config: GatewayConfig; events: Ap
     if (!week || week.total < RATE_MIN_EMAILS) return
     const why = week.bounced / week.total >= BOUNCE_LIMIT ? 'Too many of this app’s emails bounced' : week.complained / week.total >= COMPLAINT_LIMIT ? 'Too many people marked this app’s emails as spam' : null
     if (!why) return
-    await db
+    const [stopped] = await db
       .update(schema.apps)
       .set({ stoppedAt: new Date(), stoppedReason: `${why}, so sending is stopped until BMS Lab has looked. Contact us from the Help page.` })
       .where(and(eq(schema.apps.id, appId), sql`${schema.apps.stoppedAt} is null`))
+      .returning({ appId: schema.apps.id, workspaceId: schema.apps.workspaceId, name: schema.apps.name })
+    if (!stopped) return
     log.warn(`app ${appId} stopped: ${why}`)
+    // The API tells the owners once it sees this flag.
+    await flag(stopped, { rule: 'bounces', reason: `${why}.`, evidence: `Of ${week.total} emails in the last week, ${week.bounced} bounced and ${week.complained} were marked as spam`, done: 'The app’s sending was stopped. The app itself still works.' })
   }
 
   function routes(app: FastifyInstance) {

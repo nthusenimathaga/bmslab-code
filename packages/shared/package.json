@@ -5,6 +5,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./account": "./src/account.ts",
+    "./admin": "./src/admin.ts",
     "./brief": "./src/brief.ts",
     "./dashboard": "./src/dashboard.ts",
     "./limits": "./src/limits.ts",

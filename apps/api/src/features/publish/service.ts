@@ -1,16 +1,19 @@
 import { schema, type Db } from '@bms/db'
 import { briefSchema } from '@bms/shared/brief'
 import type { Check, Preflight, Release, Review } from '@bms/shared/publish'
+import { TERMS_VERSION } from '@bms/shared/studio'
 import type { Manifest } from '@bmslab/sdk/manifest'
 import { and, asc, desc, eq, inArray, isNotNull, isNull } from 'drizzle-orm'
-import type { FastifyBaseLogger } from 'fastify'
+import type { FastifyBaseLogger, FastifyRequest } from 'fastify'
 import type { AppsConfig } from '../../core/config'
+import type { Audit } from '../audit/service'
 import { refuse, type Member, type Viewer } from '../../core/http'
 import type { Notifier } from '../../core/notify'
 import { NotPublished, type AppService } from '../apps/service'
 import { findApp } from '../briefs/service'
 import { openRun } from '../builds/service'
 import type { Logs } from '../dashboard/logs'
+import { requireActive, suspension, type Safety } from '../safety/service'
 import type { ShareService } from '../share/service'
 
 /**
@@ -44,8 +47,8 @@ function usesOf(manifest: Manifest | null, domains: string[]): string[] {
   ]
 }
 
-export function createPublishService(deps: { db: Db; config: AppsConfig; apps: AppService; logs: Logs; share: ShareService; notify: Notifier; log: FastifyBaseLogger }) {
-  const { db, apps, logs, share, notify, log } = deps
+export function createPublishService(deps: { db: Db; config: AppsConfig; apps: AppService; logs: Logs; share: ShareService; notify: Notifier; safety: Safety; audit: Audit; log: FastifyBaseLogger }) {
+  const { db, apps, logs, share, notify, safety, log } = deps
 
   async function latest(appId: string): Promise<ReleaseRow | null> {
     const [row] = await db.select().from(schema.releases).where(eq(schema.releases.appId, appId)).orderBy(desc(schema.releases.createdAt)).limit(1)
@@ -100,6 +103,9 @@ export function createPublishService(deps: { db: Db; config: AppsConfig; apps: A
       checks.push({ id: 'open', text: open.status === 'review' ? `Version ${open.version} is in review` : `Version ${open.version} is going live now`, state: 'block' })
     }
     if (live?.version === test.version) checks.push({ id: 'same', text: `Version ${test.version} is already live`, state: 'block' })
+    if (app.offlineAt) checks.push({ id: 'offline', text: `BMS Lab has taken this app offline. ${app.stoppedReason ?? ''}`.trim(), state: 'block' })
+    const held = app.workspaceId ? await suspension(db, app.workspaceId) : null
+    if (held) checks.push({ id: 'held', text: `Publishing is on hold until our team has looked. ${held.reason}`, state: 'block' })
 
     // The nine gates, on the exact version being published.
     const [version] = await db
@@ -122,6 +128,12 @@ export function createPublishService(deps: { db: Db; config: AppsConfig; apps: A
         : errors === 0
           ? { id: 'errors', text: 'No errors in testing', state: 'pass' }
           : { id: 'errors', text: `${errors} ${errors === 1 ? 'error' : 'errors'} in testing this week`, state: 'warn', fix: 'logs' },
+    )
+
+    checks.push(
+      app.privacyNoticeAt
+        ? { id: 'privacy', text: 'Privacy notice in place', state: 'pass' }
+        : { id: 'privacy', text: 'Your privacy notice is not saved yet. Read it under Settings and save it', state: 'block', fix: 'settings' },
     )
 
     const slots = test.manifest?.keySlots ?? []
@@ -234,11 +246,24 @@ export function createPublishService(deps: { db: Db; config: AppsConfig; apps: A
         throw refuse(409, 'blocked', pre.checks.find((c) => c.state === 'block')?.text ?? 'This version cannot be published yet.')
       }
       if (pre.first && !understood) throw refuse(400, 'invalid', 'Tick the box to say you understand that live data starts empty.')
+      await requireActive(db, viewer.workspace.id)
+      const [terms] = await db
+        .select({ version: schema.termsAcceptances.version })
+        .from(schema.termsAcceptances)
+        .where(and(eq(schema.termsAcceptances.userId, viewer.user.id), eq(schema.termsAcceptances.version, TERMS_VERSION)))
+        .limit(1)
+      if (!terms) throw refuse(403, 'terms', 'Accept the current terms before you publish.')
+
+      // The Safety check on what this version shows the public. A serious find stops the
+      // publish; a lesser one means a person looks first.
+      const found = await safety.checkPublish(app, pre.version, [pre.address])
+      if (found.blocked) throw refuse(403, 'safety', `We can’t publish this version yet. ${found.blocked} Our team will look at it and email you.`)
+      const reasons = found.flagged && !pre.reasons.includes('Open Safety flag') ? [...pre.reasons, 'Open Safety flag'] : pre.reasons
       const [release] = await db
         .insert(schema.releases)
-        .values({ appId: app.id, version: pre.version, status: pre.review ? 'review' : 'rolling', reasons: pre.reasons, checks: pre.checks, submittedBy: viewer.user.id })
+        .values({ appId: app.id, version: pre.version, status: reasons.length ? 'review' : 'rolling', reasons, checks: pre.checks, submittedBy: viewer.user.id })
         .returning()
-      if (!pre.review) void go(release!, app)
+      if (!reasons.length) void go(release!, app)
       return releaseView(app, release!, true)
     },
 
@@ -336,7 +361,8 @@ export function createPublishService(deps: { db: Db; config: AppsConfig; apps: A
     },
 
     /** Approve starts the rollout. Changes and reject send the owner the reviewer's words. */
-    async decide(viewer: Viewer, id: string, decision: 'approve' | 'changes' | 'reject', note: string, items: string[]) {
+    async decide(req: FastifyRequest, id: string, decision: 'approve' | 'changes' | 'reject', note: string, items: string[]) {
+      const viewer = req.viewer!
       const { release, app } = await reviewed(id, ['review'])
       if (decision !== 'approve' && !note) throw refuse(400, 'invalid', 'Say what the owner needs to know.')
       const status = decision === 'approve' ? 'rolling' : decision === 'changes' ? 'changes' : 'rejected'
@@ -346,6 +372,7 @@ export function createPublishService(deps: { db: Db; config: AppsConfig; apps: A
         .where(and(eq(schema.releases.id, release.id), eq(schema.releases.status, 'review')))
         .returning()
       if (!decided) throw refuse(409, 'not_waiting', 'That review is no longer waiting.')
+      await deps.audit.team(req, `${decision === 'approve' ? 'Approved' : decision === 'changes' ? 'Requested changes on' : 'Rejected'} ${app.name} v${release.version}${note ? ` · “${note}”` : ''}`, { workspaceId: app.workspaceId, appId: app.id })
       if (decision === 'approve') void go(decided, app)
       else if (decision === 'changes') await tell(app, 'changes requested', `Your app isn’t live yet. The reviewer wrote:\n\n${note}${items.length ? `\n\n${items.map((i) => `- ${i}`).join('\n')}` : ''}`)
       else await tell(app, 'not approved', `Version ${release.version} of ${app.name} was not approved. The reviewer wrote:\n\n${note}`)
@@ -361,8 +388,9 @@ export function createPublishService(deps: { db: Db; config: AppsConfig; apps: A
     },
 
     /** Where the reviewer opens the version that was submitted, with a pass for their browser. */
-    async previewFor(id: string) {
+    async previewFor(req: FastifyRequest, id: string) {
       const { release, app } = await reviewed(id, ['review', 'changes'])
+      await deps.audit.team(req, `Opened ${app.name} v${release.version} to review it`, { workspaceId: app.workspaceId, appId: app.id })
       if (!app.slug) throw refuse(409, 'not_built', 'This app has no Test version.')
       const test = await apps.running(app.id, 'test')
       // Test may have moved on since the submission; then the submitted version is started beside it.

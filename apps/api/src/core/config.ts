@@ -82,6 +82,8 @@ export const appsConfig = () =>
     MAIL_DOMAIN: z.string().min(1),
     // VictoriaLogs, which keeps what apps and the edge log, for the dashboard.
     LOGS_URL: z.string().url().default('http://victoria-logs:9428'),
+    // VictoriaMetrics, which keeps what the nodes report about themselves, for the admin overview.
+    METRICS_URL: z.string().url().default('http://victoria-metrics:8428'),
     // The edge's own Caddyfile, which the platform fills in with the apps' routes, and the name
     // that finds every Caddy's admin port, where the result is loaded.
     EDGE_CADDYFILE: z.string().default('/etc/caddy/Caddyfile'),

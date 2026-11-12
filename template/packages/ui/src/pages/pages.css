@@ -649,3 +649,41 @@ a.k-page-detail-back:hover {
   gap: 8px;
   margin-top: 10px;
 }
+
+/* Privacy notice */
+.k-privacy {
+  width: 100%;
+  max-width: 640px;
+  margin: 0 auto;
+  padding: 24px 0 40px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.k-privacy-by {
+  margin: -10px 0 0;
+  color: var(--k-muted);
+}
+.k-privacy-heading {
+  margin: 8px 0 4px;
+  font-size: 15px;
+  font-weight: 600;
+}
+.k-privacy-text {
+  margin: 0;
+  line-height: 1.6;
+  white-space: pre-line;
+}
+.k-privacy-requests {
+  margin-top: 8px;
+  padding-top: 16px;
+  border-top: 1px solid var(--k-border);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.k-privacy-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}

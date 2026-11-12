@@ -1,4 +1,4 @@
-import { events } from '@bmslab/sdk'
+import { events, privacy } from '@bmslab/sdk'
 import { sql } from 'drizzle-orm'
 import type { FastifyInstance } from 'fastify'
 import { auth } from './auth'
@@ -15,4 +15,6 @@ export default async function routes(app: FastifyInstance) {
   await app.register(auth.routes)
   // Where the platform tells the app what happened outside it: a confirmed payment, a reply to a text.
   await app.register(events.routes)
+  // The privacy notice the owner wrote, and a person's requests about their own data.
+  await app.register(privacy.routes(auth))
 }

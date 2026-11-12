@@ -4,7 +4,7 @@ import { and, eq } from 'drizzle-orm'
 import type { FastifyInstance } from 'fastify'
 import type { AppsConfig } from '../../core/config'
 import type { DomainService } from '../domains/service'
-import { nothingHere, oneMoment, takingABreak } from './pages'
+import { nothingHere, oneMoment, takingABreak, unavailable } from './pages'
 import type { Edge } from './service'
 
 /**
@@ -15,7 +15,7 @@ export function edgeRoutes(app: FastifyInstance, deps: { db: Db; config: AppsCon
   const { db, config, edge, domains } = deps
 
   // A request for an address the edge has no app route for. The platform answers with the
-  // page that fits: the app is paused, the app's route is still on its way, or nothing is there.
+  // page that fits: the app is offline or paused, its route is still on its way, or nothing is there.
   app.all('/api/edge/page', { logLevel: 'warn' }, async (req, reply) => {
     const host = (req.headers.host ?? '').toLowerCase().replace(/:\d+$/, '')
     const html = (status: number, body: string, retryAfter?: number) => {
@@ -38,6 +38,8 @@ export function edgeRoutes(app: FastifyInstance, deps: { db: Db; config: AppsCon
       .leftJoin(schema.appEnvs, and(eq(schema.appEnvs.appId, schema.apps.id), eq(schema.appEnvs.env, 'live')))
       .where(eq(schema.apps.id, route.appId))
       .limit(1)
+    // Taken offline by BMS Lab: a neutral page, whatever the owner has set.
+    if (found?.app.offlineAt && found.manifest) return html(503, unavailable(host, config.STUDIO_URL))
     // An app that has an address and nothing published looks, to the public, like no app at all.
     if (!found?.app.pausedAt || !found.manifest) return html(404, nothingHere(host, config.STUDIO_URL))
     const manifest = validateManifest(found.manifest)

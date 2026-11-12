@@ -4,6 +4,8 @@ import type { FastifyInstance, FastifyRequest } from 'fastify'
 import { z } from 'zod'
 import { member, refuse } from '../../core/http'
 import { logTypes, type LogType } from './logs'
+import type { Audit } from '../audit/service'
+import type { Privacy } from '../privacy/service'
 import type { Dashboard } from './service'
 
 /**
@@ -14,13 +16,14 @@ import type { Dashboard } from './service'
 
 const MAX_FILE_BYTES = 10 * 1024 * 1024
 
-type AppRoute = { Params: { id: string; table?: string; row?: string; user?: string; name?: string; exportId?: string }; Querystring: Record<string, string | undefined> }
+type AppRoute = { Params: { id: string; table?: string; row?: string; user?: string; name?: string; exportId?: string; requestId?: string }; Querystring: Record<string, string | undefined> }
 
 const envOf = (req: FastifyRequest<AppRoute>): Env => z.enum(schema.environments).parse(req.query.env ?? 'test')
 const rowValues = z.record(z.string().max(63), z.string().max(10_000))
 const download = (name: string) => `attachment; filename="${name.replace(/[^\w.-]+/g, '_')}"`
 
-export function dashboardRoutes(app: FastifyInstance, dashboard: Dashboard) {
+export function dashboardRoutes(app: FastifyInstance, dashboard: Dashboard, deps: { privacy: Privacy; audit: Audit }) {
+  const { privacy, audit } = deps
   const at = '/api/apps/:id/dashboard'
 
   app.get<AppRoute>(`${at}/overview`, async (req) => dashboard.overview(member(req), req.params.id, envOf(req)))
@@ -134,15 +137,46 @@ export function dashboardRoutes(app: FastifyInstance, dashboard: Dashboard) {
     return dashboard.settings(member(req), req.params.id)
   })
   app.post<AppRoute>(`${at}/pause`, async (req) => {
-    await dashboard.setPaused(member(req, 'owner'), req.params.id, z.object({ paused: z.boolean() }).parse(req.body).paused)
+    const { paused } = z.object({ paused: z.boolean() }).parse(req.body)
+    await dashboard.setPaused(member(req, 'owner'), req.params.id, paused)
+    await audit.client(req, paused ? 'Paused their app' : 'Resumed their app', { appId: req.params.id })
     return dashboard.settings(member(req), req.params.id)
   })
   // Deleting is the owner's alone, and they type the app's name to mean it.
   app.post<AppRoute>(`${at}/delete`, async (req) => {
-    await dashboard.deleteApp(member(req, 'owner'), req.params.id, z.object({ name: z.string().max(60) }).parse(req.body).name)
+    const { name } = z.object({ name: z.string().max(60) }).parse(req.body)
+    await dashboard.deleteApp(member(req, 'owner'), req.params.id, name)
+    await audit.client(req, `Deleted the app ${name.trim()}`, { appId: req.params.id })
     return { ok: true }
   })
-  app.post<AppRoute>(`${at}/export`, async (req) => dashboard.startExport(member(req, 'editor'), req.params.id, envOf(req)))
+  app.post<AppRoute>(`${at}/export`, async (req) => {
+    const started = await dashboard.startExport(member(req, 'editor'), req.params.id, envOf(req))
+    await audit.client(req, `Exported all ${envOf(req) === 'live' ? 'Live' : 'Test'} data of an app`, { appId: req.params.id })
+    return started
+  })
+
+  // The privacy notice the app shows its users, and their requests about their own data.
+  app.put<AppRoute>(`${at}/privacy`, async (req) => {
+    const { notice } = z.object({ notice: z.string().trim().min(200, 'A privacy notice needs to say more than that').max(20_000) }).parse(req.body)
+    const saved = await privacy.saveNotice(member(req, 'editor'), req.params.id, notice)
+    await audit.client(req, `Saved the privacy notice of ${saved.name}`, { appId: saved.id })
+    return dashboard.settings(member(req), req.params.id)
+  })
+  app.post<AppRoute>(`${at}/requests/:requestId`, async (req) => {
+    const { decision } = z.object({ decision: z.enum(['approve', 'decline', 'reopen']) }).parse(req.body)
+    const requestId = z.uuid().parse(req.params.requestId)
+    if (decision === 'reopen') await privacy.reopen(member(req, 'owner'), req.params.id, requestId)
+    else {
+      const { app: found, request } = await privacy.decide(member(req, 'owner'), req.params.id, requestId, decision === 'approve')
+      const what = request.kind === 'copy' ? 'a copy of their data' : 'their data to be deleted'
+      await audit.client(req, `${decision === 'approve' ? 'Approved' : 'Declined'} a person’s request for ${what} in ${found.name}`, { appId: found.id })
+    }
+    return dashboard.settings(member(req), req.params.id)
+  })
+  app.get<AppRoute>(`${at}/requests/:requestId/copy`, async (req, reply) => {
+    const file = await privacy.copyFile(member(req, 'owner'), req.params.id, z.uuid().parse(req.params.requestId))
+    return reply.type('application/zip').header('content-disposition', download(file.name)).send(file.body)
+  })
   app.get<AppRoute>(`${at}/exports/:exportId`, async (req, reply) => {
     const file = await dashboard.exportFile(member(req), req.params.id, req.params.exportId!)
     if (file.bytes) reply.header('content-length', file.bytes)

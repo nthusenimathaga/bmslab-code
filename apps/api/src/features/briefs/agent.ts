@@ -393,7 +393,7 @@ export function claudeAgent(apiKey: string, briefer = BRIEFER): BriefAgent {
       })
       const parsed = response.parsed_output
       if (!parsed || parsed.allowed) return null
-      return { rule: parsed.rule || 'model', reason: parsed.reason, evidence: parsed.evidence }
+      return { rule: parsed.rule || 'model', severity: 'medium', reason: parsed.reason, evidence: parsed.evidence }
     },
   }
 }

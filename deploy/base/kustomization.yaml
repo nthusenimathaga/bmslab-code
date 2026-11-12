@@ -13,6 +13,7 @@ resources:
   - caddy.yaml
   - sablier.yaml
   - logs.yaml
+  - metrics.yaml
   - setup-job.yaml
   - rbac.yaml
   - api.yaml
@@ -24,3 +25,5 @@ configMapGenerator:
     files: [pgbouncer.ini]
   - name: garage-config
     files: [garage.toml]
+  - name: metrics-config
+    files: [scrape.yml=metrics-scrape.yml]

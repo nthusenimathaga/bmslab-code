@@ -122,6 +122,9 @@ const withDatabase = (url: string, database: string) => {
   return next.toString()
 }
 
+/** What starting an app's pod needs to know about the app. */
+type Runnable = { id: string; slug: string; pausedAt?: Date | null; offlineAt?: Date | null }
+
 export function createAppService(db: Db, config: AppsConfig) {
   const kube = new Kube()
   const garage = new GarageAdmin(config.GARAGE_ADMIN_URL, config.GARAGE_ADMIN_TOKEN)
@@ -199,7 +202,7 @@ export function createAppService(db: Db, config: AppsConfig) {
    * then was left by restoring an old version, and dropping it would lose the owner's test
    * records for no gain.
    */
-  async function deployBundle(app: { id: string; slug: string; pausedAt?: Date | null }, version: number, bundle: Buffer, { keepExtra = false } = {}) {
+  async function deployBundle(app: Runnable, version: number, bundle: Buffer, { keepExtra = false } = {}) {
     const plan = await withBundle(bundle, async ({ manifest, schemaSql }) => {
       const database = withDatabase(config.POSTGRES_ADMIN_URL, names(app.id, 'test').database)
       let plan = classifyPlan(await planMigration({ fromUrl: database, schemaSql }), await currentColumnTypes(database))
@@ -289,7 +292,7 @@ export function createAppService(db: Db, config: AppsConfig) {
   }
 
   /** Point Live at a version that is already in place: its pod, what the platform records, then the edge. */
-  async function pointLive(app: { id: string; slug: string; pausedAt?: Date | null }, version: number, manifest: Manifest, previous: number | null) {
+  async function pointLive(app: Runnable, version: number, manifest: Manifest, previous: number | null) {
     await runWorkload(kube, workload(app, 'live', version))
     await db
       .update(schema.appEnvs)
@@ -341,15 +344,15 @@ export function createAppService(db: Db, config: AppsConfig) {
     })
   }
 
-  /** An environment's pod. Live has none while the owner has the app paused. */
-  const workload = (app: { id: string; slug: string; pausedAt?: Date | null }, env: Env, version: number, restart?: string) => ({
+  /** An environment's pod. Live has none while the owner has the app paused or BMS Lab has it offline. */
+  const workload = (app: Runnable, env: Env, version: number, restart?: string) => ({
     appId: app.id,
     slug: app.slug,
     env,
     version,
     image: config.APP_RUNNER_IMAGE,
     platformNamespace: config.PLATFORM_NAMESPACE,
-    stopped: env === 'live' && Boolean(app.pausedAt),
+    stopped: env === 'live' && Boolean(app.pausedAt || app.offlineAt),
     restart,
   })
 
@@ -687,7 +690,7 @@ export function createAppService(db: Db, config: AppsConfig) {
       const app = await byId(appId)
       const live = await envRow(appId, 'live')
       if (live) await kube.apply(await settingsOf(app, 'live', await ownersOf(app.workspaceId)))
-      if (live?.version && !app.pausedAt) await runWorkload(kube, workload(app, 'live', live.version, new Date().toISOString()))
+      if (live?.version && !app.pausedAt && !app.offlineAt) await runWorkload(kube, workload(app, 'live', live.version, new Date().toISOString()))
       await edge.sync()
     },
 
@@ -748,6 +751,43 @@ export function createAppService(db: Db, config: AppsConfig) {
     async setStopped(appId: string, reason: string | null) {
       await db.update(schema.apps).set({ stoppedAt: reason === null ? null : new Date(), stoppedReason: reason }).where(eq(schema.apps.id, appId))
     },
+
+    /**
+     * Take an app offline, or put it back. Offline, its Live pod is stopped, the edge answers
+     * its addresses with a neutral "unavailable" page, and the kill switch above is on.
+     */
+    async setOffline(appId: string, reason: string | null) {
+      const offlineAt = reason === null ? null : new Date()
+      await db.update(schema.apps).set({ offlineAt, stoppedAt: offlineAt, stoppedReason: reason }).where(eq(schema.apps.id, appId))
+      const app = await byId(appId)
+      const live = await envRow(appId, 'live')
+      if (live?.version) await runWorkload(kube, workload(app, 'live', live.version))
+      await edge.sync()
+    },
+
+    /**
+     * The words on a version's pages: its built web files as one text, for the Safety check
+     * at publish. Wording survives the build as it was written, inside the scripts.
+     */
+    async webText(appId: string, version: number): Promise<string> {
+      return withBundle(await storedBundle(appId, version), async ({ dir }) => {
+        const root = join(dir, 'web')
+        const entries = await readdir(root, { recursive: true, withFileTypes: true })
+        let text = ''
+        for (const entry of entries) {
+          if (!entry.isFile() || !['.html', '.js', '.json', '.txt'].includes(extname(entry.name).toLowerCase())) continue
+          text += `${await readFile(join(entry.parentPath, entry.name), 'utf8')}\n`
+          if (text.length > 20_000_000) break
+        }
+        return text
+      })
+    },
+
+    /**
+     * An environment's database as its administrator. Only for carrying out a person's approved
+     * request to delete their data, which is the one change the platform makes to Live rows.
+     */
+    eraseDatabaseUrl: (appId: string, env: Env) => withDatabase(config.POSTGRES_ADMIN_URL, names(appId, env).database),
 
     /** The database schema a version was built for, as SQL. Null when there is no such version. */
     async schemaOf(appId: string, version: number): Promise<string | null> {

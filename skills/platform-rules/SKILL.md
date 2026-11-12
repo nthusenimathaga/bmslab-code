@@ -27,5 +27,6 @@ You are trusted to write good code. This is only what you could not work out for
 - A payment is paid when `payments.onPayment` says so, and not before: being sent back to the return page proves nothing. The platform may tell the app twice.
 - An outside API is a connector in the manifest, called with `connector(name).fetch`. A key it needs is a key slot: declare it, write `{{NAME}}` where the value goes, and the owner adds it on their dashboard. Never ask for a key in chat or put one in code.
 - A message is marketing when it promotes rather than serves something the person asked for. Mark it `marketing: true`, declare the capability and record each person's agreement with `consent.record` first; the platform refuses the rest.
+- Every app has a `/privacy` page: the kit's `PrivacyNotice` over `privacy.routes(auth)`, as the template has it. Link to it wherever people give their details. The owner writes the notice on their dashboard; never write one into the code.
 - There is no scheduler. Work that must happen later is a sweep the server runs on a timer, written so that two copies of the app never do the same piece twice.
 - `scaffold_table` writes the owner's list, add, edit and delete for a table already in the schema. Use it for plain data screens and spend your effort on what is particular to this business.

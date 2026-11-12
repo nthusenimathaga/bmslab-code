@@ -9,6 +9,7 @@ import type { FastifyBaseLogger } from 'fastify'
 import type { AppsConfig, BuildConfig } from '../../core/config'
 import type { Notifier } from '../../core/notify'
 import type { AppService } from '../apps/service'
+import type { Audit } from '../audit/service'
 import { charge, creditsFor, usdFor } from '../credits/service'
 import type { Events } from './events'
 
@@ -103,6 +104,7 @@ export function createRunService(deps: {
   events: Events
   storage: S3Client
   notify: Notifier
+  audit: Audit
   /** Told after credits are used, so the owner hears when they run low. */
   creditsUsed: (workspaceId: string) => Promise<void>
   log: FastifyBaseLogger
@@ -360,7 +362,11 @@ export function createRunService(deps: {
     await say(failed, 'failed', summary, { title, open: true })
     await events.emit(failed.appId, failed.id, 'failed')
     await release(failed)
-    if (failed.stepKey) await tell(failed, 'step', `${failed.prompt} needs attention`, summary)
+    if (failed.stepKey) {
+      await tell(failed, 'step', `${failed.prompt} needs attention`, summary)
+      const app = await workspaceOf(failed.appId)
+      await deps.audit.system('Build runner', `Stopped the build of ${app?.name ?? failed.appId} · “${titleOf(failed)}” did not pass`, { workspaceId: app?.workspaceId, appId: failed.appId })
+    }
   }
 
   async function report(run: Run, outcome: Outcome) {
@@ -610,6 +616,28 @@ export function createRunService(deps: {
       // "Keep it simple" still needs a little room to wrap up what is half done.
       const extra = choice === 'approve' ? Number(message.data.needs) : Math.max(5, Math.ceil(run.budget * 0.15))
       return requeue(run, 'paused', { kind: 'budget', choice }, { budget: run.budget + extra })
+    },
+
+    /**
+     * Stop a run that is not finished, whatever it is doing: its sandbox is removed, nothing is
+     * charged, and the chat says why. For the BMS Lab team, from the admin console.
+     */
+    async cancel(run: Run, why: string): Promise<boolean> {
+      if (run.status === 'running') {
+        await fail(run, why, [])
+        return true
+      }
+      const [stopped] = await db
+        .update(schema.runs)
+        .set({ status: 'failed', summary: why, charged: 0, finishedAt: new Date() })
+        .where(and(eq(schema.runs.id, run.id), inArray(schema.runs.status, ['queued', 'waiting', 'paused'])))
+        .returning()
+      if (!stopped) return false
+      await setStep(stopped, 'failed')
+      await say(stopped, 'failed', why, { title: `${titleOf(stopped)} was stopped`, open: true })
+      await events.emit(run.appId, run.id, 'failed')
+      await release(stopped)
+      return true
     },
 
     /** Start a failed run's work again from the last working version. */

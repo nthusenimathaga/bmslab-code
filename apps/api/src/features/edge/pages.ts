@@ -15,7 +15,19 @@ export function nothingHere(host: string, studioUrl: string): string {
   return page(
     'Nothing here yet',
     platformStyle,
-    `<header>BMS Lab</header><main><div style="max-width:480px"><span class="host">${escape(host)}</span><h1>Nothing here yet</h1><p>This address isn’t connected to an app.<br>If you were sent this link, check it with the business that shared it.</p><a class="b" href="${escape(studioUrl)}">Build an app with BMS Lab</a></div></main><footer>© ${new Date().getFullYear()} BMS Lab</footer>`,
+    `<header>BMS Lab</header><main><div style="max-width:480px"><span class="host">${escape(host)}</span><h1>Nothing here yet</h1><p>This address isn’t connected to an app.<br>If you were sent this link, check it with the business that shared it.</p><a class="b" href="${escape(studioUrl)}">Build an app with BMS Lab</a><p style="margin-top:22px;font-size:13px"><a href="${escape(`${studioUrl}/report?address=${encodeURIComponent(host)}`)}" style="color:#5A6472;text-decoration:underline">Report a problem</a></p></div></main><footer>© ${new Date().getFullYear()} BMS Lab</footer>`,
+  )
+}
+
+/**
+ * BMS Lab took the app offline. The page says only that, with nothing of the business on it:
+ * no name, no colours, no contact details.
+ */
+export function unavailable(host: string, studioUrl: string): string {
+  return page(
+    'This app is unavailable',
+    platformStyle,
+    `<header>BMS Lab</header><main><div style="max-width:480px"><span class="host">${escape(host)}</span><h1>This app is unavailable</h1><p>It has been taken offline.<br>If you run this app, sign in to BMS Lab to see why.</p><p style="margin-top:22px;font-size:13px"><a href="${escape(`${studioUrl}/report?address=${encodeURIComponent(host)}`)}" style="color:#5A6472;text-decoration:underline">Report a problem</a></p></div></main><footer>© ${new Date().getFullYear()} BMS Lab</footer>`,
   )
 }
 

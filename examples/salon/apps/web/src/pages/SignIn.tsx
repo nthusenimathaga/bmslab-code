@@ -66,7 +66,7 @@ export default function SignIn() {
   if (user?.name) return <Navigate to={next} replace />
 
   return (
-    <AuthLayout variant="centered" brand={manifest.name}>
+    <AuthLayout variant="centered" brand={manifest.name} privacyHref="/privacy">
       {user ? (
         <form className="flex flex-col gap-4" noValidate onSubmit={saveName}>
           <Heading level={1}>One last thing</Heading>

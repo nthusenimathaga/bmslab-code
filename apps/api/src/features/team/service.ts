@@ -40,6 +40,12 @@ export function createTeamService({ db, config, mail }: Context) {
     return invite
   }
 
+  /** A person as the audit log names them. */
+  const nameOf = async (userId: string) => {
+    const [user] = await db.select({ name: schema.users.name, email: schema.users.email }).from(schema.users).where(eq(schema.users.id, userId)).limit(1)
+    return user?.name ?? user?.email ?? 'someone'
+  }
+
   // Owners cannot change or remove themselves, so a workspace always keeps an owner.
   const other = (viewer: Member, userId: string) => {
     if (userId === viewer.user.id) throw refuse(409, 'yourself', 'Ask another owner to change your own place on the team.')
@@ -137,6 +143,7 @@ export function createTeamService({ db, config, mail }: Context) {
         .where(other(viewer, userId))
         .returning({ userId: schema.memberships.userId })
       if (!changed.length) throw refuse(404, 'not_found', 'That person is not on the team.')
+      return nameOf(userId)
     },
 
     async remove(viewer: Member, userId: string) {
@@ -145,6 +152,7 @@ export function createTeamService({ db, config, mail }: Context) {
         .where(other(viewer, userId))
         .returning({ userId: schema.memberships.userId })
       if (!removed.length) throw refuse(404, 'not_found', 'That person is not on the team.')
+      return nameOf(userId)
     },
   }
 }

@@ -29,7 +29,7 @@ IMAGES=(bmslab/platform:dev bmslab/app-runner:dev bmslab/sandbox:dev bmslab/cadd
 PRESENT="$(docker exec "$NODE" crictl images 2>/dev/null | awk 'NR>1 {print $1":"$2}')"
 while read -r image; do
   case "$image" in ''|'#'*) continue ;; esac
-  if grep -q "/${image}\$" <<<"$PRESENT"; then continue; fi
+  if grep -qE "(^|/)${image}\$" <<<"$PRESENT"; then continue; fi
   docker image inspect "$image" >/dev/null 2>&1 || pull "$image"
   IMAGES+=("$image")
 done < deploy/images/third-party.txt

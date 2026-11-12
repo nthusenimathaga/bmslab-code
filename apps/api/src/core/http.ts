@@ -63,6 +63,8 @@ const rank = { viewer: 1, editor: 2, owner: 3 } as const
 
 export type Viewer = {
   sessionId: string
+  /** Until when this browser may use the admin console. Null until its second factor was given. */
+  adminUntil: Date | null
   user: typeof schema.users.$inferSelect
   /** The workspace this browser is looking at, and what the person may do in it. */
   workspace: typeof schema.workspaces.$inferSelect | null
@@ -99,7 +101,7 @@ async function loadViewer(db: Db, req: FastifyRequest): Promise<Viewer | null> {
     .where(eq(schema.memberships.userId, user.id))
     .orderBy(schema.memberships.createdAt)
   const current = memberships.find((m) => m.workspace.id === session.workspaceId) ?? memberships[0]
-  return { sessionId: session.id, user, workspace: current?.workspace ?? null, role: current?.role ?? null }
+  return { sessionId: session.id, adminUntil: session.adminUntil, user, workspace: current?.workspace ?? null, role: current?.role ?? null }
 }
 
 /**
@@ -139,9 +141,18 @@ export function member(req: FastifyRequest, atLeast: schema.Role = 'viewer'): Me
 }
 
 /** The signed-in person as one of the BMS Lab team. To anyone else the admin routes do not exist. */
-export function operator(req: FastifyRequest): Viewer {
+export function teamMember(req: FastifyRequest): Viewer {
   const viewer = signedIn(req)
   if (!viewer.user.operator) throw refuse(404, 'not_found', 'There is nothing here.')
+  return viewer
+}
+
+/** One of the team whose browser has also given its second factor. Everything in the admin console needs this. */
+export function operator(req: FastifyRequest): Viewer {
+  const viewer = teamMember(req)
+  if (!viewer.adminUntil || viewer.adminUntil < new Date()) {
+    throw refuse(403, 'second_factor', 'Enter the code from your authenticator app to open the admin console.')
+  }
   return viewer
 }
 

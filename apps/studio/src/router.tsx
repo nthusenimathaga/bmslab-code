@@ -6,10 +6,13 @@ import { routeTree } from './routeTree.gen'
 /** Shown when a page cannot load. A session that has ended goes back to sign-in instead. */
 function LoadProblem({ error }: { error: unknown }) {
   const signedOut = error instanceof ApiError && error.status === 401
+  // The admin console's twelve hours are up: its code is asked for again.
+  const factor = error instanceof ApiError && error.code === 'second_factor'
   useEffect(() => {
     if (signedOut) window.location.assign('/signin')
-  }, [signedOut])
-  if (signedOut) return null
+    if (factor) window.location.assign('/admin/access')
+  }, [signedOut, factor])
+  if (signedOut || factor) return null
   return (
     <main className="center">
       <div className="start">

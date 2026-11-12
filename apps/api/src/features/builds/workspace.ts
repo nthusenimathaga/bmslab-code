@@ -7,6 +7,7 @@ import { refuse, type Member } from '../../core/http'
 import type { AppService } from '../apps/service'
 import { attachmentTypes, findApp, latestPlan } from '../briefs/service'
 import { requireBuilding } from '../billing/service'
+import { requireActive } from '../safety/service'
 import { balance } from '../credits/service'
 import type { RequestRouter } from './router'
 import { CHANGE_BUDGET, QUESTION_BUDGET, openRun, type RunService } from './service'
@@ -86,7 +87,10 @@ export function createWorkspaceService(deps: { db: Db; runs: RunService; apps: A
       if (said.mode === 'build' && plan.status !== 'approved') throw refuse(409, 'not_approved', 'Approve the plan before asking for changes. Plan mode can answer questions about it.')
       const credits = await balance(db, viewer.workspace.id)
       if (credits <= 0) throw refuse(402, 'credits', 'You have no credits left. Top up to keep building.')
-      if (said.mode === 'build') await requireBuilding(db, viewer.workspace.id)
+      if (said.mode === 'build') {
+        await requireBuilding(db, viewer.workspace.id)
+        await requireActive(db, viewer.workspace.id)
+      }
 
       const { text, mode, ...context } = said
       await db.insert(schema.chatMessages).values({ chatId: chat.id, role: 'user', kind: 'text', text, data: { mode, ...context } })

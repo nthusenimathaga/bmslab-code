@@ -3,7 +3,7 @@ import { appendFileSync, cpSync, mkdtempSync, readFileSync, rmSync, writeFileSyn
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test, type Page } from '@playwright/test'
-import { asForm, lastMail, newPage, ops, payfastNotification, signIn } from './helpers'
+import { asForm, lastMail, newPage, openAdmin, ops, payfastNotification, savePrivacyNotice, signIn } from './helpers'
 
 /**
  * Phase 6: the salon app goes through review and is live at its own address. A change is
@@ -104,6 +104,8 @@ test.beforeAll(async ({ browser }) => {
   await newOwner(reviewer, REVIEWER, 'BMS Lab')
   await reviewer.request.patch('/api/me', { headers: { origin: new URL(reviewer.url()).origin }, data: { name: 'Sipho Mokoena', phone: null } })
   expect(ops('operator:add', REVIEWER)).toEqual({ email: REVIEWER, operator: true })
+  // The review page is part of the admin console, which asks for a second factor.
+  await openAdmin(reviewer)
 })
 
 test.afterAll(() => {
@@ -126,6 +128,8 @@ test('the salon is built and put in Test', async () => {
     data: { merchantId: '10000100', merchantKey: '46f0cd694581a', passphrase: 'jt7NOE43FZPn' },
   })
   expect(saved.status()).toBe(200)
+  // Nor without a privacy notice the owner has read and saved.
+  await savePrivacyNotice(owner, appId)
 })
 
 test('the first publish waits for review, and the reviewer can ask for changes', async ({ request }) => {

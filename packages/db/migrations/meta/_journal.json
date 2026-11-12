@@ -57,6 +57,13 @@
       "when": 1794406784601,
       "tag": "0007_capabilities_billing",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1794417422686,
+      "tag": "0008_admin_safety",
+      "breakpoints": true
     }
   ]
 }

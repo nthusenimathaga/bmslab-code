@@ -1,8 +1,9 @@
-import type { ExportState, Settings as SettingsData } from '@bms/shared/dashboard'
+import type { DataRequest, ExportState, Settings as SettingsData } from '@bms/shared/dashboard'
 import { useRouter } from '@tanstack/react-router'
 import { useEffect, useState, type FormEvent } from 'react'
 import { Problem } from '../../../components/Problem'
 import { api } from '../../../lib/api'
+import { ago } from '../../../lib/format'
 import { useAction } from '../../../lib/hooks'
 import type { SectionProps } from '../sections'
 import { useLoad } from '../useLoad'
@@ -58,6 +59,11 @@ function SettingsForm(props: { path: string; env: 'test' | 'live'; canEdit: bool
 
   return (
     <>
+      {settings.offline && (
+        <p className="hold narrow" role="alert" style={{ marginTop: 18 }}>
+          BMS Lab has taken this app offline, so visitors see a page that says it is unavailable. {settings.offline} Write to us from the Help page.
+        </p>
+      )}
       <section className="card narrow" style={{ marginTop: 18, padding: '18px 20px' }}>
         <h2 className="h2">General</h2>
         <form onSubmit={save}>
@@ -94,6 +100,9 @@ function SettingsForm(props: { path: string; env: 'test' | 'live'; canEdit: bool
           )}
         </form>
       </section>
+
+      <PrivacyNotice path={path} canEdit={props.canEdit} privacy={settings.privacy} reload={reload} />
+      <DataRequests path={path} canManage={settings.canManage} requests={settings.requests} reload={reload} />
 
       <Problem>{action.error}</Problem>
       <section className="card narrow rows">
@@ -148,6 +157,109 @@ function SettingsForm(props: { path: string; env: 'test' | 'live'; canEdit: bool
         </>
       )}
     </>
+  )
+}
+
+/** The notice the app shows its users. It starts as a draft written from what the app does; saving it makes it the owner's. */
+function PrivacyNotice(props: { path: string; canEdit: boolean; privacy: SettingsData['privacy']; reload: () => Promise<void> }) {
+  const [notice, setNotice] = useState(props.privacy.notice)
+  const [saved, setSaved] = useState(false)
+  const action = useAction()
+  const save = async (e: FormEvent) => {
+    e.preventDefault()
+    setSaved(false)
+    if (await action.run(() => api(`${props.path}/privacy`, { method: 'PUT', body: { notice } }))) {
+      setSaved(true)
+      await props.reload()
+    }
+  }
+  return (
+    <section className="card narrow" style={{ padding: '18px 20px' }}>
+      <h2 className="h2">Privacy notice</h2>
+      <p className="sub" style={{ marginTop: 4, lineHeight: 1.6 }}>
+        The law (POPIA) asks every app to tell people what it keeps about them and why. Your app shows this at /privacy.{' '}
+        {props.privacy.saved ? 'Change it whenever what your app does changes.' : 'This is a first draft, written from what your app does. Read it, change what does not fit, and save it. You need it before you publish.'}
+      </p>
+      <form onSubmit={save}>
+        <label className="lab" style={{ marginTop: 12 }}>
+          <span className="sr">Privacy notice</span>
+          <textarea className="in" style={{ height: 'auto', padding: '10px 12px', lineHeight: 1.55, resize: 'vertical' }} rows={12} maxLength={20000} disabled={!props.canEdit} value={notice} onChange={(e) => setNotice(e.target.value)} />
+        </label>
+        <Problem>{action.error}</Problem>
+        {props.canEdit && (
+          <div className="row end" style={{ marginTop: 12 }}>
+            {saved && <span className="sub">Saved. Your app shows it now.</span>}
+            {!props.privacy.saved && !saved && <span className="sub">Not saved yet</span>}
+            <button className="b bp" disabled={action.busy}>
+              Save notice
+            </button>
+          </div>
+        )}
+      </form>
+    </section>
+  )
+}
+
+const requestState: Record<DataRequest['status'], string> = { open: 'Waiting for you', done: 'Done', declined: 'Declined', failed: 'Could not be done' }
+
+/** What the app's own users asked about their data. Only an owner decides; an approved request is carried out at once. */
+function DataRequests(props: { path: string; canManage: boolean; requests: DataRequest[]; reload: () => Promise<void> }) {
+  const action = useAction()
+  const decide = (request: DataRequest, decision: 'approve' | 'decline' | 'reopen') =>
+    action.run(async () => {
+      await api(`${props.path}/requests/${request.id}`, { body: { decision } }).finally(props.reload)
+    })
+  return (
+    <section className="card narrow rows" data-testid="data-requests">
+      <div className="srow">
+        <span>
+          <b>Data requests</b>
+          <span className="sub">
+            People who use your app can ask, on its privacy page, for a copy of what it holds about them or for it to be deleted. The law gives them this right. A copy is a download for you to pass on to
+            them; deleting removes their account and their records from the app. Files they uploaded are not removed with it: delete those under Files.
+          </span>
+        </span>
+      </div>
+      <Problem>{action.error}</Problem>
+      {props.requests.length === 0 && (
+        <div className="srow">
+          <span className="sub">Nobody has asked yet.</span>
+        </div>
+      )}
+      {props.requests.map((r) => (
+        <div className="srow" key={r.id}>
+          <span>
+            <b>
+              {r.name ?? r.contact} · {r.kind === 'copy' ? 'a copy of their data' : 'delete their data'}
+            </b>
+            <span className="sub">
+              {r.contact} · {r.env === 'live' ? 'Live' : 'Test'} · asked {ago(r.at).toLowerCase()} · {requestState[r.status]}
+              {r.detail && `. ${r.detail}`}
+            </span>
+          </span>
+          {r.status === 'done' && r.kind === 'copy' && props.canManage && (
+            <a className="b" href={`/api${props.path}/requests/${r.id}/copy`} download>
+              Download
+            </a>
+          )}
+          {r.status === 'open' && props.canManage && (
+            <>
+              <button className="b" disabled={action.busy} onClick={() => decide(r, 'decline')}>
+                Decline
+              </button>
+              <button className="b bp" disabled={action.busy} onClick={() => decide(r, 'approve')}>
+                {r.kind === 'copy' ? 'Approve' : 'Approve and delete'}
+              </button>
+            </>
+          )}
+          {r.status === 'failed' && props.canManage && (
+            <button className="b" disabled={action.busy} onClick={() => decide(r, 'reopen')}>
+              Try again
+            </button>
+          )}
+        </div>
+      ))}
+    </section>
   )
 }
 

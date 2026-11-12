@@ -7,6 +7,7 @@ import parsePhoneNumber from 'libphonenumber-js/min'
 import { refuse, type Viewer } from '../../core/http'
 import type { Mailer } from '../../core/mail'
 import { balance } from '../credits/service'
+import { suspension } from '../safety/service'
 
 /**
  * Getting in. People sign in with their email and a six-digit code sent to it; there are no
@@ -70,6 +71,8 @@ export async function describeViewer(db: Db, viewer: Viewer) {
     role,
     workspaces,
     credits: workspace ? await balance(db, workspace.id) : null,
+    // Why nothing can be built or published in this workspace now, when BMS Lab has it on hold.
+    suspended: workspace ? ((await suspension(db, workspace.id))?.reason ?? null) : null,
     // First setup: an owner describes the business once, and everyone accepts the current terms.
     needs: { business: role === 'owner' && !workspace?.town, terms: !terms },
   }

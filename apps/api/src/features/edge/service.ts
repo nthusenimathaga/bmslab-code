@@ -22,7 +22,7 @@ export type Route = { host: string; appId: string } & (
   | { kind: 'app'; version: number }
   /** Another of the app's addresses: send the visitor to its primary one. */
   | { kind: 'redirect'; to: string }
-  /** Paused or not published: the platform answers with a page. */
+  /** Paused, taken offline or not published: the platform answers with a page. */
   | { kind: 'page' }
 )
 
@@ -60,7 +60,7 @@ export function createEdge(db: Db, config: AppsConfig) {
   /** Every address that leads to an app, and what the edge does with a request for it. */
   async function routes(): Promise<Route[]> {
     const apps = await db
-      .select({ id: schema.apps.id, slug: schema.apps.slug, pausedAt: schema.apps.pausedAt, primaryHost: schema.apps.primaryHost, version: schema.appEnvs.version })
+      .select({ id: schema.apps.id, slug: schema.apps.slug, pausedAt: schema.apps.pausedAt, offlineAt: schema.apps.offlineAt, primaryHost: schema.apps.primaryHost, version: schema.appEnvs.version })
       .from(schema.apps)
       .leftJoin(schema.appEnvs, and(eq(schema.appEnvs.appId, schema.apps.id), eq(schema.appEnvs.env, 'live')))
       .where(and(isNotNull(schema.apps.slug), isNull(schema.apps.deletedAt)))
@@ -71,7 +71,7 @@ export function createEdge(db: Db, config: AppsConfig) {
       const hosts = [defaultHost(app.slug!), ...domains]
       const primary = app.primaryHost && domains.includes(app.primaryHost) ? app.primaryHost : hosts[0]!
       return hosts.map((host) => {
-        if (app.version === null || app.pausedAt) return { host, appId: app.id, kind: 'page' }
+        if (app.version === null || app.pausedAt || app.offlineAt) return { host, appId: app.id, kind: 'page' }
         return host === primary ? { host, appId: app.id, kind: 'app', version: app.version } : { host, appId: app.id, kind: 'redirect', to: primary }
       })
     })

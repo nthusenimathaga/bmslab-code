@@ -15,6 +15,12 @@ export const BOUNCE_LIMIT = 0.02
 export const COMPLAINT_LIMIT = 0.0005
 export const RATE_MIN_EMAILS = 50
 
+/**
+ * A Live app that writes to this many different people within an hour is flagged for a person
+ * to look at: it is how sending to an imported list shows.
+ */
+export const BULK_RECIPIENTS_PER_HOUR = 50
+
 /** Outside calls each connector of an app may make in a minute. */
 export const CONNECTOR_CALLS_PER_MINUTE = 60
 

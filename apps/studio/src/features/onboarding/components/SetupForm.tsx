@@ -45,7 +45,21 @@ export function SetupForm({ me }: { me: Me }) {
       )}
       <label style={{ display: 'flex', gap: 10, alignItems: 'flex-start', fontSize: 13, lineHeight: 1.5, color: 'var(--ink-2)', cursor: 'pointer' }}>
         <input type="checkbox" className="ck" style={{ marginTop: 2, flex: 'none' }} checked={agreed} onChange={(e) => setAgreed(e.target.checked)} />
-        <span>I agree to the terms and the acceptable use policy, and confirm my apps will follow South African law.</span>
+        <span>
+          I agree to the{' '}
+          <a href="/terms#service" target="_blank" rel="noreferrer">
+            terms
+          </a>
+          , the{' '}
+          <a href="/terms#acceptable-use" target="_blank" rel="noreferrer">
+            acceptable use policy
+          </a>{' '}
+          and the{' '}
+          <a href="/terms#operator" target="_blank" rel="noreferrer">
+            operator agreement
+          </a>
+          , and confirm my apps will follow South African law.
+        </span>
       </label>
       <Problem>{action.error}</Problem>
       <button className="b bp b-lg" style={{ marginTop: 4 }} disabled={action.busy || !agreed}>

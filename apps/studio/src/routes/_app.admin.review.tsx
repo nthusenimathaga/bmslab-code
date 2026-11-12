@@ -1,5 +1,5 @@
 import { reviewChecklist, type Review } from '@bms/shared/publish'
-import { Link, createFileRoute, redirect, useRouter } from '@tanstack/react-router'
+import { createFileRoute, useRouter } from '@tanstack/react-router'
 import { useState } from 'react'
 import { Problem } from '../components/Problem'
 import { CheckMark } from '../features/publish/components/CheckMark'
@@ -8,9 +8,6 @@ import { ago, when } from '../lib/format'
 import { useAction } from '../lib/hooks'
 
 export const Route = createFileRoute('/_app/admin/review')({
-  beforeLoad: ({ context }) => {
-    if (!context.me.operator) throw redirect({ to: '/' })
-  },
   loader: () => api<Review[]>('/admin/reviews'),
   component: ReviewQueue,
 })
@@ -22,47 +19,34 @@ function ReviewQueue() {
   const current = reviews.find((r) => r.id === picked) ?? reviews[0]
   const waiting = reviews.filter((r) => r.status === 'review').length
   return (
-    <div className="adm">
-      <nav aria-label="Admin">
-        <div className="brand">
-          <b>BMS Lab</b>Admin
-        </div>
-        <div>
-          <a href="/admin/review" aria-current="page">
-            Review<small>{waiting || ''}</small>
-          </a>
-          <Link to="/">Back to the studio</Link>
-        </div>
-      </nav>
-      <main>
-        <h1>Review</h1>
-        <p className="mut small" style={{ marginTop: 4 }}>
-          {waiting} waiting · first publishes and flagged changes
+    <>
+      <h1>Review</h1>
+      <p className="mut small" style={{ marginTop: 4 }}>
+        {waiting} waiting · first publishes and flagged changes
+      </p>
+      {!current ? (
+        <p className="mut" style={{ marginTop: 32 }}>
+          Nothing is waiting for review.
         </p>
-        {!current ? (
-          <p className="mut" style={{ marginTop: 32 }}>
-            Nothing is waiting for review.
-          </p>
-        ) : (
-          <div className="cols">
-            <ul className="queue" aria-label="Queue">
-              {reviews.map((r) => (
-                <li key={r.id}>
-                  <button aria-pressed={r.id === current.id} onClick={() => setPicked(r.id)}>
-                    <span>
-                      <b>{r.app}</b>
-                      <small>{r.workspace}</small>
-                    </span>
-                    <small>{r.status === 'changes' ? 'Changes asked' : ago(r.submittedAt)}</small>
-                  </button>
-                </li>
-              ))}
-            </ul>
-            <Details key={current.id} review={current} />
-          </div>
-        )}
-      </main>
-    </div>
+      ) : (
+        <div className="cols">
+          <ul className="queue" aria-label="Queue">
+            {reviews.map((r) => (
+              <li key={r.id}>
+                <button aria-pressed={r.id === current.id} onClick={() => setPicked(r.id)}>
+                  <span>
+                    <b>{r.app}</b>
+                    <small>{r.workspace}</small>
+                  </span>
+                  <small>{r.status === 'changes' ? 'Changes asked' : ago(r.submittedAt)}</small>
+                </button>
+              </li>
+            ))}
+          </ul>
+          <Details key={current.id} review={current} />
+        </div>
+      )}
+    </>
   )
 }
 

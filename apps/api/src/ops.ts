@@ -7,13 +7,18 @@ import { appsConfig, billingConfig, serverConfig } from './core/config'
 import { createMailer } from './core/mail'
 import { createNotifier } from './core/notify'
 import { createAppService } from './features/apps/service'
+import { createAudit } from './features/audit/service'
+import { createStorage } from './core/storage'
 import { createBilling } from './features/billing/service'
 import { createHelpService } from './features/help/service'
 import { createDomainService } from './features/domains/service'
 import { createShareService } from './features/share/service'
 
 /**
- * Operator commands, run inside the API pod until the admin console drives the same code:
+ * Operator commands, run inside the API pod. The admin console is how the platform is run
+ * day to day; these are for setting it up, for the phase checks, and for when the console
+ * itself is out of reach. A command that changes something is written to the audit log.
+ *
  *
  *   kubectl exec deployment/api -- node api/ops.cjs invite:create --email lerato@example.co.za --business "Lerato's Hair Studio"
  *   kubectl exec deployment/api -- node api/ops.cjs mail:last lerato@example.co.za
@@ -30,8 +35,11 @@ const usage = `Usage:
   app:deploy <name>            reads the bundle (.tgz) from standard input
   app:release <name> [--version <n>]   put a version in Live without a review: the Test version unless one is named
   app:rollback <name>                  put Live back on the version it ran before
-  operator:add <email>                 make someone one of the BMS Lab team, who review what owners publish
+  operator:add <email>                 make someone one of the BMS Lab team, who run the admin console
   operator:remove <email>
+  operator:reset <email>               forget someone's second factor, so that they set it up again at /admin
+  audit:export [--date <YYYY-MM-DD>]   write the audit log's export for every day that has ended, now or as if on a date
+  audit:verify                         read every export back and check it against the one before it and the database
   dns:fake <host> <CNAME|A> <value>    with the fake DNS driver: add a record, as an owner would where they bought the domain
   edge:routes                          the address of every app and what the edge does with it
   apps:purge                           remove for good the apps deleted more than 30 days ago
@@ -107,6 +115,12 @@ async function main() {
         notify,
       }
     }
+    const audit = () => {
+      const server = serverConfig()
+      return createAudit({ db, storage: createStorage(server), bucket: server.S3_PLATFORM_BUCKET })
+    }
+    /** Commands that only look. The rest are written to the audit log. */
+    const readOnly = ['mail:last', 'flag:list', 'edge:routes', 'app:probe-live', 'app:live-reads', 'app:messages', 'app:payments', 'run:events', 'help:list', 'audit:verify']
     const commands: Record<string, () => Promise<unknown>> = {
       'app:stop': async () => {
         const [reason] = rest
@@ -224,6 +238,18 @@ async function main() {
       'app:rollback': async () => apps.rollback((await appNamed(need())).id),
       'operator:add': () => setOperator(true),
       'operator:remove': () => setOperator(false),
+      'operator:reset': async () => {
+        const reset = await db
+          .update(schema.users)
+          .set({ totpSecret: null, totpConfirmedAt: null, totpLastStep: null })
+          .where(eq(schema.users.email, need().toLowerCase()))
+          .returning({ id: schema.users.id })
+        if (!reset.length) throw new Error(`Nobody has signed in as ${need()} yet`)
+        await db.update(schema.sessions).set({ adminUntil: null }).where(eq(schema.sessions.userId, reset[0]!.id))
+        return { reset: need().toLowerCase() }
+      },
+      'audit:export': async () => ({ exported: await audit().exportDue(values.date ? new Date(`${values.date}T10:00:00+02:00`) : new Date()) }),
+      'audit:verify': () => audit().verify(),
       'dns:fake': async () => {
         const [type, value] = rest
         if (!value || (type !== 'CNAME' && type !== 'A')) throw new Error(usage)
@@ -256,6 +282,7 @@ async function main() {
     const run = commands[command]
     if (!run) throw new Error(usage)
     const result = await run()
+    if (!readOnly.includes(command)) await audit().command(`Ran ${[command, arg, ...rest].filter(Boolean).join(' ')}`.slice(0, 300))
     console.log(JSON.stringify(result, null, 2))
   } finally {
     await pool.end()

@@ -28,6 +28,11 @@ function Apps() {
     <div className="page">
       <TopBar me={me} current="apps" />
       <main className="main w-1040">
+        {me.suspended && (
+          <p className="hold" role="alert">
+            Building and publishing are on hold for this workspace until our team has looked. {me.suspended} <Link to="/help">Write to us from the Help page.</Link>
+          </p>
+        )}
         <div className="row between">
           <h1>Apps</h1>
           {canBuild && (

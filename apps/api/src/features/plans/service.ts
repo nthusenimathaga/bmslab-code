@@ -6,6 +6,7 @@ import { refuse, type Member } from '../../core/http'
 import type { AppService } from '../apps/service'
 import type { BriefAgent } from '../briefs/agent'
 import { checkBrief, type SafetyHit } from '../briefs/safety'
+import { requireActive, type Safety } from '../safety/service'
 import { findApp, latestBrief, latestPlan } from '../briefs/service'
 import type { RunService } from '../builds/service'
 import { requireBuilding } from '../billing/service'
@@ -18,7 +19,7 @@ import { buildPlan, toggleProblem } from './planner'
  * its address and starts building the first step.
  */
 
-export function createPlanService(deps: { db: Db; agent: BriefAgent; apps: AppService; runs: RunService }) {
+export function createPlanService(deps: { db: Db; agent: BriefAgent; apps: AppService; runs: RunService; safety: Safety }) {
   const { db } = deps
 
   async function view(appId: string, workspaceId: string) {
@@ -45,12 +46,11 @@ export function createPlanService(deps: { db: Db; agent: BriefAgent; apps: AppSe
 
   /** The safety pre-check. A hit is recorded for a person to look at and stops the plan. */
   async function safetyCheck(
-    viewer: { workspace: { id: string } },
-    appId: string,
+    app: { id: string; name: string; workspaceId: string | null },
     brief: Awaited<ReturnType<typeof latestBrief>>,
     log: FastifyBaseLogger,
   ) {
-    const flags = await db.select().from(schema.safetyFlags).where(eq(schema.safetyFlags.appId, appId))
+    const flags = await db.select().from(schema.safetyFlags).where(eq(schema.safetyFlags.appId, app.id))
     const open = flags.find((f) => f.status === 'open')
     const blocked = (reason: string) =>
       refuse(403, 'safety', `We can’t plan this app yet. ${reason} Our team will look at it and email you.`)
@@ -68,9 +68,7 @@ export function createPlanService(deps: { db: Db; agent: BriefAgent; apps: AppSe
       if (hit) hits = [hit]
     }
     if (!hits.length) return
-    await db
-      .insert(schema.safetyFlags)
-      .values(hits.map((hit) => ({ workspaceId: viewer.workspace.id, appId, source: 'brief' as const, ...hit })))
+    await deps.safety.raise(app, 'brief', hits, (hit) => (hit.severity === 'high' ? 'Plan blocked. Workspace on hold until a person has looked.' : 'Plan blocked.'))
     throw blocked(hits[0]!.reason)
   }
 
@@ -85,7 +83,7 @@ export function createPlanService(deps: { db: Db; agent: BriefAgent; apps: AppSe
       if (todo.length) {
         throw refuse(400, 'brief_incomplete', `The brief still needs: ${todo.map((item) => item.label).join(', ')}.`)
       }
-      await safetyCheck(viewer, found.id, brief, log)
+      await safetyCheck(found, brief, log)
 
       const data = completeBrief(brief.data)
       const steps = buildPlan(data)
@@ -128,6 +126,7 @@ export function createPlanService(deps: { db: Db; agent: BriefAgent; apps: AppSe
       if (plan.status === 'approved') return view(found.id, viewer.workspace.id)
 
       await requireBuilding(db, viewer.workspace.id)
+      await requireActive(db, viewer.workspace.id)
       const current = await view(found.id, viewer.workspace.id)
       if (current.total > current.balance) {
         throw refuse(

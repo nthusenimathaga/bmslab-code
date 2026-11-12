@@ -1,13 +1,15 @@
+import { TERMS_VERSION } from '@bms/shared/studio'
 import type { FastifyInstance } from 'fastify'
 import { z } from 'zod'
 import { clientIp, member, setSession, signedIn, type Context } from '../../core/http'
+import type { Audit } from '../audit/service'
 import { describeViewer, endSession, finishSetup, joinWaitlist, startSignIn, verifyCode } from './service'
 
 /** What the studio's sign-in and first-setup pages call, and who the person is on every page. */
 
 const email = z.string().trim().toLowerCase().pipe(z.email())
 
-export function authRoutes(app: FastifyInstance, { db, mail }: Context) {
+export function authRoutes(app: FastifyInstance, { db, mail }: Context, audit: Audit) {
   // Step one: ask for a code. A new person must hold an invite.
   app.post('/api/auth/start', async (req) => {
     const body = z.object({ email, inviteCode: z.string().trim().max(40).optional() }).parse(req.body)
@@ -52,6 +54,7 @@ export function authRoutes(app: FastifyInstance, { db, mail }: Context) {
       .parse(req.body)
     const workspaceId = state.needs.business ? member(req, 'owner').workspace.id : null
     await finishSetup(db, { ...body, userId: viewer.user.id, workspaceId, ip: clientIp(req) })
+    await audit.client(req, `Accepted the terms, acceptable use policy and operator agreement (version ${TERMS_VERSION})`)
     return { ok: true }
   })
 }

@@ -354,7 +354,7 @@ test('pausing takes the Live app off its address, and resuming brings it back', 
 
   // The name the business goes by on messages.
   await panel().getByLabel('Business name on messages and receipts').fill('Lerato’s Studio')
-  await panel().getByRole('button', { name: 'Save' }).click()
+  await panel().getByRole('button', { name: 'Save', exact: true }).click()
   await expect(panel().getByText('Saved.')).toBeVisible()
   expect((await getJson<{ smsPrefix: string }>(`/apps/${appId}/dashboard/messages?env=test`)).smsPrefix).toBe('Lerato’s Studio:')
 

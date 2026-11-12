@@ -7,6 +7,7 @@ import { egressRoutes } from './egress'
 import { createMessages } from './messages'
 import { modelProxy } from './model-proxy'
 import { createPayments } from './payments'
+import { privacyRoutes } from './privacy'
 import { findTenant, s3Client, tenantStorage, type Tenant } from './tenant'
 
 declare module 'fastify' {
@@ -48,6 +49,7 @@ const payments = createPayments({ db, config, events, log: app.log })
 messages.routes(app)
 payments.routes(app)
 egressRoutes(app, db, config)
+privacyRoutes(app, db)
 
 // What providers and people outside call. Their bodies are kept as text: a signature is
 // checked against exactly what was sent.

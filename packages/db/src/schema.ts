@@ -35,6 +35,14 @@ export const users = pgTable('users', {
   phone: text('phone'),
   /** One of the BMS Lab team: may review what owners publish. Set by an operator command. */
   operator: boolean('operator').notNull().default(false),
+  /**
+   * The team's second factor: the secret their authenticator app holds, encrypted. It counts
+   * once a first code proved the app has it. The last time step used is kept so that a code
+   * works once.
+   */
+  totpSecret: text('totp_secret'),
+  totpConfirmedAt: at('totp_confirmed_at'),
+  totpLastStep: integer('totp_last_step'),
   createdAt: createdAt(),
 })
 
@@ -61,6 +69,10 @@ export const workspaces = pgTable('workspaces', {
   plan: text('plan')
     .notNull()
     .references(() => plansCatalog.key),
+  /** Set while BMS Lab has suspended the workspace: nothing is built or published until it is lifted. */
+  suspendedAt: at('suspended_at'),
+  /** Why, in words the owner is shown. */
+  suspendedReason: text('suspended_reason'),
   createdAt: createdAt(),
 })
 
@@ -143,6 +155,8 @@ export const sessions = pgTable(
     ip: text('ip').notNull().default(''),
     createdAt: createdAt(),
     lastSeenAt: at('last_seen_at').notNull().defaultNow(),
+    /** Until when this browser may use the admin console: set when its second factor was given. */
+    adminUntil: at('admin_until'),
     revokedAt: at('revoked_at'),
   },
   (t) => [index('sessions_user_idx').on(t.userId)],
@@ -268,6 +282,11 @@ export const apps = pgTable(
     stoppedAt: at('stopped_at'),
     /** Why, in words the owner is shown. */
     stoppedReason: text('stopped_reason'),
+    /** Set when BMS Lab took the app offline: it is stopped as above, and visitors get a neutral "unavailable" page. */
+    offlineAt: at('offline_at'),
+    /** The privacy notice the app shows its users, and when the owner last saved it. Empty until they have. */
+    privacyNotice: text('privacy_notice'),
+    privacyNoticeAt: at('privacy_notice_at'),
     /**
      * The run that is building this app now. Claimed in one update that only succeeds while it
      * is empty, so two runs can never work on the same app at once.
@@ -982,28 +1001,103 @@ export const invoices = pgTable(
 // ---------------------------------------------------------------------------------------
 // Trust
 
-/** Something a Safety check found. An open flag on an app blocks its plan until a person looks. */
+export const flagSources = ['brief', 'publish', 'sending', 'report'] as const
+export const severities = ['high', 'medium', 'low'] as const
+export type Severity = (typeof severities)[number]
+
+/**
+ * Something a Safety check found, or a member of the public reported. An open flag on an app
+ * blocks its plan and sends its next publish to review; an open high-severity flag also stops
+ * the whole workspace building and publishing, until a person at BMS Lab has looked.
+ */
 export const safetyFlags = pgTable(
   'safety_flags',
   {
     id: uuid('id').primaryKey().defaultRandom(),
-    workspaceId: uuid('workspace_id')
-      .notNull()
-      .references(() => workspaces.id, { onDelete: 'cascade' }),
+    /** Empty for a report about an address no app answers. */
+    workspaceId: uuid('workspace_id').references(() => workspaces.id, { onDelete: 'cascade' }),
     appId: text('app_id').references(() => apps.id, { onDelete: 'cascade' }),
-    source: text('source', { enum: ['brief'] }).notNull(),
+    source: text('source', { enum: flagSources }).notNull(),
+    severity: text('severity', { enum: severities }).notNull().default('medium'),
     rule: text('rule').notNull(),
     /** Shown to the owner. */
     reason: text('reason').notNull(),
-    /** The words that set it off. */
+    /** The words that set it off, or what the person who reported it wrote. */
     evidence: text('evidence').notNull(),
-    status: text('status', { enum: ['open', 'dismissed'] })
+    /** What the system already did about it. */
+    done: text('done').notNull().default(''),
+    /** dismissed: a person looked and it was fine. upheld: the app was taken offline over it. */
+    status: text('status', { enum: ['open', 'dismissed', 'upheld'] })
       .notNull()
       .default('open'),
+    /** When the owner was asked for proof, such as a licence number. */
+    askedAt: at('asked_at'),
+    /** When the owner was told about something the system did by itself, such as stopping their app's sending. */
+    ownerToldAt: at('owner_told_at'),
     createdAt: createdAt(),
     resolvedAt: at('resolved_at'),
+    resolvedBy: uuid('resolved_by').references(() => users.id, { onDelete: 'set null' }),
   },
-  (t) => [index('safety_flags_app_idx').on(t.appId, t.status)],
+  (t) => [index('safety_flags_app_idx').on(t.appId, t.status), index('safety_flags_status_idx').on(t.status, t.createdAt)],
+)
+
+export const auditActors = ['team', 'client', 'system'] as const
+export type AuditActor = (typeof auditActors)[number]
+
+/**
+ * Every action by the BMS Lab team, by clients and by the system itself. Rows are only ever
+ * added: a trigger in the database refuses a change or a delete, whoever asks.
+ */
+export const auditLog = pgTable(
+  'audit_log',
+  {
+    id: integer('id').primaryKey().generatedAlwaysAsIdentity(),
+    at: at('at').notNull().defaultNow(),
+    actor: text('actor', { enum: auditActors }).notNull(),
+    /** The person's name, or "System". Kept as text so the row still reads after the account is gone. */
+    who: text('who').notNull(),
+    /** What they were acting as: "BMS Lab team", "Client owner", or the part of the system. */
+    role: text('role').notNull(),
+    /** One plain sentence. */
+    action: text('action').notNull(),
+    /** Where it came from: the person's IP address, or the service that did it. */
+    origin: text('origin').notNull().default(''),
+    userId: uuid('user_id'),
+    workspaceId: uuid('workspace_id'),
+    appId: text('app_id'),
+  },
+  (t) => [index('audit_log_at_idx').on(t.at)],
+)
+
+/**
+ * A request from one of an app's own users, under POPIA: a copy of what the app holds about
+ * them, or its deletion. It waits for the app's owner, who approves or declines it.
+ */
+export const dataRequests = pgTable(
+  'data_requests',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    appId: text('app_id')
+      .notNull()
+      .references(() => apps.id, { onDelete: 'cascade' }),
+    env: text('env', { enum: environments }).notNull(),
+    kind: text('kind', { enum: ['copy', 'delete'] }).notNull(),
+    /** The person, as the app knows them: their id in its auth_users table, and how to reach them. */
+    personId: text('person_id').notNull(),
+    name: text('name'),
+    contact: text('contact').notNull(),
+    /** open: waiting for the owner. done: carried out. declined: the owner said no. failed: it could not be carried out; detail says why. */
+    status: text('status', { enum: ['open', 'done', 'declined', 'failed'] })
+      .notNull()
+      .default('open'),
+    detail: text('detail'),
+    /** When the app's owners were told the request is waiting for them. */
+    ownerToldAt: at('owner_told_at'),
+    createdAt: createdAt(),
+    decidedAt: at('decided_at'),
+    decidedBy: uuid('decided_by').references(() => users.id, { onDelete: 'set null' }),
+  },
+  (t) => [index('data_requests_app_idx').on(t.appId, t.createdAt)],
 )
 
 /** Every time someone in the studio looked at an app's Live data: who, and which part of it. */

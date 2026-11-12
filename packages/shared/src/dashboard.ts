@@ -139,6 +139,20 @@ export type ExportState = {
   expiresAt: string | null
 }
 
+/** A request from one of the app's own users for a copy of their data, or its deletion. */
+export type DataRequest = {
+  id: string
+  env: Env
+  kind: 'copy' | 'delete'
+  name: string | null
+  contact: string
+  status: 'open' | 'done' | 'declined' | 'failed'
+  /** Why it could not be carried out. */
+  detail: string | null
+  at: string
+  decidedAt: string | null
+}
+
 export type Settings = {
   name: string
   businessName: string
@@ -148,6 +162,12 @@ export type Settings = {
   export: ExportState | null
   /** How long a deleted app's data is kept, in days. */
   purgeDays: number
+  /** The privacy notice the app shows its users: a draft until the owner has saved it. */
+  privacy: { notice: string; saved: boolean }
+  /** Requests under POPIA, newest first. Only an owner decides them. */
+  requests: DataRequest[]
+  /** BMS Lab has taken the app offline, and why. */
+  offline: string | null
 }
 
 export type Share = {
