@@ -122,14 +122,15 @@ bmslab.co.za, www.bmslab.co.za {
 	import own_tls
 	encode zstd gzip
 
-	# The admin console answers only through the admin tunnel.
+	# The admin console answers only through the admin tunnel. The check sits inside each handle
+	# that could serve it: Caddy runs handle blocks before a respond at this level.
 	@outside_admin {
 		path /admin /admin/* /api/admin /api/admin/*
 		not remote_ip 10.99.0.0/24
 	}
-	respond @outside_admin 404
 
 	handle /api/* {
+		respond @outside_admin 404
 		reverse_proxy api:3001
 	}
 	# What the outside world tells the gateway: a provider's webhook (PayFast, Resend, BulkSMS),
@@ -138,6 +139,7 @@ bmslab.co.za, www.bmslab.co.za {
 		reverse_proxy gateway:3002
 	}
 	handle {
+		respond @outside_admin 404
 		reverse_proxy studio:3000
 	}
 }
