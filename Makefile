@@ -61,7 +61,10 @@ gates:     ## Run the nine build gates on an app: make gates APP=examples/salon
 gallery:   ## Every kit component on one page, at http://localhost:5199
 	pnpm gallery
 
-OPS = kubectl --context k3d-bmslab -n bmslab exec deployment/api -- node api/ops.cjs
+# The platform's own commands, on the local cluster or, with ENV=prod, on the real servers
+# (through the admin tunnel).
+OPS = kubectl $(if $(filter prod,$(ENV)),--kubeconfig $(or $(KUBECONFIG),$(HOME)/.kube/bmslab-prod.yaml) --context bmslab-prod,--context k3d-bmslab) \
+	-n bmslab exec deployment/api -- node api/ops.cjs
 
 invite:    ## Create an invite code: make invite EMAIL=lerato@example.co.za BUSINESS="Lerato's Hair Studio"
 	$(OPS) invite:create $(if $(EMAIL),--email "$(EMAIL)") $(if $(BUSINESS),--business "$(BUSINESS)")
