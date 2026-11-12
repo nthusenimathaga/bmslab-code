@@ -20,6 +20,9 @@ else
   # The servers run the images `make images` built for a commit, so deploy only that commit.
   [ -z "$(git status --porcelain)" ] || { echo "Commit first, then make images: the servers run the images built for a commit."; exit 1; }
   TAG=$(git rev-parse HEAD)
+  # A deploy of images that were never built takes the services down while they fail to pull.
+  BUILT=deploy/ansible/out/images-built
+  [ "$(cat "$BUILT" 2>/dev/null)" = "$TAG" ] || { echo "The images for ${TAG:0:7} are not built yet: make images first."; exit 1; }
   # The image store on the sandbox node, by the name every node knows it by (group_vars/all.yml).
   REGISTRY=bmslab-images:5000/bmslab
   # The decrypted copy lives only while kustomize reads it. The local overlay's secrets.env is

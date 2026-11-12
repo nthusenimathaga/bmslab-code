@@ -23,9 +23,9 @@ servers:   ## Create the real servers (AWS for the beta) and write the Ansible i
 setup:     ## Set up the servers: make setup, then make setup TUNNEL=true once make lock has run
 	cd deploy/ansible && ansible-playbook site.yml -e admin_tunnel=$(if $(TUNNEL),true,false)
 
-images:    ## Build the last commit's images on the sandbox server, for make deploy ENV=prod
+images:    ## Build the last commit's images on the sandbox server, through the admin tunnel, for make deploy ENV=prod
 	@test -z "$$(git status --porcelain)" || { echo "Commit first: the images are built from the last commit."; exit 1; }
-	cd deploy/ansible && ansible-playbook images.yml -e admin_tunnel=$(if $(TUNNEL),true,false)
+	cd deploy/ansible && ansible-playbook images.yml -e admin_tunnel=true
 
 lock:      ## Close SSH from outside once the admin tunnel works
 	./deploy/servers/aws.sh lock
