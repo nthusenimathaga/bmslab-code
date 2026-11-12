@@ -9,7 +9,8 @@ export const Route = createFileRoute('/_app/new')({
 })
 
 function NewApp() {
-  const { idea } = Route.useSearch()
+  const { me } = Route.useRouteContext()
+  const idea = Route.useSearch().idea ?? me.idea ?? undefined
   return (
     <div className="page">
       <FlowBar

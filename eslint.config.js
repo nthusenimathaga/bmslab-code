@@ -21,7 +21,7 @@ export default tseslint.config(
   {
     files: ['apps/site/**/*.js'],
     languageOptions: {
-      globals: { document: 'readonly', window: 'readonly', matchMedia: 'readonly', IntersectionObserver: 'readonly', fetch: 'readonly' },
+      globals: { document: 'readonly', window: 'readonly', matchMedia: 'readonly', IntersectionObserver: 'readonly', fetch: 'readonly', FileReader: 'readonly' },
     },
   },
 )

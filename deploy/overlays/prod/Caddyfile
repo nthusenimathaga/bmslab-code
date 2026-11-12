@@ -108,12 +108,18 @@ bmslab.co.za, www.bmslab.co.za {
 	encode zstd gzip
 	@www host www.bmslab.co.za
 	redir @www https://bmslab.co.za{uri} 308
-	# "Book a free demo" leaves an email address with the platform.
+	# The "Build" box & "Book a free demo" leave an email address with the platform.
 	handle /api/auth/waitlist {
 		reverse_proxy api:3001
 	}
 	handle {
 		root * /srv/site
+		file_server
+	}
+	# A wrong address gets the website's own "Nothing here" page.
+	handle_errors 404 {
+		root * /srv/site
+		rewrite * /404.html
 		file_server
 	}
 }

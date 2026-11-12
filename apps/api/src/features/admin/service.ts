@@ -237,14 +237,17 @@ export function createAdmin(deps: {
       const waitlist = await db.select().from(schema.waitlist).orderBy(desc(schema.waitlist.createdAt)).limit(200)
       return {
         invites: rows.map((i) => ({ code: i.code, business: i.business, email: i.email, credits: i.credits, status: inviteStatus(i), createdAt: i.createdAt.toISOString() })),
-        waitlist: waitlist.map((w) => ({ email: w.email, at: w.createdAt.toISOString() })),
+        waitlist: waitlist.map((w) => ({ email: w.email, prompt: w.prompt, at: w.createdAt.toISOString() })),
       }
     },
 
     /** Make an invite and email it. With no email it is an open invite: anyone holding the code can use it, once. */
     async createInvite(req: FastifyRequest, input: { email?: string; business?: string; credits: number; days: 14 | 30 }): Promise<InviteRow> {
+      // Someone who came through the website's "Build" box keeps what they typed.
+      const [asked] = input.email ? await db.select({ prompt: schema.waitlist.prompt }).from(schema.waitlist).where(eq(schema.waitlist.email, input.email)).limit(1) : []
       const invite = {
         code: newInviteCode(),
+        prompt: asked?.prompt ?? null,
         email: input.email ?? null,
         business: input.business ?? null,
         credits: input.credits,

@@ -104,7 +104,7 @@ export type InviteRow = {
   createdAt: string
 }
 
-export type Invites = { invites: InviteRow[]; waitlist: { email: string; at: string }[] }
+export type Invites = { invites: InviteRow[]; waitlist: { email: string; prompt: string | null; at: string }[] }
 
 export type Flag = {
   id: string

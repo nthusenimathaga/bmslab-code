@@ -106,6 +106,8 @@ export const invites = pgTable(
     email: text('email'),
     business: text('business'),
     credits: integer('credits').notNull().default(0),
+    /** What the person typed on the website's "Build" box. Their first app starts from it. */
+    prompt: text('prompt'),
     workspaceId: uuid('workspace_id').references(() => workspaces.id, { onDelete: 'cascade' }),
     role: text('role', { enum: roles }),
     createdBy: uuid('created_by').references(() => users.id, { onDelete: 'set null' }),
@@ -121,6 +123,8 @@ export const invites = pgTable(
 /** People who asked for access while signup is invite only. */
 export const waitlist = pgTable('waitlist', {
   email: text('email').primaryKey(),
+  /** The app they described on the website, when they came through its "Build" box. */
+  prompt: text('prompt'),
   createdAt: createdAt(),
 })
 

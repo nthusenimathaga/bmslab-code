@@ -158,7 +158,10 @@ function Invites() {
               <tbody>
                 {waitlist.map((w) => (
                   <tr key={w.email}>
-                    <td>{w.email}</td>
+                    <td>
+                      {w.email}
+                      {w.prompt && <p className="mut small">{w.prompt}</p>}
+                    </td>
                     <td className="mut">{new Date(w.at).toLocaleDateString('en-ZA', { day: 'numeric', month: 'short' })}</td>
                     <td className="r">
                       <button className="link small" onClick={() => setEmail(w.email)}>

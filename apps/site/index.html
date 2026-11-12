@@ -3,32 +3,32 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>BMS · Custom business software, built &amp; hosted in South Africa</title>
-  <meta name="description" content="Custom software for your business, planned with you and run in South Africa. One monthly fee, in rand.">
+  <title>BMS · Build your app, powered by AI</title>
+  <meta name="description" content="Tell us what your business needs. We plan it with you, build it &amp; run it in South Africa.">
   <meta name="theme-color" content="#f5f3ee">
   <link rel="canonical" href="https://bmslab.co.za/">
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://bmslab.co.za/">
-  <meta property="og:title" content="BMS · Have you outgrown manual admin?">
-  <meta property="og:description" content="Custom software, planned with you and run in South Africa.">
-  <link rel="icon" href="assets/favicon.ico">
-  <link rel="apple-touch-icon" href="assets/icon.png">
-  <link rel="preload" href="assets/inter.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@1&display=swap">
-  <link rel="stylesheet" href="site.css">
+  <meta property="og:title" content="BMS · Build your app, powered by AI">
+  <meta property="og:description" content="Tell us what your business needs. We plan it with you, build it &amp; run it in South Africa.">
+  <meta property="og:image" content="https://bmslab.co.za/assets/share.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="/assets/favicon.ico">
+  <link rel="apple-touch-icon" href="/assets/icon.png">
+  <link rel="preload" href="/assets/inter.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/assets/instrument-serif-italic.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/site.css">
   <script>document.documentElement.classList.add('js')</script>
 </head>
 <body>
 
 <header class="nav">
   <div class="wrap nav-in">
-    <a href="#top" aria-label="BMS"><img class="logo" src="assets/bms.png" alt="BMS" width="874" height="280"></a>
+    <a href="#top" aria-label="BMS"><img class="logo" src="/assets/bms.png" alt="BMS" width="874" height="280"></a>
     <nav aria-label="Sections">
-      <a href="#who">Who it is for</a>
       <a href="#how">How it works</a>
-      <a href="#why">Why it costs less</a>
+      <a href="#get">What you get</a>
+      <a href="#who">Who it is for</a>
       <a href="#pricing">Pricing</a>
     </nav>
     <a class="nav-signin" href="https://build.bmslab.co.za/signin">Sign in</a>
@@ -41,14 +41,46 @@
 <section class="hero">
   <div class="hero-pattern" aria-hidden="true"></div>
   <div class="wrap">
-  <h1>Have you <em>outgrown</em> manual admin?</h1>
-  <p class="lede">It’s time to digitally transform your business with a custom app from only R499 a month.</p>
-  <div class="hero-cta">
-    <a class="btn btn-lg" href="#invite">Book a free demo</a>
-    <a class="link" href="#how">See how it works</a>
+    <h1>Build your app, <em>powered by AI.</em></h1>
+    <p class="lede">Tell us what your business needs. We plan it with you, build it &amp; run it in South Africa.</p>
+
+    <!-- The same box as the builder's. Build asks for an email address, then sends both to us. -->
+    <form class="prompt" data-prompt novalidate>
+      <div data-step="idea">
+        <label class="sr" for="idea">Describe your app</label>
+        <textarea id="idea" name="idea" rows="3" maxlength="2000" placeholder="Describe the app your business needs"></textarea>
+        <div class="prompt-row">
+          <input class="sr" type="file" name="file" tabindex="-1" aria-hidden="true" accept="image/jpeg,image/png,image/gif,image/webp,application/pdf" data-file>
+          <button class="prompt-icon" type="button" aria-label="Attach a file" title="Attach a photo or PDF" data-attach><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m16 6-8.414 8.586a2 2 0 0 0 2.829 2.829l8.414-8.586a4 4 0 1 0-5.657-5.657l-8.379 8.551a6 6 0 1 0 8.485 8.485l8.379-8.551"/></svg></button>
+          <button class="prompt-icon" type="button" aria-label="Speak instead of typing" title="Speak instead of typing" aria-pressed="false" data-mic hidden><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19v3"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><rect x="9" y="2" width="6" height="13" rx="3"/></svg></button>
+          <span class="fine prompt-file" data-file-tag hidden><span data-file-name></span> <button type="button" data-file-remove>Remove</button></span>
+          <span class="fine prompt-note" data-prompt-note></span>
+          <button class="btn" type="submit">Build</button>
+        </div>
+      </div>
+      <div data-step="email" hidden>
+        <label class="prompt-ask" for="prompt-email">Where do we send your invite?</label>
+        <input id="prompt-email" name="email" type="email" inputmode="email" autocomplete="email" placeholder="you@yourbusiness.co.za">
+        <div class="prompt-row">
+          <button class="prompt-back" type="button" data-prompt-back>Back</button>
+          <span class="fine prompt-note" data-prompt-note></span>
+          <button class="btn" type="submit">Send request</button>
+        </div>
+      </div>
+      <div class="prompt-done" data-step="done" hidden>
+        <h3>Request sent.</h3>
+        <p>We will email you to book a call &amp; build it with you.</p>
+      </div>
+    </form>
+    <ul class="quick" data-quick aria-label="Ideas to start from">
+      <li><button type="button" data-idea="An online booking app where my customers pick a time &amp; pay a deposit">Online bookings</button></li>
+      <li><button type="button" data-idea="A pickup app for my delivery company where clients book &amp; track drivers">Delivery pickups &amp; tracking</button></li>
+      <li><button type="button" data-idea="A patrol app where my guards check in at each site &amp; log incidents">Security guard logs</button></li>
+      <li><button type="button" data-idea="A job card app where my field team quotes, does the job &amp; gets sign-off">Job cards &amp; quotes</button></li>
+      <li><button type="button" data-idea="A stock app where my reps take orders &amp; I see what is running low">Stock &amp; orders</button></li>
+    </ul>
   </div>
-  </div>
-  <img class="hero-photo" src="assets/hero-hands.jpg" alt="A robot hand reaching up to touch a human hand" width="1600" height="1194">
+  <img class="hero-photo" src="/assets/hero-hands.jpg" alt="A robot hand reaching up to touch a human hand" width="1600" height="1194">
 </section>
 
 <section class="tools" aria-label="Tools your app can connect with">
@@ -56,91 +88,114 @@
   <div class="marquee"><ul data-marquee></ul></div>
 </section>
 
-<div class="wrap hero-img">
-  <figure class="shot rv">
-    <img src="assets/builder.png" alt="The BMS design step: a style, colour &amp; font picked on the left, with a sample car wash booking app in that look on the right" width="2880" height="1800" loading="lazy">
-  </figure>
-</div>
+<section class="sec wrap" id="how">
+  <p class="label"><span>01</span>How it works</p>
+  <div class="body">
+    <h2 class="rv">Start with your <em>biggest constraint.</em></h2>
+  </div>
+</section>
+<!-- Four cards that pin & stack as the page scrolls. On a phone they are a plain list. -->
+<ol class="wrap stack">
+  <li style="--i: 0">
+    <div class="stack-text"><em>1</em><h3>Tell us</h3><p>About your admin bottleneck or the technology advantage you need.</p></div>
+    <figure class="ph" style="--ratio: 16 / 10"><figcaption>Screenshot: the brief chat · 2880 × 1800</figcaption></figure>
+  </li>
+  <li style="--i: 1">
+    <div class="stack-text"><em>2</em><h3>Pick a look</h3><p>Choose a style, colour &amp; font. See your app in that look before it is built.</p></div>
+    <figure class="shot"><img src="/assets/builder.png" alt="The BMS design step: a style, colour &amp; font picked on the left, with a sample app in that look on the right" width="2880" height="1800" loading="lazy"></figure>
+  </li>
+  <li style="--i: 2">
+    <div class="stack-text"><em>3</em><h3>We build</h3><p>We build a custom application around this, at a fraction of the cost &amp; time.</p></div>
+    <figure class="ph" style="--ratio: 16 / 10"><figcaption>Screenshot: Build Steps running · 2880 × 1800</figcaption></figure>
+  </li>
+  <li style="--i: 3">
+    <div class="stack-text"><em>4</em><h3>You run</h3><p>We review the app with you before it goes online. Then you can build the next.</p></div>
+    <figure class="ph" style="--ratio: 16 / 10"><figcaption>Screenshot: the app online, on a phone &amp; a laptop · 2880 × 1800</figcaption></figure>
+  </li>
+</ol>
+
+<section class="sec wrap" id="get">
+  <p class="label"><span>02</span>What you get</p>
+  <div class="body">
+    <h2 class="rv">You run the business. <em>We run the software.</em></h2>
+  </div>
+</section>
+<ul class="wrap bento">
+  <li class="tile tile-wide rv">
+    <h3>Custom</h3>
+    <p>An app built from scratch for your business. Not a template.</p>
+    <figure class="ph" style="--ratio: 16 / 9"><figcaption>Screenshot: a finished delivery pickup app · 2400 × 1350</figcaption></figure>
+  </li>
+  <li class="tile tile-ink rv" id="pricing">
+    <h3>Affordable</h3>
+    <p class="figure">R499 <em>a month</em></p>
+    <p>Build with AI, publish to your domain, send messages, take payments &amp; more.</p>
+  </li>
+  <li class="tile rv">
+    <h3>Ownership</h3>
+    <p>The code &amp; data are all yours to keep.</p>
+  </li>
+  <li class="tile rv">
+    <h3>Connections</h3>
+    <p>Connects to the services you already use.</p>
+    <ul class="logos" aria-label="PayFast, Yoco, Paystack, WhatsApp, Xero, Sage, The Courier Guy, BulkSMS &amp; more">
+      <li><img src="/assets/tools/payfast.svg" alt="" loading="lazy"></li>
+      <li><img src="/assets/tools/yoco.png" alt="" loading="lazy"></li>
+      <li><img src="/assets/tools/paystack.svg" alt="" loading="lazy"></li>
+      <li><img src="/assets/tools/whatsapp.svg" alt="" loading="lazy"></li>
+      <li><img src="/assets/tools/xero.svg" alt="" loading="lazy"></li>
+      <li><img src="/assets/tools/sage.svg" alt="" loading="lazy"></li>
+      <li><img src="/assets/tools/bulksms.svg" alt="" loading="lazy"></li>
+      <li><img src="/assets/tools/google-maps.svg" alt="" loading="lazy"></li>
+    </ul>
+  </li>
+  <li class="tile rv">
+    <h3>Support</h3>
+    <p>Real people to help you build.</p>
+  </li>
+  <li class="tile rv">
+    <h3>Local</h3>
+    <p>Run on servers in South Africa, billed in rand.</p>
+  </li>
+</ul>
 
 <section class="sec wrap" id="who">
-  <p class="label"><span>01</span>Who it is for</p>
+  <p class="label"><span>03</span>Who it is for</p>
   <div class="body">
     <h2 class="rv">Any business buried in <em>admin chaos.</em></h2>
-    <ul class="sectors rv">
-      <li>Logistics &amp; fleet</li><li>Security</li><li>Construction</li><li>Property &amp; rentals</li>
-      <li>Legal &amp; accounting</li><li>Medical practices</li><li>Manufacturing</li><li>Wholesale &amp; retail</li>
-      <li>Field services</li><li>Agriculture</li><li>Schools &amp; training</li><li>Hospitality &amp; events</li>
-      <li>Recruitment</li><li>Cleaning &amp; facilities</li><li>Insurance &amp; brokers</li><li>NPOs &amp; churches</li>
-      <li>Freelancers &amp; studios</li><li>Innovative founders</li>
+    <ul class="sectors rv" data-sectors>
+      <li><button type="button">Logistics &amp; fleet</button></li><li><button type="button">Security</button></li><li><button type="button">Construction</button></li><li><button type="button">Property &amp; rentals</button></li>
+      <li><button type="button">Legal &amp; accounting</button></li><li><button type="button">Medical practices</button></li><li><button type="button">Manufacturing</button></li><li><button type="button">Wholesale &amp; retail</button></li>
+      <li><button type="button">Field services</button></li><li><button type="button">Agriculture</button></li><li><button type="button">Schools &amp; training</button></li><li><button type="button">Hospitality &amp; events</button></li>
+      <li><button type="button">Recruitment</button></li><li><button type="button">Cleaning &amp; facilities</button></li><li><button type="button">Insurance &amp; brokers</button></li><li><button type="button">NPOs &amp; churches</button></li>
+      <li><button type="button">Freelancers &amp; studios</button></li><li><button type="button">Innovative founders</button></li>
     </ul>
     <p class="lede rv">Not on the list? <a class="link" href="#invite">Let’s talk.</a></p>
   </div>
 </section>
 
-<section class="sec wrap" id="how">
-  <p class="label"><span>02</span>How it works</p>
-  <div class="body">
-    <h2 class="rv">Start with your <em>biggest constraint.</em></h2>
-    <ol class="steps">
-      <li class="rv"><em>1</em><h3>Tell us</h3><p>About your admin bottleneck or the technology advantage you need.</p></li>
-      <li class="rv"><em>2</em><h3>We build</h3><p>We build a custom application around this, at a fraction of the cost &amp; time.</p></li>
-      <li class="rv"><em>3</em><h3>You run</h3><p>We review the app with you before it goes live. Then you can build the next.</p></li>
-    </ol>
-    <p class="more rv"><a class="link" href="#why">Learn more</a></p>
-  </div>
-</section>
-
 <section class="dark" id="why">
   <div class="sec wrap">
-    <p class="label"><span>03</span>Why it costs less</p>
+    <p class="label"><span>04</span>Why it costs less</p>
     <div class="body">
       <h2 class="rv">AI does the building. <em>Experience</em> does the checks.</h2>
-      <p class="lede rv">BMS builds your app using our proprietary AI, trained on our decades of software development experience. This ensures your app works reliably and securely, and is pleasant to use for you, your team and your customers.</p>
+      <p class="lede rv">BMS builds your app using our proprietary AI, trained on our decades of software development experience. This ensures your app works reliably &amp; securely, &amp; is pleasant to use for you, your team &amp; your customers.</p>
     </div>
   </div>
 </section>
 
-<section class="sec wrap" id="get">
-  <p class="label"><span>04</span>What you get</p>
-  <div class="body">
-    <h2 class="rv">You run the business. <em>We run the software.</em></h2>
-    <ul class="points">
-      <li class="rv"><span>1</span><h3>Custom</h3><p>Custom app built for your business.</p></li>
-      <li class="rv"><span>2</span><h3>Affordable</h3><p>From R499 a month, includes everything.</p></li>
-      <li class="rv"><span>3</span><h3>Support</h3><p>Real people to help you build.</p></li>
-      <li class="rv"><span>4</span><h3>Ownership</h3><p>The code &amp; data are all yours to keep.</p></li>
-    </ul>
-  </div>
-</section>
-
-<section class="sec wrap" id="connect">
-  <p class="label"><span>05</span>Connections</p>
-  <div class="body">
-    <h2 class="rv">Connects to the services you <em>already use.</em></h2>
-    <ul class="apps rv"><li><img src="assets/tools/payfast.svg" alt="" loading="lazy">PayFast</li><li><img src="assets/tools/yoco.png" alt="" loading="lazy">Yoco</li><li><img src="assets/tools/paystack.svg" alt="" loading="lazy">Paystack</li><li><img class="wm" src="assets/tools/the-courier-guy.svg" alt="The Courier Guy" loading="lazy"></li><li><img class="wm" src="assets/tools/fastway-couriers.png" alt="Fastway Couriers" loading="lazy"></li><li><img src="assets/tools/bulksms.svg" alt="" loading="lazy">BulkSMS</li><li><img src="assets/tools/smsportal.svg" alt="" loading="lazy">SMSPortal</li><li><img src="assets/tools/clickatell.png" alt="" loading="lazy">Clickatell</li><li><img class="wm" src="assets/tools/sage.svg" alt="Sage" loading="lazy"></li><li><img src="assets/tools/xero.svg" alt="" loading="lazy">Xero</li><li><img src="assets/tools/whatsapp.svg" alt="" loading="lazy">WhatsApp</li><li>&amp; more</li></ul>
-  </div>
-</section>
-
-<section class="sec wrap" id="pricing">
-  <p class="label"><span>06</span>Pricing</p>
-  <div class="body price">
-    <h2 class="rv figure">R499 <em>a month</em></h2>
-    <p class="lede rv">Build with AI, publish to your domain, send messages, take payments &amp; more.</p>
-  </div>
-</section>
-
 <section class="sec wrap" id="questions">
-  <p class="label"><span>07</span>Questions</p>
+  <p class="label"><span>05</span>Questions</p>
   <div class="body faq rv">
-    <details><summary>Is it a template?</summary><p>No. BMS builds your application from scratch using AI, based on your brief. You can make changes yourself using AI, and BMS makes sure your changes are safe, reliable and don’t break your app.</p></details>
-    <details><summary>Do I need to be technical?</summary><p>No. If you can explain your business to a new employee, you can brief us. We also provide the infrastructure your application needs to keep running, and we manage it on your behalf, so there is nothing for you to worry about.</p></details>
-    <details><summary>Who owns the data?</summary><p>You do. The source code and the data are all yours. We also take no cut of your payments: everything goes into your own payment gateway account.</p></details>
+    <details><summary>Is it a template?</summary><p>No. BMS builds your application from scratch using AI, based on your brief. You can make changes yourself using AI, &amp; BMS makes sure your changes are safe, reliable &amp; don’t break your app.</p></details>
+    <details><summary>Do I need to be technical?</summary><p>No. If you can explain your business to a new employee, you can brief us. We also provide the infrastructure your application needs to keep running, &amp; we manage it on your behalf, so there is nothing for you to worry about.</p></details>
+    <details><summary>Who owns the data?</summary><p>You do. The source code &amp; the data are all yours. We also take no cut of your payments: everything goes into your own payment gateway account.</p></details>
     <details><summary>What can it not do yet?</summary><p>App Store &amp; Play Store apps. Everything we build runs in the browser, on a phone or a computer.</p></details>
   </div>
 </section>
 
 <section class="sec wrap invite" id="invite">
-  <p class="label"><span>08</span>Free demo</p>
+  <p class="label"><span>06</span>Free demo</p>
   <div class="body">
     <h2 class="rv">Chat to us about your <em>business goals.</em></h2>
     <form class="invite-form" data-invite novalidate>
@@ -149,6 +204,7 @@
       <button class="btn btn-lg" type="submit">Book a free demo</button>
     </form>
     <p class="fine invite-note" data-invite-note></p>
+    <p class="fine invite-privacy">We use your address only to reply to you. See our <a href="/privacy/">privacy notice</a>.</p>
   </div>
 </section>
 
@@ -156,16 +212,18 @@
 
 <footer class="foot">
   <div class="wrap foot-in">
+    <!-- Owed: the company registration number, physical address & phone number go on this line. -->
     <span>© 2026 BMS Venture Labs (Pty) Ltd</span>
     <nav aria-label="Footer">
+      <a href="/contact/">Contact</a>
+      <a href="/privacy/">Privacy</a>
+      <a href="/terms/">Terms</a>
       <a href="https://build.bmslab.co.za/signin">Sign in</a>
-      <a href="https://build.bmslab.co.za/terms">Terms</a>
-      <a href="https://build.bmslab.co.za/report">Report a problem</a>
     </nav>
   </div>
-  <div class="wordmark" aria-hidden="true"><img src="assets/bms.png" alt="" width="874" height="280" loading="lazy"></div>
+  <div class="wordmark" aria-hidden="true"><img src="/assets/bms.png" alt="" width="874" height="280" loading="lazy"></div>
 </footer>
 
-<script src="site.js" defer></script>
+<script src="/site.js" defer></script>
 </body>
 </html>

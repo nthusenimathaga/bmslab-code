@@ -3,13 +3,14 @@ import type { FastifyInstance } from 'fastify'
 import { z } from 'zod'
 import { clientIp, member, setSession, signedIn, type Context } from '../../core/http'
 import type { Audit } from '../audit/service'
+import { MAX_ATTACHMENT_BYTES, attachmentTypes } from '../briefs/service'
 import { describeViewer, endSession, finishSetup, joinWaitlist, startSignIn, verifyCode } from './service'
 
 /** What the studio's sign-in and first-setup pages call, and who the person is on every page. */
 
 const email = z.string().trim().toLowerCase().pipe(z.email())
 
-export function authRoutes(app: FastifyInstance, { db, mail }: Context, audit: Audit) {
+export function authRoutes(app: FastifyInstance, { db, mail, config }: Context, audit: Audit) {
   // Step one: ask for a code. A new person must hold an invite.
   app.post('/api/auth/start', async (req) => {
     const body = z.object({ email, inviteCode: z.string().trim().max(40).optional() }).parse(req.body)
@@ -25,9 +26,23 @@ export function authRoutes(app: FastifyInstance, { db, mail }: Context, audit: A
     return { ok: true }
   })
 
-  app.post('/api/auth/waitlist', async (req) => {
-    const body = z.object({ email }).parse(req.body)
-    await joinWaitlist(db, body.email)
+  // A demo request from the website: an email address, and perhaps the app wanted and a file
+  // that shows it (a photo of a form, a price list). The file goes to the team by email only.
+  app.post('/api/auth/waitlist', { bodyLimit: Math.ceil((MAX_ATTACHMENT_BYTES * 4) / 3) + 64 * 1024 }, async (req) => {
+    const body = z
+      .object({
+        email,
+        prompt: z.string().trim().max(2000).optional(),
+        file: z
+          .object({
+            name: z.string().trim().min(1).max(200),
+            type: z.enum(attachmentTypes),
+            data: z.base64().max(Math.ceil((MAX_ATTACHMENT_BYTES * 4) / 3), 'Attach a file up to 10 MB.'),
+          })
+          .optional(),
+      })
+      .parse(req.body)
+    await joinWaitlist(db, mail, config.ALERT_EMAIL, body.email, body.prompt || undefined, body.file)
     return { ok: true }
   })
 

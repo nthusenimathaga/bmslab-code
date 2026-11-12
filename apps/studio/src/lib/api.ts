@@ -41,6 +41,8 @@ export type Me = {
   /** Why BMS Lab has building and publishing on hold for this workspace, or null. */
   suspended: string | null
   needs: { business: boolean; terms: boolean }
+  /** The app they described on the website, until their first app exists. */
+  idea: string | null
 }
 
 /** The signed-in person, or null when nobody is signed in. */

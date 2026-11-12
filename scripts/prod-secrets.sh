@@ -40,6 +40,9 @@ where() {
     ANTHROPIC_API_KEY) echo "step 5, starts sk-ant-" ;;
     ASSEMBLYAI_API_KEY) echo "step 6, AssemblyAI" ;;
     GHCR_TOKEN) echo "step 7, GitHub, starts ghp_" ;;
+    PAYFAST_MERCHANT_ID) echo "PayFast sandbox → Settings → Developer Settings, the Merchant ID" ;;
+    PAYFAST_MERCHANT_KEY) echo "the Merchant Key, next to it" ;;
+    PAYFAST_PASSPHRASE) echo "the Salt Passphrase you set there" ;;
     *) echo "see docs/BETA-SETUP.md" ;;
   esac
 }

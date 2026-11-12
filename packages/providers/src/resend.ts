@@ -26,6 +26,7 @@ export function resendDriver(apiKey: string, fetcher: Fetch = fetch): EmailDrive
           html: message.html,
           reply_to: message.replyTo,
           headers: message.headers,
+          attachments: message.attachments,
         }),
       })
       const body = (await res.json().catch(() => null)) as { id?: string; message?: string } | null

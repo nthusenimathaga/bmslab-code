@@ -35,6 +35,8 @@ export type EmailMessage = {
   headers?: Record<string, string>
   /** The same key sent twice is one email, so a retry cannot send a second copy. */
   idempotencyKey?: string
+  /** Files sent with the email, their content in base64. */
+  attachments?: { filename: string; content: string }[]
 }
 
 export interface EmailDriver {

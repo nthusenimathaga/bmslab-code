@@ -44,7 +44,7 @@ export function phoneNumber(input: string): string {
 /** What the studio needs to know about the person on every page. */
 export async function describeViewer(db: Db, viewer: Viewer) {
   const { user, workspace, role } = viewer
-  const [workspaces, [terms]] = await Promise.all([
+  const [workspaces, [terms], idea] = await Promise.all([
     db
       .select({ id: schema.workspaces.id, name: schema.workspaces.name, role: schema.memberships.role })
       .from(schema.memberships)
@@ -56,6 +56,7 @@ export async function describeViewer(db: Db, viewer: Viewer) {
       .from(schema.termsAcceptances)
       .where(and(eq(schema.termsAcceptances.userId, user.id), eq(schema.termsAcceptances.version, TERMS_VERSION)))
       .limit(1),
+    firstIdea(db, viewer),
   ])
   return {
     user: { id: user.id, email: user.email, name: user.name, phone: user.phone },
@@ -75,7 +76,18 @@ export async function describeViewer(db: Db, viewer: Viewer) {
     suspended: workspace ? ((await suspension(db, workspace.id))?.reason ?? null) : null,
     // First setup: an owner describes the business once, and everyone accepts the current terms.
     needs: { business: role === 'owner' && !workspace?.town, terms: !terms },
+    // What they typed on the website before they were invited, until their first app exists.
+    idea,
   }
+}
+
+/** The app this person described on the website, while their workspace has no app yet. */
+async function firstIdea(db: Db, { user, workspace }: Viewer): Promise<string | null> {
+  if (!workspace) return null
+  const [invite] = await db.select({ prompt: schema.invites.prompt }).from(schema.invites).where(eq(schema.invites.usedBy, user.id)).limit(1)
+  if (!invite?.prompt) return null
+  const [app] = await db.select({ id: schema.apps.id }).from(schema.apps).where(eq(schema.apps.workspaceId, workspace.id)).limit(1)
+  return app ? null : invite.prompt
 }
 
 /** Step one: ask for a code. A new person must hold an invite. */
@@ -179,8 +191,31 @@ export async function verifyCode(db: Db, email: string, code: string, browser: {
   return token
 }
 
-export async function joinWaitlist(db: Db, email: string) {
-  await db.insert(schema.waitlist).values({ email }).onConflictDoNothing()
+/** Someone on the website asked for a demo, perhaps with the app they want. The team hears by email. */
+export async function joinWaitlist(
+  db: Db,
+  mail: Mailer,
+  teamEmail: string | undefined,
+  email: string,
+  prompt: string | undefined,
+  file?: { name: string; data: string },
+) {
+  const row = db.insert(schema.waitlist).values({ email, prompt })
+  await (prompt ? row.onConflictDoUpdate({ target: schema.waitlist.email, set: { prompt } }) : row.onConflictDoNothing())
+  if (!teamEmail) return
+  // The request is saved either way: a send that fails is on record with the platform's messages.
+  await mail
+    .send({
+      to: teamEmail,
+      subject: `Demo request from ${email}`,
+      text: [
+        `${email} asked for a demo on the website.`,
+        prompt ? `They want to build:\n${prompt}` : 'They did not describe an app.',
+        ...(file ? [`They attached ${file.name}.`] : []),
+      ].join('\n\n'),
+      attachments: file && [{ filename: file.name, content: file.data }],
+    })
+    .catch(() => {})
 }
 
 export async function endSession(db: Db, sessionId: string) {

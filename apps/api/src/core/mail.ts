@@ -20,7 +20,7 @@ export function createMailer(db: Db, config: Pick<ServerConfig, 'PLATFORM_EMAIL_
   }
 
   return {
-    send: (message: { to: string; subject: string; text: string }) =>
+    send: (message: { to: string; subject: string; text: string; attachments?: { filename: string; content: string }[] }) =>
       record(email.send({ from: config.PLATFORM_MAIL_FROM, fromName: 'BMS Lab', ...message }), {
         channel: 'email',
         recipient: message.to,

@@ -28,10 +28,11 @@ export const serverConfig = () => {
     // Where people open the studio, such as https://build.bmslab.co.za. Used in emailed links
     // and to check that a change came from the studio's own pages.
     STUDIO_URL: z.string().url(),
-    // The website, such as https://bmslab.co.za. Its "Book a free demo" form may join the waitlist.
+    // The website, such as https://bmslab.co.za. Its "Build" box and "Book a free demo" form may join the waitlist.
     SITE_URL: z.string().url().optional(),
     // Who hears about a problem on the servers (a node down, a disk full, a backup missed): a
-    // phone for texts and an address for email. Either may be left out.
+    // phone for texts and an address for email. Either may be left out. The address also hears
+    // about each demo request from the website.
     ALERT_PHONE: z.string().optional(),
     ALERT_EMAIL: z.string().email().optional(),
     // The uptime monitor outside the hosting provider (deploy/uptime), and the secret it and the
