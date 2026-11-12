@@ -53,6 +53,14 @@
         msg: "{{ image_store }}/bmslab/<image>:{{ tag }}"
 
     # deploy.sh reads this and refuses a commit whose images were never built.
+    - name: A folder for the note
+      become: false
+      delegate_to: localhost
+      ansible.builtin.file:
+        path: "{{ playbook_dir }}/out"
+        state: directory
+        mode: "0755"
+
     - name: Note the commit on this machine
       become: false
       delegate_to: localhost
