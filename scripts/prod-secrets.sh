@@ -137,6 +137,7 @@ BACKUP_ENCRYPTION_KEY=$(hex 32)
 UPTIME_SECRET=$(hex 32)
 ALERT_PHONE=+27fill-in
 ALERT_EMAIL=fill-in@bmslab.co.za
+REGISTRY_PASSWORD=$(hex 32)
 GHCR_USER=fill-in
 GHCR_TOKEN=fill-in
 EOF

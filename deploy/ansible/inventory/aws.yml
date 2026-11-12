@@ -1,0 +1,19 @@
+# Written by deploy/servers/aws.sh. public_ip is the node's Elastic IP, private_ip its address
+# inside AWS.
+all:
+  vars:
+    provider: aws
+    ansible_user: ubuntu
+  children:
+    platform:
+      hosts:
+        platform: { public_ip: 13.244.180.135, private_ip: 172.31.10.128 }
+    runtime:
+      hosts:
+        runtime: { public_ip: 13.247.20.107, private_ip: 172.31.8.204 }
+    data:
+      hosts:
+        data: { public_ip: 16.28.139.110, private_ip: 172.31.5.244 }
+    sandbox:
+      hosts:
+        sandbox: { public_ip: 15.240.24.105, private_ip: 172.31.10.163 }

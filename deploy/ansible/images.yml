@@ -1,0 +1,52 @@
+# Build the platform's images for the checked-out commit on the sandbox node and put them in
+# its image store, where every node fetches them. Run by `make images`.
+# Only the source goes up from this machine; the images never leave the private network.
+
+- name: Build the images
+  hosts: sandbox
+  become: true
+  vars:
+    tag: "{{ lookup('pipe', 'git -C ' ~ playbook_dir ~ ' rev-parse HEAD') }}"
+    source: /opt/bmslab-source
+  tasks:
+    - name: The commit's source, packed
+      become: false
+      delegate_to: localhost
+      ansible.builtin.command: git -C {{ playbook_dir }} archive --format=tar.gz -o /tmp/bmslab-source.tar.gz {{ tag }}
+      changed_when: true
+
+    - name: An empty source folder
+      ansible.builtin.file:
+        path: "{{ source }}"
+        state: "{{ item }}"
+        mode: "0755"
+      loop: [absent, directory]
+
+    - name: The source, unpacked
+      ansible.builtin.unarchive:
+        src: /tmp/bmslab-source.tar.gz
+        dest: "{{ source }}"
+
+    - name: Signed in to the image store
+      ansible.builtin.shell: printf '%s' "$PASSWORD" | docker login localhost:5000 -u bmslab --password-stdin
+      environment:
+        PASSWORD: "{{ secrets.REGISTRY_PASSWORD }}"
+      no_log: true
+      changed_when: false
+
+    - name: Build and store the images (ten minutes or more the first time)
+      ansible.builtin.command: ./scripts/build-images.sh
+      args:
+        chdir: "{{ source }}"
+      environment:
+        TAG: "{{ tag }}"
+        IMAGE_PREFIX: localhost:5000/bmslab
+        BUILD_NETWORK: host
+        PUSH: "1"
+      async: 3600
+      poll: 30
+      changed_when: true
+
+    - name: Images stored for {{ tag[:7] }}
+      ansible.builtin.debug:
+        msg: "{{ image_store }}/bmslab/<image>:{{ tag }}"

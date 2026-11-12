@@ -17,15 +17,16 @@ if [ "$ENV" = local ]; then
 else
   CONTEXT="${KUBE_CONTEXT:-bmslab-prod}"
   export KUBECONFIG="${KUBECONFIG:-$HOME/.kube/bmslab-prod.yaml}"
-  # The servers run what CI built and pushed for a commit, so deploy only a pushed commit.
-  [ -z "$(git status --porcelain)" ] || { echo "Commit and push first: the servers run the images CI built for a commit."; exit 1; }
+  # The servers run the images `make images` built for a commit, so deploy only that commit.
+  [ -z "$(git status --porcelain)" ] || { echo "Commit first, then make images: the servers run the images built for a commit."; exit 1; }
   TAG=$(git rev-parse HEAD)
-  REGISTRY=ghcr.io/bmsventurelabs/bmslab
+  # The image store on the sandbox node, by the name every node knows it by (group_vars/all.yml).
+  REGISTRY=bmslab-images:5000/bmslab
   # The decrypted copy lives only while kustomize reads it. The local overlay's secrets.env is
   # the local cluster's own and is never touched here.
   trap 'rm -f "$RENDERED" "$OVERLAY/secrets.env"' EXIT
-  # The registry login is for the nodes (Ansible), not the cluster.
-  (umask 077; sops decrypt "$OVERLAY/secrets.enc.env" | grep -v '^GHCR_' > "$OVERLAY/secrets.env")
+  # The image store's password and the registry login are for the nodes (Ansible), not the cluster.
+  (umask 077; sops decrypt "$OVERLAY/secrets.enc.env" | grep -vE '^(GHCR_|REGISTRY_PASSWORD=)' > "$OVERLAY/secrets.env")
   kubectl kustomize "$OVERLAY" | sed -E "s#bmslab/(platform|app-runner|sandbox|caddy|pgbouncer|postgres):dev#$REGISTRY/\1:$TAG#g" > "$RENDERED"
   rm -f "$OVERLAY/secrets.env"
 fi

@@ -21,5 +21,9 @@ ansible_ssh_common_args: >-
 # Every address a node can be reached at, for the firewall.
 node_ips: "{{ (groups['all'] | map('extract', hostvars, 'public_ip') | list) + (groups['all'] | map('extract', hostvars, 'private_ip') | list) | unique }}"
 
-# The prod secrets, decrypted on this machine with SOPS. Only the registry login is used here.
+# The name the platform's images go by. The nodes fetch them from the image store on the sandbox
+# node (`make images` builds them there); deploy.sh writes the same name into the manifests.
+image_store: bmslab-images:5000
+
+# The prod secrets, decrypted on this machine with SOPS. Only the image store's password is used here.
 secrets: "{{ lookup('pipe', 'sops -d --output-type json ' ~ playbook_dir ~ '/../overlays/prod/secrets.enc.env') | from_json }}"

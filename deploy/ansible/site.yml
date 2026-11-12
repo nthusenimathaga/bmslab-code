@@ -35,7 +35,8 @@
         dest: /etc/nftables.conf
         mode: "0755"
       vars:
-        setup_ip: "{{ lookup('url', 'https://checkip.amazonaws.com') | trim }}"
+        # curl, not the url lookup: on macOS that lookup kills Ansible's worker processes.
+        setup_ip: "{{ lookup('pipe', 'curl -fsS https://checkip.amazonaws.com') | trim }}"
       notify: Reload firewall
 
     - name: Firewall starts at boot
@@ -51,17 +52,23 @@
         mode: "0755"
       loop: [/etc/rancher/k3s, /var/lib/rancher/k3s/agent/etc/containerd]
 
-    - name: Registry login for the platform's images
+    # The platform's images come from the image store on the sandbox node (`make images`),
+    # reached over the private network by a name that never changes.
+    - name: Where the platform's images come from
       ansible.builtin.copy:
         dest: /etc/rancher/k3s/registries.yaml
         content: |
+          mirrors:
+            "{{ image_store }}":
+              endpoint: ["http://{{ hostvars['sandbox'].private_ip }}:5000"]
           configs:
-            ghcr.io:
+            "{{ hostvars['sandbox'].private_ip }}:5000":
               auth:
-                username: {{ secrets.GHCR_USER }}
-                password: {{ secrets.GHCR_TOKEN }}
+                username: bmslab
+                password: {{ secrets.REGISTRY_PASSWORD }}
         mode: "0600"
       no_log: true
+      notify: Restart k3s
 
   handlers:
     - name: Reload SSH
@@ -71,6 +78,60 @@
     - name: Reload firewall
       ansible.builtin.command: nft -f /etc/nftables.conf
       changed_when: true
+    # Not there yet on the first run, when k3s is installed later in this playbook.
+    - name: Restart k3s
+      ansible.builtin.shell: systemctl restart k3s 2>/dev/null || systemctl restart k3s-agent 2>/dev/null || true
+      changed_when: true
+
+- name: Image builder and store
+  hosts: sandbox
+  become: true
+  tasks:
+    # Docker must not touch the firewall: it would set the forward policy to drop, which breaks
+    # the pods' traffic, and published ports would skip our input rules. So everything it runs
+    # uses the node's own network, and this is written before Docker first starts.
+    - name: Docker's settings folder
+      ansible.builtin.file:
+        path: /etc/docker
+        state: directory
+        mode: "0755"
+
+    - name: Docker's settings
+      ansible.builtin.copy:
+        dest: /etc/docker/daemon.json
+        content: '{ "iptables": false, "ip6tables": false, "bridge": "none" }'
+        mode: "0644"
+
+    - name: Docker, to build the images
+      ansible.builtin.apt:
+        name: [docker.io, docker-buildx, apache2-utils]
+
+    - name: The store's folder
+      ansible.builtin.file:
+        path: /var/lib/bmslab-images
+        state: directory
+        mode: "0700"
+
+    - name: The store's password
+      ansible.builtin.shell: htpasswd -Bbn bmslab "$PASSWORD" > /var/lib/bmslab-images/htpasswd
+      environment:
+        PASSWORD: "{{ secrets.REGISTRY_PASSWORD }}"
+      args:
+        creates: /var/lib/bmslab-images/htpasswd
+      no_log: true
+
+    # Only the nodes reach it (the firewall), and only with the password.
+    - name: The image store runs
+      ansible.builtin.shell: |
+        docker inspect bmslab-images >/dev/null 2>&1 && exit 0
+        docker run -d --name bmslab-images --restart always --network host \
+          -v /var/lib/bmslab-images:/var/lib/registry \
+          -e REGISTRY_AUTH=htpasswd -e REGISTRY_AUTH_HTPASSWD_REALM=bmslab \
+          -e REGISTRY_AUTH_HTPASSWD_PATH=/var/lib/registry/htpasswd \
+          registry:3
+        echo started
+      register: store
+      changed_when: "'started' in store.stdout"
 
 - name: Admin tunnel
   hosts: platform

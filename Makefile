@@ -1,5 +1,5 @@
 # BMS Lab. Local: `make up`. Real servers: `make deploy ENV=prod`.
-.PHONY: up down reset deploy servers setup lock secrets trust status logs check e2e gates gallery invite operator mail builds build-log release drill uptime
+.PHONY: up down reset deploy servers setup images lock secrets trust status logs check e2e gates gallery invite operator mail builds build-log release drill uptime
 
 # The age key that opens the prod secrets. SOPS's own default on macOS is ~/Library/Application Support.
 export SOPS_AGE_KEY_FILE ?= $(HOME)/.config/sops/age/keys.txt
@@ -22,6 +22,10 @@ servers:   ## Create the real servers (AWS for the beta) and write the Ansible i
 
 setup:     ## Set up the servers: make setup, then make setup TUNNEL=true once make lock has run
 	cd deploy/ansible && ansible-playbook site.yml -e admin_tunnel=$(if $(TUNNEL),true,false)
+
+images:    ## Build the last commit's images on the sandbox server, for make deploy ENV=prod
+	@test -z "$$(git status --porcelain)" || { echo "Commit first: the images are built from the last commit."; exit 1; }
+	cd deploy/ansible && ansible-playbook images.yml -e admin_tunnel=$(if $(TUNNEL),true,false)
 
 lock:      ## Close SSH from outside once the admin tunnel works
 	./deploy/servers/aws.sh lock
