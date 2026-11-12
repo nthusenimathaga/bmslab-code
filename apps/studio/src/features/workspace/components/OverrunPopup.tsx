@@ -7,9 +7,9 @@ import { Popup } from './Popup'
 /** A step has used its credits: the owner chooses whether to spend more, do less, or stop. */
 export function OverrunPopup({ m, on, onClose }: { m: Of<'overrun'>; on: ChatActions; onClose: () => void }) {
   const options: { choice: BudgetChoice; label: string; description: string }[] = [
-    { choice: 'approve', label: `Approve ${credits(m.needs)} more credits`, description: 'Finish the step as planned.' },
-    { choice: 'simple', label: 'Keep it simple', description: `Leave out the extra and finish within the original ${credits(m.planned)}.` },
-    { choice: 'stop', label: 'Stop here', description: 'Leave the step paused. You can decide later in chat.' },
+    { choice: 'approve', label: `Approve ${credits(m.needs)} extra credits`, description: 'Finish this build step in full.' },
+    { choice: 'simple', label: 'Keep it simple', description: `Finish now within the original ${credits(m.planned)}.` },
+    { choice: 'stop', label: 'Stop here', description: 'Keep paused and decide later.' },
   ]
   const [choice, setChoice] = useState<BudgetChoice>('approve')
   const go = async () => {
@@ -22,7 +22,7 @@ export function OverrunPopup({ m, on, onClose }: { m: Of<'overrun'>; on: ChatAct
       </p>
       <dl className="facts">
         <div>
-          <dt>Planned for this step</dt>
+          <dt>Limit for this step</dt>
           <dd>{credits(m.planned)}</dd>
         </div>
         <div>
@@ -30,7 +30,7 @@ export function OverrunPopup({ m, on, onClose }: { m: Of<'overrun'>; on: ChatAct
           <dd>{credits(m.used)}</dd>
         </div>
         <div className="sum">
-          <dt>Needs about</dt>
+          <dt>Extra needed</dt>
           <dd>{credits(m.needs)} more</dd>
         </div>
       </dl>

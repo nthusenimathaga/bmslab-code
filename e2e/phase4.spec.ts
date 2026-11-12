@@ -59,10 +59,10 @@ async function briefAndApprove(describe: string, features: string): Promise<{ id
   await owner.getByRole('button', { name: 'Send answer' }).click()
   await expect(progress).toHaveText('6 of 6')
 
-  await owner.getByRole('link', { name: 'Review brief' }).click()
-  await owner.getByRole('button', { name: 'Create plan' }).click()
-  await expect(owner.getByRole('heading', { name: 'Build plan' })).toBeVisible()
-  await owner.getByRole('button', { name: 'Approve and build' }).click()
+  await owner.getByRole('link', { name: 'Check summary' }).click()
+  await owner.getByRole('button', { name: 'Create build steps' }).click()
+  await expect(owner.getByRole('heading', { name: 'Build Steps' })).toBeVisible()
+  await owner.getByRole('button', { name: 'Approve & Build' }).click()
   await expect(owner).toHaveURL(new RegExp(`/apps/${id}(\\?|$)`), { timeout: MINUTE })
   const row = await appRow(id)
   expect(row.slug, 'approving gave the app its address').toBeTruthy()
@@ -85,7 +85,7 @@ test.beforeAll(async ({ browser }) => {
   await owner.setViewportSize({ width: 1440, height: 900 })
   const invite = ops<{ code: string }>('invite:create', '--email', OWNER, '--business', BUSINESS)
   await signIn(owner, OWNER, invite.code)
-  await owner.getByLabel('What you do').selectOption('Hair and beauty')
+  await owner.getByLabel('What you do').fill('Hair salon & barber')
   await owner.getByLabel('Town or city').fill('Soshanguve')
   await owner.getByLabel('Business phone').fill('82 555 0142')
   await owner.getByRole('checkbox').check()
@@ -105,7 +105,7 @@ test('approving the salon plan gives the app its address and starts building', a
   await expect(planCard()).toContainText('Plan · 0 of 5')
   await expect(planCard()).toContainText('Now: Sign-in')
   // Nothing is built yet, so there is nothing to show.
-  await expect(owner.getByText('Your app will appear here once the first step is built.')).toBeVisible()
+  await expect(owner.getByText('App not ready yet.')).toBeVisible()
   expect(['queued', 'building']).toContain((await appRow(salon.id)).status)
 
   // The builder says what it is doing while it works.
@@ -127,7 +127,7 @@ test('a question pauses the build, and it resumes after the sandbox is gone', as
   await expect.poll(() => pods('bmslab-sandbox').length, { timeout: 2 * MINUTE }).toBe(0)
   expect(lastMail(OWNER)?.subject).toContain('the builder has a question')
   await owner.goto('/')
-  await expect(owner.getByRole('link', { name: /Lerato App/ })).toContainText('Waiting for your answer')
+  await expect(owner.getByRole('link', { name: /Lerato App/ })).toContainText('Needs your answer')
   await owner.getByRole('link', { name: /Lerato App/ }).click()
 
   // The answer starts a new sandbox, which carries the same conversation on.
@@ -142,9 +142,9 @@ test('the brief becomes a working Test app', async ({ browser }) => {
   await expect(planCard()).toContainText('Plan · 5 of 5', { timeout: 8 * MINUTE })
   await expect.poll(async () => (await appRow(salon.id)).status, { timeout: MINUTE }).toBe('ready')
   // Steps that changed the code became versions; every step that passed was charged.
-  expect((await versions(salon.id)).map((v) => v.label)).toEqual(['Checks', 'Booking page', 'Sign-in'])
+  expect((await versions(salon.id)).map((v) => v.label)).toEqual(['Safety checks', 'Booking page', 'Sign-in'])
   const charged = await charges()
-  expect(charged.map((c) => c.reason).sort()).toEqual(['Booking page', 'Checks', 'Owner dashboard', 'Services and prices', 'Sign-in'])
+  expect(charged.map((c) => c.reason).sort()).toEqual(['Booking page', 'Owner dashboard', 'Safety checks', 'Services and prices', 'Sign-in'])
   for (const c of charged) expect(c.amount).toBeLessThan(0)
   const { balance } = await getJson<{ balance: number }>('/credits')
   expect(balance).toBe(2000 + charged.reduce((sum, c) => sum + c.amount, 0))
@@ -167,7 +167,7 @@ test('the brief becomes a working Test app', async ({ browser }) => {
   await expect(frame).toHaveCSS('width', '390px')
   await owner.getByRole('button', { name: 'Tablet' }).click()
   await expect(frame).toHaveCSS('width', '820px')
-  await owner.getByRole('button', { name: 'Desktop' }).click()
+  await owner.getByRole('button', { name: 'Computer' }).click()
 
   // A customer books on the app itself, signing in with a code from the message log.
   // The Test version is private, so the customer comes in by the app's test link.
@@ -236,7 +236,7 @@ test('a change asked for in chat becomes a version, and Undo takes it back', asy
 test('history shows an old version before restoring it', async () => {
   test.setTimeout(5 * MINUTE)
   await owner.getByRole('button', { name: 'More publish options' }).click()
-  await owner.getByRole('menuitem', { name: 'Restore a version' }).click()
+  await owner.getByRole('menuitem', { name: 'Restore' }).click()
   await expect(owner.getByTestId('version-row')).toHaveCount(5)
   await expect(owner.locator('[data-testid="version-row"][data-version="5"]')).toContainText('Current')
 
@@ -244,7 +244,7 @@ test('history shows an old version before restoring it', async () => {
   await expect(owner.locator('iframe[title="Preview"]')).toHaveAttribute('src', new RegExp(`${salon.slug}--v\\.preview\\.`), { timeout: 3 * MINUTE })
   await expect(preview().getByRole('link', { name: 'Book now' }).first()).toBeVisible({ timeout: MINUTE })
   await expect(owner.getByText('Restoring makes a new version from the old one. Nothing is lost.')).toBeVisible()
-  await owner.getByRole('link', { name: 'Close history' }).click()
+  await owner.getByRole('link', { name: 'Close' }).click()
   await expect(owner).toHaveURL(new RegExp(`/apps/${salon.id}(\\?|$)`))
 })
 
@@ -279,7 +279,7 @@ test('a step forced to fail stops after two attempts and charges nothing', async
   await failed.getByRole('button', { name: 'See details' }).click()
   const dialog = owner.getByRole('dialog')
   await expect(dialog).toContainText('did not pass the type check, twice')
-  await expect(dialog.locator('.gates li').first()).toContainText('Typecheck')
+  await expect(dialog.locator('.gates li').first()).toContainText('Code check')
   await expect(dialog.locator('.gates li').first()).toContainText('Failed')
   await expect(dialog.locator('.out')).toContainText('broken.ts')
   await dialog.getByRole('button', { name: 'Close' }).click()

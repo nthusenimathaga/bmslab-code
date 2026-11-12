@@ -110,10 +110,10 @@ function southAfrican(now: Date) {
  */
 export function marketingBlocked(now = new Date()): string | null {
   const { date, year, weekday, hour } = southAfrican(now)
-  if (weekday === 0) return 'Marketing messages are not sent on Sundays.'
-  if (publicHolidays(year).includes(date)) return 'Marketing messages are not sent on public holidays.'
-  if (weekday === 6) return hour >= 9 && hour < 13 ? null : 'On Saturdays, marketing messages are only sent between 09:00 and 13:00.'
-  return hour >= 8 && hour < 20 ? null : 'Marketing messages are only sent between 08:00 and 20:00.'
+  if (weekday === 0) return 'Promo messages are never sent on Sundays.'
+  if (publicHolidays(year).includes(date)) return 'Promo messages are never sent on public holidays.'
+  if (weekday === 6) return hour >= 9 && hour < 13 ? null : 'On Saturdays, promo messages only send between 09:00 and 13:00.'
+  return hour >= 8 && hour < 20 ? null : 'Promo messages only send between 08:00 and 20:00.'
 }
 
 /** Words a reply can open with to stop an app's texts. */

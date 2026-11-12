@@ -80,7 +80,7 @@ export const paymentLabels: Record<PaymentProvider, string> = {
   payfast: 'PayFast',
   yoco: 'Yoco',
   paystack: 'Paystack',
-  none: 'No payments in the app',
+  none: 'No app payments',
 }
 
 // ---------------------------------------------------------------------------------------
@@ -162,7 +162,7 @@ export function briefSections(brief: Brief): BriefSection[] {
         { label: 'Email', value: orNotSet(services.email) },
       ],
     },
-    { key: 'data', heading: 'Data', rows: [{ label: 'Keeps track of', value: brief.tables.join(', ') || 'Not set' }] },
+    { key: 'data', heading: 'Database', rows: [{ label: 'Keeps track of', value: brief.tables.join(', ') || 'Not set' }] },
   ]
 }
 
@@ -253,16 +253,17 @@ export function setBriefField(brief: Brief, field: BriefField, value: string): B
   return checked.data
 }
 
-/** The ten ideas on the empty apps page. */
+/** The ideas on the empty apps page. */
 export const ideas = [
+    'Collection & delivery tracker',
   'Bookings with deposits',
   'Client loyalty card',
   'Stock tracker',
   'Staff rosters',
-  'Quotes and invoices',
-  'Job cards for a team',
+    'Quotes & invoices',
+    'Job cards (track work, drivers & parts)',
   'Online order form',
   'Customer sign-ups',
   'Expense tracker',
-  'Membership and fees',
+    'Membership & fees',
 ]

@@ -15,7 +15,7 @@ const state: Record<InviteRow['status'], [string, string]> = {
   used: ['Used', 'dot green'],
   waiting: ['Waiting', 'dot orange'],
   expired: ['Expired', 'dot'],
-  revoked: ['Revoked', 'dot red'],
+  revoked: ['Cancelled', 'dot red'],
 }
 
 function Invites() {
@@ -60,7 +60,7 @@ function Invites() {
         <form className="inline" style={{ marginTop: 14 }} onSubmit={create}>
           <label className="lab" style={{ flex: '2 1 220px' }}>
             Owner’s email
-            <input className="in" type="email" placeholder="Leave empty for an open invite" value={email} onChange={(e) => setEmail(e.target.value)} />
+            <input className="in" type="email" placeholder="Leave empty for an anyone-can-use invite" value={email} onChange={(e) => setEmail(e.target.value)} />
           </label>
           <label className="lab" style={{ flex: '2 1 200px' }}>
             Business name
@@ -84,7 +84,7 @@ function Invites() {
         <Problem>{action.error}</Problem>
         {made && (
           <div className="made" role="status">
-            <span>{made.email ? `Invite emailed to ${made.email}` : 'Open invite created: anyone holding the code can use it, once'}</span>
+            <span>{made.email ? `Invite emailed to ${made.email}` : 'Anyone-can-use invite created: whoever holds the code can use it, once'}</span>
             <span className="mono" data-testid="invite-code">
               {made.code}
             </span>
@@ -120,7 +120,7 @@ function Invites() {
               <tr key={i.code}>
                 <td className="mono">{i.code}</td>
                 <td>
-                  {i.business ?? (i.email ? '—' : 'Open invite')}
+                  {i.business ?? (i.email ? '—' : 'Anyone-can-use invite')}
                   <small>{i.email ?? 'Anyone holding the code'}</small>
                 </td>
                 <td className="num">{credits(i.credits)}</td>
@@ -132,7 +132,8 @@ function Invites() {
                 <td className="r">
                   {i.status === 'waiting' && (
                     <button className="link danger small" disabled={action.busy} onClick={() => revoke(i.code)}>
-                      Revoke
+                      Cancel invite
+
                     </button>
                   )}
                 </td>
@@ -151,7 +152,7 @@ function Invites() {
 
       {waitlist.length > 0 && (
         <section style={{ marginTop: 32 }}>
-          <h2 className="h2">Asked for access</h2>
+          <h2 className="h2">Asked to join</h2>
           <div className="tw" style={{ marginTop: 10 }}>
             <table className="t">
               <tbody>

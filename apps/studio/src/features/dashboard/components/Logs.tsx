@@ -25,7 +25,7 @@ export function Logs({ appId, env }: SectionProps) {
 
   return (
     <>
-      <Head title="Logs" env={env}>
+      <Head title="Activity History" env={env}>
         <a className="b" href={`/api${path}/download?${query}`} download>
           <Icon name="download" size={14} />
           Download
@@ -34,7 +34,7 @@ export function Logs({ appId, env }: SectionProps) {
       <div className="bar-row">
         <Segments label="Filter" value={type} onPick={setType} options={filters} />
         <span className="right">
-          <Search label="Search logs" value={search} onChange={setSearch} />
+          <Search label="Search" value={search} onChange={setSearch} />
         </span>
       </div>
       {data ? (
@@ -66,7 +66,7 @@ export function Logs({ appId, env }: SectionProps) {
               </tbody>
             </table>
           </div>
-          <p className="sub foot">{data.length ? 'Kept for 30 days.' : 'Nothing logged yet. Logs are kept for 30 days.'}</p>
+          <p className="sub foot">{data.length ? 'Kept for 30 days.' : 'Nothing here yet. Activity is kept for 30 days.'}</p>
         </>
       ) : (
         <Waiting refusal={refusal} />

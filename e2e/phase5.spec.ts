@@ -44,8 +44,8 @@ const panel = () => owner.getByRole('region', { name: 'Dashboard' })
 const preview = () => owner.frameLocator('iframe[title="Preview"]')
 const messages = () => ops<Message[]>('app:messages', SLUG, '--limit', '50')
 const smsTo = (phone: string) => messages().filter((m) => m.channel === 'sms' && m.to === phone)
-/** Flip the Test/Live switch, and wait until the platform has remembered it. */
-const pickEnv = (name: 'Test' | 'Live') =>
+/** Flip the Test/Online switch, and wait until the platform has remembered it. */
+const pickEnv = (name: 'Test' | 'Online') =>
   Promise.all([
     owner.waitForResponse((res) => res.url().endsWith(`/api/apps/${appId}/env`) && res.ok()),
     owner.getByRole('group', { name: 'Environment' }).getByRole('button', { name }).click(),
@@ -61,7 +61,7 @@ test.beforeAll(async ({ browser }) => {
   await owner.setViewportSize({ width: 1440, height: 900 })
   const invite = ops<{ code: string }>('invite:create', '--email', OWNER, '--business', BUSINESS)
   await signIn(owner, OWNER, invite.code)
-  await owner.getByLabel('What you do').selectOption('Hair and beauty')
+  await owner.getByLabel('What you do').fill('Hair salon & barber')
   await owner.getByLabel('Town or city').fill('Soshanguve')
   await owner.getByLabel('Business phone').fill('82 555 0142')
   await owner.getByRole('checkbox').check()
@@ -102,7 +102,7 @@ test('the Test version is private until its test link is on', async ({ browser }
   // Anyone else is turned away at the edge.
   customer = await newPage(browser)
   expect((await customer.goto(TEST_URL))?.status()).toBe(403)
-  await expect(customer.getByRole('heading', { name: 'This test version is private' })).toBeVisible()
+  await expect(customer.getByRole('heading', { name: 'Private Test version' })).toBeVisible()
 
   // Share: the link is off until the owner switches it on.
   await owner.getByRole('button', { name: 'More publish options' }).click()
@@ -155,11 +155,11 @@ test('a Test message reaches testers and nobody else', async () => {
   await dashboard('messages')
   const log = panel().getByTestId('messages')
   await expect(log.getByRole('row').nth(1)).toContainText(CUSTOMER_SHOWN)
-  await expect(log.getByRole('row').nth(1)).toContainText('Not sent · not a tester')
+  await expect(log.getByRole('row').nth(1)).toContainText('Blocked (not a test contact)')
 
   // The owner adds the number as a tester; what the app sends it next is delivered.
-  await panel().getByLabel('Add a tester').fill(CUSTOMER_PHONE.replace('+27', '0'))
-  await panel().getByRole('button', { name: 'Add tester' }).click()
+  await panel().getByLabel('Add test contact').fill(CUSTOMER_PHONE.replace('+27', '0'))
+  await panel().getByRole('button', { name: 'Add test contact' }).click()
   await expect(panel().getByTestId('testers')).toContainText(CUSTOMER_PHONE)
 
   await customer.getByRole('textbox', { name: 'Digit 1 of 6' }).pressSequentially(/code is (\d{6})/.exec(codeSms!.body)![1]!)
@@ -188,20 +188,20 @@ test('the dashboard shows the app’s Test data, and Test can be changed', async
   await expect(panel().getByRole('listitem').filter({ hasText: 'Test app' })).toContainText('Running')
 
   // Data: the app's tables with their rows. A row is added the way the owner would.
-  await panel().getByRole('link', { name: 'Data' }).click()
+  await panel().getByRole('link', { name: 'Database' }).click()
   await expect(panel().getByRole('tab', { name: /^Bookings 1$/ })).toBeVisible()
   await panel().getByRole('tab', { name: /^Services/ }).click()
   await expect(panel().getByTestId('rows')).toContainText('Cut and style')
-  await panel().getByRole('button', { name: 'Add row' }).click()
+  await panel().getByRole('button', { name: 'Add record' }).click()
   const form = owner.getByRole('dialog', { name: 'Add to Services' })
   await form.getByLabel(/^Name/).fill('Test-only trim')
   await form.getByLabel(/^Minutes/).fill('30')
   // The database checks what is typed: a price that is not a number is refused in plain words.
   await form.getByLabel(/^Price cents/).fill('cheap')
-  await form.getByRole('button', { name: 'Add row' }).click()
+  await form.getByRole('button', { name: 'Add record' }).click()
   await expect(form.getByRole('alert')).toContainText('That value is not allowed')
   await form.getByLabel(/^Price cents/).fill('9900')
-  await form.getByRole('button', { name: 'Add row' }).click()
+  await form.getByRole('button', { name: 'Add record' }).click()
   await expect(panel().getByTestId('rows')).toContainText('Test-only trim')
 
   // A row is changed by opening it.
@@ -240,7 +240,7 @@ test('the dashboard shows the app’s Test data, and Test can be changed', async
   await expect(person).toContainText('Active')
 
   // Logs: what the app recorded, in plain words. Lines take a few seconds to arrive.
-  await panel().getByRole('link', { name: 'Logs' }).click()
+  await panel().getByRole('link', { name: 'Activity History' }).click()
   const logs = panel().getByTestId('logs')
   await expect(async () => {
     await owner.reload()
@@ -254,27 +254,27 @@ test('the dashboard shows the app’s Test data, and Test can be changed', async
   expect(await download.text()).toContain('Thandi booked Cut and style with Zanele')
 
   // The sections that belong to the app, not to Test or Live.
-  await panel().getByRole('link', { name: 'Connections' }).click()
+  await panel().getByRole('link', { name: 'Linked Services' }).click()
   await expect(panel().getByRole('button', { name: /^SMS/ })).toContainText('Active')
   await expect(panel().getByText('Your app needs no keys of your own.')).toBeVisible()
-  await panel().getByRole('link', { name: 'Domain' }).click()
-  await expect(panel().getByRole('row', { name: new RegExp(`^${SLUG}\\.apps\\.localhost`) })).toContainText('Live and secure')
+  await panel().getByRole('link', { name: 'Web Address' }).click()
+  await expect(panel().getByRole('row', { name: new RegExp(`^${SLUG}\\.apps\\.localhost`) })).toContainText('Online & secure')
   await panel().getByRole('link', { name: 'Payments' }).click()
   // The salon takes deposits through the business's own PayFast account.
-  await expect(panel().getByRole('heading', { name: 'PayFast keys' })).toBeVisible()
+  await expect(panel().getByRole('heading', { name: 'PayFast', exact: true })).toBeVisible()
   await expect(panel().getByText('No payments yet.')).toBeVisible()
 })
 
 test('Live shows the same app with its own data, to look at and not to change', async () => {
   test.setTimeout(3 * MINUTE)
   await dashboard('data')
-  await pickEnv('Live')
+  await pickEnv('Online')
 
   // Everything says Live, and the chat is put away.
   await expect(owner.getByRole('status').filter({ hasText: 'You’re viewing Live' })).toBeVisible()
-  await expect(owner.getByText('Editing is off in Live')).toBeVisible()
+  await expect(owner.getByText('Online is view only')).toBeVisible()
   await expect(owner.getByLabel('Message')).toHaveCount(0)
-  await expect(panel().getByText('Live data')).toBeVisible()
+  await expect(panel().getByText('Online data')).toBeVisible()
 
   // The same tables, holding Live's own rows: the salon's services, and none of Test's.
   await expect(panel().getByRole('tab', { name: /^Bookings 0$/ })).toBeVisible()
@@ -282,7 +282,7 @@ test('Live shows the same app with its own data, to look at and not to change', 
   await expect(panel().getByTestId('rows')).toContainText('Cut and style')
   await expect(panel().getByTestId('rows')).not.toContainText('Test-only trim')
   await expect(panel().getByText('View only')).toBeVisible()
-  await expect(panel().getByRole('button', { name: 'Add row' })).toHaveCount(0)
+  await expect(panel().getByRole('button', { name: 'Add record' })).toHaveCount(0)
 
   await panel().getByRole('link', { name: 'Files' }).click()
   await expect(panel().getByText('No files here yet.')).toBeVisible()
@@ -304,8 +304,8 @@ test('Live shows the same app with its own data, to look at and not to change', 
 
   // The switch is remembered for this person and this app.
   await owner.goto(`/apps/${appId}?view=dashboard&section=data`)
-  await expect(owner.getByRole('group', { name: 'Environment' }).getByRole('button', { name: 'Live' })).toHaveAttribute('aria-pressed', 'true')
-  await expect(panel().getByText('Live data')).toBeVisible()
+  await expect(owner.getByRole('group', { name: 'Viewing' }).getByRole('button', { name: 'Online' })).toHaveAttribute('aria-pressed', 'true')
+  await expect(panel().getByText('Online data')).toBeVisible()
 
   // Every look at Live was written down, with who looked and at what.
   const reads = ops<{ email: string; section: string; target: string }[]>('app:live-reads', SLUG)
@@ -367,7 +367,7 @@ test('pausing takes the Live app off its address, and resuming brings it back', 
   expect((await request.get(`${TEST_URL}/api/health`)).status()).toBe(200)
 
   await panel().getByRole('button', { name: 'Resume' }).click()
-  await expect(panel().getByText('Pause the app')).toBeVisible({ timeout: 3 * MINUTE })
+  await expect(panel().getByText('Pause app')).toBeVisible({ timeout: 3 * MINUTE })
   await expect.poll(async () => (await request.get(`${LIVE_URL}/api/health`)).status(), { timeout: MINUTE }).toBe(200)
 })
 

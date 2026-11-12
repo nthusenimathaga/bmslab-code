@@ -14,7 +14,7 @@ export const Route = createFileRoute('/_app/admin/workspaces')({
   component: Workspaces,
 })
 
-const state = { active: ['Active', 'dot green'], low: ['Low credits', 'dot orange'], suspended: ['Suspended', 'dot red'] } as const
+const state = { active: ['Active', 'dot green'], low: ['Low credits', 'dot orange'], suspended: ['Frozen', 'dot red'] } as const
 
 function Workspaces() {
   const rows = Route.useLoaderData()
@@ -117,13 +117,13 @@ function Details({ workspace: w }: { workspace: WorkspaceRow }) {
       </div>
       {w.suspended && (
         <p className="note note-bad" data-testid="suspended">
-          Suspended: {w.suspended.reason} {w.suspended.byFlag ? 'An open Safety flag holds it; dismissing the flag lifts this.' : ''}
+          Frozen: {w.suspended.reason} {w.suspended.byFlag ? 'An open Safety flag holds it; dismissing the flag lifts this.' : ''}
         </p>
       )}
       <dl>
         <div>
           <dt className="mut">Apps</dt>
-          <dd>{w.apps.length ? w.apps.map((a) => `${a.name}${a.offline ? ' (offline)' : a.live ? ' (live)' : ''}`).join(', ') : 'None'}</dd>
+          <dd>{w.apps.length ? w.apps.map((a) => `${a.name}${a.offline ? ' (offline)' : a.live ? ' (online)' : ''}`).join(', ') : 'None'}</dd>
         </div>
         <div>
           <dt className="mut">Credits left</dt>
@@ -165,11 +165,11 @@ function Details({ workspace: w }: { workspace: WorkspaceRow }) {
 
       <div className="row wrap">
         <button className="b" onClick={() => setAsking('message')}>
-          Message owner
+          Message Owner
         </button>
         {w.suspended && !w.suspended.byFlag ? (
           <button className="b" disabled={action.busy} onClick={() => act(() => api(`${at}/resume`, { method: 'POST' }))}>
-            Lift suspension
+            Unfreeze
           </button>
         ) : w.suspended ? (
           <Link className="b" to="/admin/safety">
@@ -177,7 +177,8 @@ function Details({ workspace: w }: { workspace: WorkspaceRow }) {
           </Link>
         ) : (
           <button className="b bd" onClick={() => setAsking('suspend')}>
-            Suspend
+            Freeze workspace
+
           </button>
         )}
       </div>
@@ -201,10 +202,10 @@ function Details({ workspace: w }: { workspace: WorkspaceRow }) {
       )}
       {asking === 'suspend' && (
         <AskText
-          title={`Suspend ${w.name}?`}
+          title={`Freeze ${w.name}?`}
           label="Reason"
           note="Nothing can be built or published in this workspace until the suspension is lifted. Its published apps stay up; take one offline from Safety. The owner is shown the reason."
-          button="Suspend"
+          button="Freeze workspace"
           danger
           onClose={() => setAsking(null)}
           onSubmit={async (text) => {

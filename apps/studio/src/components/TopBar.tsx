@@ -1,9 +1,10 @@
 import { Link } from '@tanstack/react-router'
 import type { Me } from '../lib/api'
-import { credits, initials } from '../lib/format'
+import { credits } from '../lib/format'
+import { AccountMenu } from './AccountMenu'
 import { WorkspaceName } from './WorkspaceName'
 
-type Page = 'apps' | 'billing' | 'team' | 'help' | 'account'
+type Page = 'apps' | 'billing' | 'team' | 'help' | 'account' | 'settings'
 type TopBarProps = { me: Me; current: Page }
 
 const pages = [
@@ -13,7 +14,7 @@ const pages = [
   { id: 'help', to: '/help', label: 'Help' },
 ] as const
 
-/** The bar across the top of Apps, Billing, Team, Help and Account. */
+/** The bar across the top of Apps, Billing, Team, Help, Account and Settings. */
 export function TopBar({ me, current }: TopBarProps) {
   return (
     <header className="top">
@@ -39,15 +40,7 @@ export function TopBar({ me, current }: TopBarProps) {
           {credits(me.credits)} credits
         </Link>
       )}
-      <Link
-        to="/account"
-        aria-label="Account"
-        aria-current={current === 'account' ? 'page' : undefined}
-        className={`avatar${current === 'account' ? ' on' : ''}`}
-        style={me.credits === null ? { marginLeft: 'auto' } : undefined}
-      >
-        {initials(me.user)}
-      </Link>
+      <AccountMenu me={me} current={current === 'account' || current === 'settings'} />
     </header>
   )
 }

@@ -35,6 +35,14 @@ export async function updateProfile(db: Db, userId: string, profile: { name: str
     .where(eq(schema.users.id, userId))
 }
 
+/** The workspace's business details, as on receipts, the privacy notice and messages. */
+export async function updateWorkspace(db: Db, workspaceId: string, details: { name: string; businessType: string; town: string; phone: string }) {
+  await db
+    .update(schema.workspaces)
+    .set({ name: details.name, businessType: details.businessType, town: details.town, phone: phoneNumber(details.phone) })
+    .where(eq(schema.workspaces.id, workspaceId))
+}
+
 /** The browsers the person is signed in on, the one used last first. */
 export async function sessions(db: Db, viewer: Viewer) {
   const rows = await db

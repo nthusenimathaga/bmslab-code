@@ -42,10 +42,10 @@ export function CodeStep(props: {
       </button>
       <p className="small row between" style={{ color: 'var(--subtle)' }}>
         <button type="button" className="link" style={{ fontWeight: 400 }} onClick={props.onOtherEmail}>
-          Use a different email
+          Change email
         </button>
         <button type="button" className="link" style={{ fontWeight: 400 }} onClick={props.onNewCode}>
-          Send a new code
+          Send new code
         </button>
       </p>
     </form>

@@ -102,21 +102,21 @@ export function buildPlan(brief: Brief): PlanStep[] {
   }
   if (wanted(brief.services.sms)) extra('sms', 'SMS messages', brief.services.sms, 40, used.has('sms-reminders') || /\bsms\b|text message/i.test(said))
   if (wanted(brief.services.email)) extra('email', 'Email', brief.services.email, 25, /e-?mail/i.test(said))
-  extra('owner-dashboard', 'Owner dashboard', 'Totals and recent activity', 55, false)
+  extra('owner-dashboard', 'Owner dashboard', 'Totals & recent activity', 55, false)
 
   const included = new Set(features.map((f) => f.key))
   const steps: Draft[] = [
     {
       key: 'sign-in',
       title: 'Sign-in',
-      detail: brief.users.length > 1 ? 'SMS code or email, with a role for each kind of user' : 'SMS code or email',
+      detail: brief.users.length > 1 ? 'SMS or email login for each user type' : 'SMS or email login',
       recipe: 'sign-in',
       needs: [],
       fixed: true,
       base: SIGN_IN_BASE,
     },
     ...inBuildOrder(features.map((f) => ({ ...f, needs: f.needs.filter((key) => included.has(key)) }))),
-    { key: 'checks', title: 'Checks', detail: 'Automatic tests before handover', recipe: 'checks', needs: [], fixed: true, base: CHECKS_BASE },
+    { key: 'checks', title: 'Safety checks', detail: 'Auto-checks before handover', recipe: 'checks', needs: [], fixed: true, base: CHECKS_BASE },
   ]
 
   const factor = sizeFactor(brief)
@@ -131,8 +131,8 @@ type StepState = { key: string; title: string; needs: string[]; fixed: boolean; 
  */
 export function toggleProblem(steps: StepState[], key: string, removed: boolean): string | null {
   const step = steps.find((s) => s.key === key)
-  if (!step) return 'That step is not in this plan.'
-  if (step.fixed) return `Every app needs ${step.title}, so it stays in the plan.`
+  if (!step) return 'That build step is not in these build steps.'
+  if (step.fixed) return `Every app needs ${step.title}, so it stays in the build steps.`
   const names = (list: StepState[]) => new Intl.ListFormat('en-GB', { type: 'conjunction' }).format(list.map((s) => s.title))
   if (removed) {
     const dependants = steps.filter((s) => !s.removed && s.needs.includes(key))

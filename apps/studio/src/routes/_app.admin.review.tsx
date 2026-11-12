@@ -20,7 +20,7 @@ function ReviewQueue() {
   const waiting = reviews.filter((r) => r.status === 'review').length
   return (
     <>
-      <h1>Review</h1>
+      <h1>App Checks</h1>
       <p className="mut small" style={{ marginTop: 4 }}>
         {waiting} waiting · first publishes and flagged changes
       </p>
@@ -38,7 +38,7 @@ function ReviewQueue() {
                     <b>{r.app}</b>
                     <small>{r.workspace}</small>
                   </span>
-                  <small>{r.status === 'changes' ? 'Changes asked' : ago(r.submittedAt)}</small>
+                  <small>{r.status === 'changes' ? 'Fixes asked' : ago(r.submittedAt)}</small>
                 </button>
               </li>
             ))}
@@ -88,7 +88,7 @@ function Details({ review }: { review: Review }) {
         <div>
           <h2>{review.app}</h2>
           <p className="mut small" style={{ marginTop: 2 }}>
-            {review.address} · version {review.version} · {review.reasons.join(' · ') || 'Review'}
+            {review.address} · version {review.version} · {review.reasons.join(' · ') || 'Check'}
           </p>
         </div>
         <button className="b b-sm" onClick={preview}>
@@ -101,11 +101,11 @@ function Details({ review }: { review: Review }) {
         </p>
         <div className="two">
           <div>
-            <h3>Uses</h3>
-            <ul>{review.uses.length ? review.uses.map((u) => <li key={u}>{u}</li>) : <li className="mut">Nothing outside its own pages</li>}</ul>
+            <h3>Outside services</h3>
+            <ul>{review.uses.length ? review.uses.map((u) => <li key={u}>{u}</li>) : <li className="mut">None</li>}</ul>
           </div>
           <div>
-            <h3>Automatic checks</h3>
+            <h3>Safety checks</h3>
             <ul>
               {review.checks.map((c) => (
                 <li key={c.id}>
@@ -119,7 +119,7 @@ function Details({ review }: { review: Review }) {
 
         {(review.note || review.thread.length > 0) && (
           <>
-            <h3 style={{ marginTop: 24 }}>What was said</h3>
+            <h3 style={{ marginTop: 24 }}>Chat history</h3>
             <ul data-testid="review-thread">
               {review.note && (
                 <li>
@@ -141,7 +141,7 @@ function Details({ review }: { review: Review }) {
 
         {open && (
           <>
-            <h3 style={{ marginTop: 24 }}>Reviewer checklist</h3>
+            <h3 style={{ marginTop: 24 }}>Checklist</h3>
             <div className="ticks">
               {reviewChecklist.map((t) => (
                 <label key={t}>
@@ -156,7 +156,7 @@ function Details({ review }: { review: Review }) {
         {mode && (
           <div style={{ marginTop: 20, display: 'flex', flexDirection: 'column', gap: 10 }}>
             <label className="lab">
-              {mode === 'reply' ? 'Your reply' : mode === 'changes' ? 'What the owner needs to change' : 'Why this app cannot go live'}
+              {mode === 'reply' ? 'Your reply' : mode === 'changes' ? 'What the Owner must fix' : 'Why this app cannot go online'}
               <textarea className="in" rows={3} maxLength={2000} value={note} onChange={(e) => setNote(e.target.value)} />
             </label>
             {mode === 'changes' && (
@@ -176,7 +176,7 @@ function Details({ review }: { review: Review }) {
               Back
             </button>
             <button className="b bp" disabled={action.busy || !note.trim()} onClick={() => (mode === 'reply' ? reply() : decide(mode))}>
-              {mode === 'reply' ? 'Send reply' : mode === 'changes' ? 'Send to the owner' : 'Reject'}
+              {mode === 'reply' ? 'Send reply' : mode === 'changes' ? 'Send to Owner' : 'Reject'}
             </button>
           </>
         ) : (
@@ -190,9 +190,9 @@ function Details({ review }: { review: Review }) {
                   Reject
                 </button>
                 <button className="b" onClick={() => setMode('changes')}>
-                  Request changes
+                  Request fixes
                 </button>
-                <button className="b bp" disabled={action.busy || ticks.length < reviewChecklist.length} title={ticks.length < reviewChecklist.length ? 'Tick the checklist first' : undefined} onClick={() => decide('approve')}>
+                <button className="b bp" disabled={action.busy || ticks.length < reviewChecklist.length} title={ticks.length < reviewChecklist.length ? 'Tick all items first' : undefined} onClick={() => decide('approve')}>
                   Approve
                 </button>
               </>

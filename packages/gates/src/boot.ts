@@ -51,11 +51,11 @@ export async function bootCheck(options: {
     // Wait for the process to answer, or to give up.
     let up = false
     for (let i = 0; i < 150 && !up; i++) {
-      if (child.exitCode !== null) return fail('The app stopped while starting.')
+      if (child.exitCode !== null) return fail('App stopped while starting.')
       up = await fetch(`${base}/healthz`).then((r) => r.ok, () => false)
       if (!up) await sleep(200)
     }
-    if (!up) return fail('The app did not answer its health check within 30 seconds.')
+    if (!up) return fail('App took over 30s to open.')
 
     const health = await fetch(`${base}/api/health`)
     if (!health.ok) return fail(`GET /api/health answered ${health.status}: ${await health.text()}`)

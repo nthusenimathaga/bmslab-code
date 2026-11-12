@@ -19,7 +19,9 @@ function Apps() {
     return (
       <div className="page">
         <TopBar me={me} current="apps" />
-        <EmptyApps canBuild={canBuild} />
+        <div className="scroll">
+          <EmptyApps canBuild={canBuild} />
+        </div>
       </div>
     )
   }
@@ -27,23 +29,25 @@ function Apps() {
   return (
     <div className="page">
       <TopBar me={me} current="apps" />
-      <main className="main w-1040">
-        {me.suspended && (
-          <p className="hold" role="alert">
-            Building and publishing are on hold for this workspace until our team has looked. {me.suspended} <Link to="/help">Write to us from the Help page.</Link>
-          </p>
-        )}
-        <div className="row between">
-          <h1>Apps</h1>
-          {canBuild && (
-            <Link className="b bp" to="/new">
-              <Icon name="plus" size={15} stroke={2} />
-              New app
-            </Link>
+      <div className="scroll">
+        <main className="main w-1040">
+          {me.suspended && (
+            <p className="hold" role="alert">
+              Building and publishing are on hold for this workspace until our team has looked. {me.suspended} <Link to="/help">Write to us from the Help page.</Link>
+            </p>
           )}
-        </div>
-        <AppsList apps={apps} />
-      </main>
+          <div className="row between">
+            <h1>Apps</h1>
+            {canBuild && (
+              <Link className="b bp" to="/new">
+                <Icon name="plus" size={15} stroke={2} />
+                New app
+              </Link>
+            )}
+          </div>
+          <AppsList apps={apps} />
+        </main>
+      </div>
     </div>
   )
 }

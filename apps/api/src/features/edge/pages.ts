@@ -15,7 +15,7 @@ export function nothingHere(host: string, studioUrl: string): string {
   return page(
     'Nothing here yet',
     platformStyle,
-    `<header>BMS Lab</header><main><div style="max-width:480px"><span class="host">${escape(host)}</span><h1>Nothing here yet</h1><p>This address isn’t connected to an app.<br>If you were sent this link, check it with the business that shared it.</p><a class="b" href="${escape(studioUrl)}">Build an app with BMS Lab</a><p style="margin-top:22px;font-size:13px"><a href="${escape(`${studioUrl}/report?address=${encodeURIComponent(host)}`)}" style="color:#5A6472;text-decoration:underline">Report a problem</a></p></div></main><footer>© ${new Date().getFullYear()} BMS Lab</footer>`,
+    `<header>BMS Lab</header><main><div style="max-width:480px"><span class="host">${escape(host)}</span><h1>Nothing here yet</h1><p>This web address isn’t linked to an app.<br>If you were sent this link, check it with the business that shared it.</p><a class="b" href="${escape(studioUrl)}">Build an app with BMS Lab</a><p style="margin-top:22px;font-size:13px"><a href="${escape(`${studioUrl}/report?address=${encodeURIComponent(host)}`)}" style="color:#5A6472;text-decoration:underline">Report an App</a></p></div></main><footer>© ${new Date().getFullYear()} BMS Lab</footer>`,
   )
 }
 
@@ -25,15 +25,15 @@ export function nothingHere(host: string, studioUrl: string): string {
  */
 export function unavailable(host: string, studioUrl: string): string {
   return page(
-    'This app is unavailable',
+    'App Unavailable',
     platformStyle,
-    `<header>BMS Lab</header><main><div style="max-width:480px"><span class="host">${escape(host)}</span><h1>This app is unavailable</h1><p>It has been taken offline.<br>If you run this app, sign in to BMS Lab to see why.</p><p style="margin-top:22px;font-size:13px"><a href="${escape(`${studioUrl}/report?address=${encodeURIComponent(host)}`)}" style="color:#5A6472;text-decoration:underline">Report a problem</a></p></div></main><footer>© ${new Date().getFullYear()} BMS Lab</footer>`,
+    `<header>BMS Lab</header><main><div style="max-width:480px"><span class="host">${escape(host)}</span><h1>App Unavailable</h1><p>This app is offline right now.<br>Owner? Sign in to BMS Lab for details.</p><p style="margin-top:22px;font-size:13px"><a href="${escape(`${studioUrl}/report?address=${encodeURIComponent(host)}`)}" style="color:#5A6472;text-decoration:underline">Report an App</a></p></div></main><footer>© ${new Date().getFullYear()} BMS Lab</footer>`,
   )
 }
 
 /** An app whose routes the edge is still loading. The page asks again by itself. */
 export function oneMoment(): string {
-  return page('One moment', platformStyle, `<main><div><h1 style="font-size:20px">One moment</h1><p>This page is on its way.</p></div></main>`, '<meta http-equiv="refresh" content="3">')
+  return page('One moment…', platformStyle, `<main><div><h1 style="font-size:20px">One moment…</h1><p>Waking up the app for you.</p></div></main>`, '<meta http-equiv="refresh" content="3">')
 }
 
 /** The owner has paused the app. The page carries the business's own name, colour and contact details. */
@@ -49,6 +49,6 @@ export function takingABreak(business: { name: string; accent: string; font: str
   return page(
     `${business.name} is taking a short break`,
     `body{font-family:${font}system-ui,sans-serif;font-size:15px;color:#1B1F27;background:#FBFAF8}header{padding:20px 28px;display:flex;align-items:center;gap:10px;font-size:18px;font-weight:600}header i{width:36px;height:36px;border-radius:18px;background:${accent};color:#fff;font-style:normal;display:flex;align-items:center;justify-content:center}footer{padding:18px 28px;display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;font-size:12px;color:#6B7480}.k{font-size:12px;font-weight:500;letter-spacing:.16em;color:${accent}}h1{margin-top:14px;font-size:clamp(30px,5vw,44px);line-height:1.1;font-weight:600}p.t{margin-top:14px;line-height:1.6;color:#5A6472}.reach{margin-top:28px;display:inline-flex;flex-direction:column;gap:6px;padding:18px 24px;border-radius:18px;background:#F1EEEA;text-align:left;font-size:13px;color:#5A6472}.reach a{font-size:22px;color:${accent}}`,
-    `<header><i>${escape(business.name.trim().charAt(0).toUpperCase())}</i>${escape(business.name)}</header><main><div style="max-width:520px"><p class="k">PAUSED</p><h1>We’re taking a short break</h1><p class="t">We will be back soon.<br>Anything you have already arranged with us is safe.</p>${contact}</div></main><footer><span>© ${escape(business.name)}</span><span>Hosted by BMS Lab</span></footer>`,
+    `<header><i>${escape(business.name.trim().charAt(0).toUpperCase())}</i>${escape(business.name)}</header><main><div style="max-width:520px"><p class="k">PAUSED</p><h1>We’re taking a short break</h1><p class="t">We’ll be back soon!<br>Anything you already booked or arranged is safe.</p>${contact}</div></main><footer><span>© ${escape(business.name)}</span><span>Hosted by BMS Lab</span></footer>`,
   )
 }

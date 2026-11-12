@@ -24,7 +24,7 @@ export function createPlanService(deps: { db: Db; agent: BriefAgent; apps: AppSe
 
   async function view(appId: string, workspaceId: string) {
     const plan = await latestPlan(db, appId)
-    if (!plan) throw refuse(404, 'no_plan', 'This app has no plan yet. Finish the brief, then create one.')
+    if (!plan) throw refuse(404, 'no_plan', 'No build steps yet. Finish your summary, then create build steps.')
     const steps = await db.select().from(schema.planSteps).where(eq(schema.planSteps.planId, plan.id)).orderBy(asc(schema.planSteps.position))
     return {
       id: plan.id,
@@ -53,7 +53,7 @@ export function createPlanService(deps: { db: Db; agent: BriefAgent; apps: AppSe
     const flags = await db.select().from(schema.safetyFlags).where(eq(schema.safetyFlags.appId, app.id))
     const open = flags.find((f) => f.status === 'open')
     const blocked = (reason: string) =>
-      refuse(403, 'safety', `We can’t plan this app yet. ${reason} Our team will look at it and email you.`)
+      refuse(403, 'safety', `We can’t set up build steps for this app yet. ${reason} Our team will look at it and email you.`)
     if (open) throw blocked(open.reason)
 
     // A rule a person has already looked at and dismissed for this app does not fire again.
@@ -68,7 +68,7 @@ export function createPlanService(deps: { db: Db; agent: BriefAgent; apps: AppSe
       if (hit) hits = [hit]
     }
     if (!hits.length) return
-    await deps.safety.raise(app, 'brief', hits, (hit) => (hit.severity === 'high' ? 'Plan blocked. Workspace on hold until a person has looked.' : 'Plan blocked.'))
+    await deps.safety.raise(app, 'brief', hits, (hit) => (hit.severity === 'high' ? 'On hold. Our team needs to check your workspace first.' : 'On hold.'))
     throw blocked(hits[0]!.reason)
   }
 
@@ -77,11 +77,11 @@ export function createPlanService(deps: { db: Db; agent: BriefAgent; apps: AppSe
     async create(viewer: Member, appId: string, log: FastifyBaseLogger) {
       const found = await findApp(db, viewer, appId)
       const brief = await latestBrief(db, found.id)
-      if (brief.lockedAt) throw refuse(409, 'locked', 'This app’s plan is already approved.')
+      if (brief.lockedAt) throw refuse(409, 'locked', 'Build steps already approved.')
 
       const todo = missing(brief.data)
       if (todo.length) {
-        throw refuse(400, 'brief_incomplete', `The brief still needs: ${todo.map((item) => item.label).join(', ')}.`)
+        throw refuse(400, 'brief_incomplete', `Your summary still needs: ${todo.map((item) => item.label).join(', ')}.`)
       }
       await safetyCheck(found, brief, log)
 
@@ -106,7 +106,7 @@ export function createPlanService(deps: { db: Db; agent: BriefAgent; apps: AppSe
     async toggleStep(viewer: Member, appId: string, key: string, removed: boolean) {
       const found = await findApp(db, viewer, appId)
       const plan = await latestPlan(db, found.id)
-      if (!plan || plan.status !== 'draft') throw refuse(409, 'locked', 'This plan is approved and can no longer be changed.')
+      if (!plan || plan.status !== 'draft') throw refuse(409, 'locked', 'Build steps already approved. Ask for changes in the builder chat instead.')
 
       const steps = await db.select().from(schema.planSteps).where(eq(schema.planSteps.planId, plan.id)).orderBy(asc(schema.planSteps.position))
       const problem = toggleProblem(steps, key, removed)
@@ -122,7 +122,7 @@ export function createPlanService(deps: { db: Db; agent: BriefAgent; apps: AppSe
     async approve(viewer: Member, appId: string) {
       const found = await findApp(db, viewer, appId)
       const plan = await latestPlan(db, found.id)
-      if (!plan) throw refuse(404, 'no_plan', 'This app has no plan yet.')
+      if (!plan) throw refuse(404, 'no_plan', 'No build steps yet.')
       if (plan.status === 'approved') return view(found.id, viewer.workspace.id)
 
       await requireBuilding(db, viewer.workspace.id)
@@ -132,7 +132,7 @@ export function createPlanService(deps: { db: Db; agent: BriefAgent; apps: AppSe
         throw refuse(
           402,
           'credits',
-          `This plan needs ${current.total} credits and you have ${current.balance}. Remove a step you can do without, or top up.`,
+          `These build steps need ${current.total} credits and you have ${current.balance}. Remove a build step you can do without, or top up.`,
         )
       }
       // The app's address and its Test environment come first: with those in place the build can start.

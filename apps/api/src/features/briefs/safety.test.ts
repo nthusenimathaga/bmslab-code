@@ -13,7 +13,7 @@ describe('the safety pre-check', () => {
   it('stops lending, and says what is needed', () => {
     const [hit] = checkBrief(brief('Track the cash loans I give to people in my area'))
     expect(hit?.rule).toBe('credit')
-    expect(hit?.reason).toMatch(/National Credit Regulator/)
+    expect(hit?.reason).toMatch(/NCR registration/)
     expect(hit?.evidence).toMatch(/loans/)
   })
 

@@ -77,16 +77,16 @@ export function createWorkspaceService(deps: { db: Db; runs: RunService; apps: A
         .where(and(eq(schema.runs.chatId, chat.id), eq(schema.runs.status, 'waiting')))
         .limit(1)
       if (waiting) {
-        if (waiting.question.asked.length !== 1) throw refuse(409, 'answer_first', 'The builder is waiting for your answers above.')
+        if (waiting.question.asked.length !== 1) throw refuse(409, 'answer_first', 'Please answer the builder’s question above first.')
         await runs.answer(waiting.question.id, chat.appId, { [waiting.question.asked[0]!.question]: said.text })
         return
       }
 
       const plan = await latestPlan(db, chat.appId)
-      if (!plan) throw refuse(409, 'no_plan', 'Finish the brief and create a plan first.')
-      if (said.mode === 'build' && plan.status !== 'approved') throw refuse(409, 'not_approved', 'Approve the plan before asking for changes. Plan mode can answer questions about it.')
+      if (!plan) throw refuse(409, 'no_plan', 'Finish your summary and create build steps first.')
+      if (said.mode === 'build' && plan.status !== 'approved') throw refuse(409, 'not_approved', 'Approve the build steps first (or use Plan mode to ask questions).')
       const credits = await balance(db, viewer.workspace.id)
-      if (credits <= 0) throw refuse(402, 'credits', 'You have no credits left. Top up to keep building.')
+      if (credits <= 0) throw refuse(402, 'credits', '0 credits left. Top up to keep building.')
       if (said.mode === 'build') {
         await requireBuilding(db, viewer.workspace.id)
         await requireActive(db, viewer.workspace.id)
@@ -141,7 +141,7 @@ export function createWorkspaceService(deps: { db: Db; runs: RunService; apps: A
 
     /** "Try again" on a step that failed. */
     async retry(viewer: Member, run: Run) {
-      if ((await balance(db, viewer.workspace.id)) <= 0) throw refuse(402, 'credits', 'You have no credits left. Top up to keep building.')
+      if ((await balance(db, viewer.workspace.id)) <= 0) throw refuse(402, 'credits', '0 credits left. Top up to keep building.')
       if (!(await runs.retry(run, viewer.user.id))) throw refuse(409, 'not_failed', 'That build is not waiting to be tried again.')
     },
 
@@ -155,7 +155,7 @@ export function createWorkspaceService(deps: { db: Db; runs: RunService; apps: A
         .limit(1)
       if (!message || run.status !== 'paused') throw refuse(409, 'not_paused', 'That step is not waiting for a decision.')
       if (choice === 'approve' && Number(message.data.needs) > (await balance(db, viewer.workspace.id))) {
-        throw refuse(402, 'credits', 'You don’t have enough credits for that. Keep it simple, or top up first.')
+        throw refuse(402, 'credits', 'Not enough credits. Choose Keep it simple or top up first.')
       }
       await runs.decide(run, message, choice)
     },
@@ -174,7 +174,7 @@ export function createWorkspaceService(deps: { db: Db; runs: RunService; apps: A
         .where(and(eq(schema.versions.appId, found.id), eq(schema.versions.n, n)))
         .limit(1)
       if (!version) throw refuse(404, 'not_found', 'We can’t find that version.')
-      if (await openRun(db, found.id)) throw refuse(409, 'busy', 'The builder is working on this app. You can look at old versions when it has finished.')
+      if (await openRun(db, found.id)) throw refuse(409, 'busy', 'Wait for the builder to finish before opening old versions.')
       return apps.view(found.id, version.n)
     },
   }

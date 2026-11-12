@@ -44,6 +44,7 @@ import { createPublishService } from './features/publish/service'
 import { shareRoutes } from './features/share/routes'
 import { createShareService } from './features/share/service'
 import { teamRoutes } from './features/team/routes'
+import { voiceRoutes } from './features/voice/routes'
 import { createTeamService } from './features/team/service'
 
 const config = serverConfig()
@@ -113,7 +114,7 @@ const admin = createAdmin({ db, config: { ...building, STUDIO_URL: config.STUDIO
 handleErrors(app)
 guardRequests(app, context)
 authRoutes(app, context, audit)
-accountRoutes(app, context)
+accountRoutes(app, context, audit)
 creditRoutes(app, context)
 teamRoutes(app, team, audit)
 briefRoutes(app, briefs)
@@ -126,6 +127,7 @@ publishRoutes(app, publish, audit)
 domainRoutes(app, domains)
 billingRoutes(app, billing)
 helpRoutes(app, help)
+voiceRoutes(app, config.ASSEMBLYAI_API_KEY)
 adminRoutes(app, context, { access, admin, safety, audit })
 edgeRoutes(app, { db, config: building, edge: apps.edge, domains })
 

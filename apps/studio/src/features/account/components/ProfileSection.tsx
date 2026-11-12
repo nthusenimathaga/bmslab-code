@@ -18,7 +18,7 @@ export function ProfileSection({ user }: { user: Me['user'] }) {
     e.preventDefault()
     setSaved(false)
     const number = phone.national.trim() ? toE164(phone.national, phone.iso) : null
-    if (phone.national.trim() && !number) return profile.setError('That mobile number does not look right for the country you chose.')
+    if (phone.national.trim() && !number) return profile.setError('Please check this cell number.')
     if (await profile.run(() => api('/me', { method: 'PATCH', body: { name, phone: number } }))) {
       setSaved(true)
       await router.invalidate()
@@ -34,17 +34,17 @@ export function ProfileSection({ user }: { user: Me['user'] }) {
         <div className="fields">
           <label className="lab">
             Name
-            <input className="in in-sm" required maxLength={80} autoComplete="name" value={name} onChange={(e) => setName(e.target.value)} />
+            <input className="in" required maxLength={80} autoComplete="name" value={name} onChange={(e) => setName(e.target.value)} />
           </label>
           <div className="lab">
-            <label htmlFor="mobile">Mobile</label>
+            <label htmlFor="mobile">Cell number</label>
             <PhoneInput id="mobile" iso={phone.iso} national={phone.national} onChange={setPhone} />
           </div>
           <label className="lab full">
             Email
-            <input className="in in-sm" value={user.email} readOnly aria-describedby="email-help" style={{ background: 'var(--surface-2)' }} />
+            <input className="in" value={user.email} readOnly aria-describedby="email-help" style={{ background: 'var(--surface-2)' }} />
             <span id="email-help" className="sub" style={{ fontWeight: 400 }}>
-              This is the address you sign in with.
+              Your sign-in email.
             </span>
           </label>
         </div>

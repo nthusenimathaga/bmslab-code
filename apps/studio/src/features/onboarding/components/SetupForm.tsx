@@ -1,4 +1,3 @@
-import { businessTypes } from '@bms/shared/studio'
 import { useRouter } from '@tanstack/react-router'
 import type { CountryCode } from 'libphonenumber-js/min'
 import { useState, type FormEvent } from 'react'
@@ -12,7 +11,7 @@ import { BusinessFields } from './BusinessFields'
 export function SetupForm({ me }: { me: Me }) {
   const router = useRouter()
   const [name, setName] = useState(me.workspace?.name === 'My business' ? '' : (me.workspace?.name ?? ''))
-  const [type, setType] = useState<string>(businessTypes[0])
+  const [type, setType] = useState('')
   const [town, setTown] = useState('')
   const [phone, setPhone] = useState<{ iso: CountryCode; national: string }>({ iso: 'ZA', national: '' })
   const [agreed, setAgreed] = useState(false)
@@ -22,7 +21,7 @@ export function SetupForm({ me }: { me: Me }) {
   const submit = async (e: FormEvent) => {
     e.preventDefault()
     const number = toE164(phone.national, phone.iso)
-    if (business && !number) return action.setError('That phone number does not look right for the country you chose.')
+    if (business && !number) return action.setError('Please check this phone number.')
     const ok = await action.run(() =>
       api('/onboarding', {
         body: { ...(business && { businessName: name, businessType: type, town, phone: number }), acceptTerms: agreed },
@@ -35,9 +34,9 @@ export function SetupForm({ me }: { me: Me }) {
     <form className="wide" onSubmit={submit}>
       <div style={{ marginBottom: 6 }}>
         {business && <p className="small" style={{ color: 'var(--subtle)' }}>Step 1 of 2</p>}
-        <h1 style={{ marginTop: 4 }}>{business ? 'Tell us about your business' : `Welcome to ${me.workspace?.name ?? 'BMS Lab'}`}</h1>
+        <h1 style={{ marginTop: 4 }}>{business ? 'About your business' : `Welcome to ${me.workspace?.name ?? 'BMS Lab'}`}</h1>
         <p className="mut" style={{ marginTop: 6 }}>
-          {business ? 'This goes on receipts, your privacy notice and your domain.' : 'One thing before you start.'}
+          {business ? 'Shown on receipts, your privacy notice, and your web address.' : 'Before you start:'}
         </p>
       </div>
       {business && (
@@ -48,17 +47,13 @@ export function SetupForm({ me }: { me: Me }) {
         <span>
           I agree to the{' '}
           <a href="/terms#service" target="_blank" rel="noreferrer">
-            terms
-          </a>
-          , the{' '}
-          <a href="/terms#acceptable-use" target="_blank" rel="noreferrer">
-            acceptable use policy
+            BMS Lab Rules
           </a>{' '}
-          and the{' '}
+          and{' '}
           <a href="/terms#operator" target="_blank" rel="noreferrer">
-            operator agreement
+            Privacy Terms
           </a>
-          , and confirm my apps will follow South African law.
+          , and confirm my apps will follow SA law.
         </span>
       </label>
       <Problem>{action.error}</Problem>

@@ -66,21 +66,21 @@ const questions: Record<string, Question> = {
   },
   features: { text: 'What are the main things it must do? List them, separated by commas.' },
   payments: {
-    text: 'Should people pay inside the app?',
+    text: 'Must customers pay in the app?',
     hint: 'Payments go straight to your own account.',
     options: [
-      { label: 'PayFast', description: 'Cards and instant EFT' },
-      { label: 'Yoco', description: 'Cards, if you already use a Yoco machine' },
-      { label: 'Paystack', description: 'Cards and bank transfers' },
-      { label: 'No payments', description: 'People pay you outside the app' },
+      { label: 'PayFast', description: 'Cards & Instant EFT' },
+      { label: 'Yoco', description: 'Cards (if you have a Yoco machine)' },
+      { label: 'Paystack', description: 'Cards & EFT' },
+      { label: 'No app payments', description: 'People pay outside the app' },
     ],
   },
   messages: {
-    text: 'Should it send messages to your customers?',
+    text: 'Must it send SMSes or emails?',
     multi: true,
     options: [
-      { label: 'SMS', description: 'Reminders and updates by text' },
-      { label: 'Email', description: 'Receipts and confirmations' },
+      { label: 'SMS', description: 'SMS updates & reminders' },
+      { label: 'Email', description: 'Email receipts & confirmations' },
       { label: 'No messages', description: 'The app sends nothing' },
     ],
   },
@@ -142,7 +142,7 @@ export const scriptedAgent: BriefAgent = {
     const [todo] = missing(next)
     if (!todo) {
       next = completeBrief(next)
-      return { brief: next, reply: { role: 'assistant', text: 'That’s everything I need. Review the brief, then create your plan.' } }
+      return { brief: next, reply: { role: 'assistant', text: 'That’s all I need! Check your summary, then create your build steps.' } }
     }
     const q = questions[todo.key] ?? { text: 'Tell me a bit more about what you need.' }
     const text = next === brief && about ? `Sorry, I didn’t catch that.\n\n${q.text}` : q.text
@@ -191,7 +191,10 @@ The business details
 The brief starts with the business's name, type and town from the owner's account. The idea they bring may be for that business, a side business, or something entirely new, so never remark on a mismatch and never ask them to correct those details. Brief the app they describe.
 
 When to stop
-The message you receive ends with the current brief and what is still missing from the minimum. The minimum is not the goal: keep going while there is something you do not know that would change what gets built. Most conversations need six to ten questions. When you are confident, set a short appName, set a summary of two or three sentences in plain words that says what each kind of user will be able to do, then tell the owner in a sentence or two what you will build and that they can review the brief. After that, only ask more if they want changes.
+The message you receive ends with the current brief and what is still missing from the minimum. The minimum is not the goal: keep going while there is something you do not know that would change what gets built. Most conversations need six to ten questions. When you are confident, set a short appName, set a summary of two or three sentences in plain words that says what each kind of user will be able to do, then tell the owner in a sentence or two what you will build and that they can check their app summary, then create their build steps. After that, only ask more if they want changes.
+
+Words to use with the owner
+The owner sees the brief as their "app summary" and the build plan as their "build steps". The copy customers use is "Online" and the private practice copy is "Test"; putting an app in front of customers is "publishing" it. Use these words, and never say brief, deploy, Live or environment to them.
 
 What BMS Lab apps can do
 Web apps that work on phones and computers. Sign-in by SMS code or by email and password. The business's own data, with file and photo uploads. Email and SMS to people who agreed to receive them; there is no WhatsApp sending. Payments through the owner's own PayFast, Yoco or Paystack account, taken to that account directly. They cannot be native app-store apps, cannot work offline, and BMS Lab never holds the business's money.
@@ -313,7 +316,7 @@ export function claudeAgent(apiKey: string, briefer = BRIEFER): BriefAgent {
           output_config: { effort: 'low' },
         })
         if (response.stop_reason === 'refusal') {
-          return { brief, reply: { role: 'assistant', text: 'I can’t help with that one. Tell me about the app your business needs.' } }
+          return { brief, reply: { role: 'assistant', text: 'I can only help with business apps. Tell me what your business needs!' } }
         }
 
         let asked: z.infer<typeof askInput> | null = null

@@ -74,15 +74,15 @@ test('the salon app passes all nine gates', () => {
   }
   expect(report.ok).toBe(true)
   expect(report.gates.map((g) => [g.name, g.ok])).toEqual([
-    ['Typecheck', true],
+    ['Code check', true],
     ['Lint and UI rules', true],
     ['Dependencies', true],
-    ['Secret scan', true],
-    ['Schema guard', true],
+    ['Password scan', true],
+    ['Data protection', true],
     ['Manifest', true],
     ['Tests', true],
     ['Build', true],
-    ['Boot test', true],
+    ['Start-up check', true],
   ])
 })
 

@@ -109,10 +109,10 @@
 .rowform small { font-weight: 400; color: var(--subtle); }
 
 /* Files */
-.meter { flex: 1 1 240px; max-width: 360px; font-size: 13px; }
-.meter > div:first-child { display: flex; justify-content: space-between; }
-.meter > div:last-child { margin-top: 6px; height: 4px; border-radius: 2px; background: var(--well); }
-.meter > div:last-child span { display: block; height: 4px; border-radius: 2px; background: var(--navy); }
+.quota { flex: 1 1 240px; max-width: 360px; font-size: 13px; }
+.quota > div:first-child { display: flex; justify-content: space-between; }
+.quota > div:last-child { margin-top: 6px; height: 4px; border-radius: 2px; background: var(--well); }
+.quota > div:last-child span { display: block; height: 4px; border-radius: 2px; background: var(--navy); }
 .file { display: flex; align-items: center; gap: 10px; }
 .file > span:first-child { flex: none; width: 30px; height: 30px; border-radius: 6px; background: var(--surface); color: var(--muted); display: flex; align-items: center; justify-content: center; }
 
@@ -141,3 +141,23 @@
 .srow b { display: block; font-weight: 500; }
 .dash .risky { border-color: #f3d2ce; }
 .dash .h2.risky { margin-top: 26px; color: var(--danger); border: 0; }
+.state-line { margin-top: 14px; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; font-size: 14px; font-weight: 500; }
+.sent-today { margin-top: 18px; display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
+.sent-today .card { margin: 0; padding: 16px; display: flex; gap: 14px; align-items: center; }
+.sent-today .card > div { flex: 1; min-width: 0; }
+.sent-today .ico-tile { flex: none; width: 40px; height: 40px; border-radius: 10px; background: var(--navy-tint); color: var(--navy); display: flex; align-items: center; justify-content: center; }
+.sent-today b { display: block; margin-top: 2px; font-size: 20px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.sent-today b .sub { font-size: 13px; font-weight: 400; }
+.sent-today .track { margin-top: 8px; display: block; height: 4px; border-radius: 2px; background: var(--surface); overflow: hidden; }
+.sent-today .track span { display: block; height: 100%; background: var(--navy); }
+.sent-today .track.full span { background: var(--alert); }
+.sent-today + p + .card .testers { margin-top: 12px; }
+/* A section with nothing in it yet */
+.dash .blank { padding: 64px 16px; display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center; }
+.dash .blank .glyph { width: 44px; height: 44px; margin-bottom: 8px; border-radius: 12px; background: var(--surface); color: var(--subtle); display: flex; align-items: center; justify-content: center; }
+.dash .blank b { font-size: 14px; font-weight: 600; }
+.dash .blank span:not(.glyph) { max-width: 340px; font-size: 13px; line-height: 1.5; color: var(--subtle); }
+/* https:// in green with a padlock, as a browser address bar once showed a secure site */
+.https { padding: 1px 6px 1px 5px; border-radius: 4px; background: #f1f8f3; color: #0f9d58; font-family: ui-monospace, Menlo, monospace; font-size: 12px; font-weight: 600; white-space: nowrap; display: inline-flex; align-items: center; vertical-align: 1px; }
+.https svg { margin-right: 4px; }
+.https .sep { color: #8a929c; font-weight: 400; }

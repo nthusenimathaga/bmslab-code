@@ -1,10 +1,15 @@
 import { Link } from '@tanstack/react-router'
-import type { ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
+import { DeleteDraft } from '../features/apps/components/DeleteDraft'
 
-type FlowBarProps = { title: string; step: 'brief' | 'plan'; back: ReactNode }
+type FlowBarProps = { title: string; step: 'brief' | 'plan'; back: ReactNode; deletable?: { id: string; name: string } | null }
 
-/** The bar across the top of the new-app pages: where the owner is between brief, plan and build. */
-export function FlowBar({ title, step, back }: FlowBarProps) {
+/**
+ * The bar across the top of the new-app pages: where the owner is between brief, plan and build.
+ * With `deletable`, the owner can also delete the app while it is still a brief or a plan.
+ */
+export function FlowBar({ title, step, back, deletable }: FlowBarProps) {
+  const [deleting, setDeleting] = useState(false)
   return (
     <header className="flow">
       {back}
@@ -20,9 +25,15 @@ export function FlowBar({ title, step, back }: FlowBarProps) {
         <li className="dash" aria-hidden="true" />
         <li>Build</li>
       </ol>
+      {deletable && (
+        <button className="b b-sm bq danger" onClick={() => setDeleting(true)}>
+          Delete app
+        </button>
+      )}
       <Link to="/" className="exit">
         Exit
       </Link>
+      {deleting && deletable && <DeleteDraft appId={deletable.id} name={deletable.name} onClose={() => setDeleting(false)} />}
     </header>
   )
 }

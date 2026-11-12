@@ -51,7 +51,7 @@ export function createBriefService(deps: { db: Db; agent: BriefAgent; storage: S
   async function openBrief(viewer: Member, appId: string) {
     await findApp(db, viewer, appId)
     const brief = await latestBrief(db, appId)
-    if (brief.lockedAt) throw refuse(409, 'locked', 'This brief is locked because its plan was approved.')
+    if (brief.lockedAt) throw refuse(409, 'locked', 'Summary locked because building was approved. Ask for changes in the chat instead.')
     return brief
   }
 
@@ -143,7 +143,7 @@ export function createBriefService(deps: { db: Db; agent: BriefAgent; storage: S
         .catch((err: unknown) => {
           // The model is unreachable, out of quota or misconfigured. Nothing was saved; the owner can send again.
           log.error(err)
-          throw refuse(503, 'assistant_down', 'Our assistant can’t answer right now. Nothing was lost: please send that again in a minute.')
+          throw refuse(503, 'assistant_down', 'Assistant unavailable right now. Nothing was lost—please try again in a minute.')
         })
       const messages = [...brief.messages, message, turn.reply]
       const data = await saveBrief(brief.appId, brief.id, turn.brief, messages)

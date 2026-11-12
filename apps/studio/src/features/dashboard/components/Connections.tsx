@@ -8,9 +8,15 @@ import { useAction } from '../../../lib/hooks'
 import { Popup } from '../../workspace/components/Popup'
 import type { SectionProps } from '../sections'
 import { useLoad } from '../useLoad'
-import { Dot, Head, Waiting } from './parts'
+import { Dot, Empty, Head, Waiting } from './parts'
 
-const icons = { 'Sign-in': 'users', SMS: 'message', Email: 'mail', Files: 'folder', Payments: 'payments' } as const
+const icons = {
+  'Sign-in': 'users',
+  SMS: 'message',
+  Email: 'mail',
+  Files: 'folder',
+  Payments: 'payments',
+} as const
 
 /** What the app talks to, and the keys its builder asked the owner for. */
 export function Connections({ appId, env, canEdit, go }: SectionProps) {
@@ -27,102 +33,106 @@ export function Connections({ appId, env, canEdit, go }: SectionProps) {
 
   return (
     <>
-      <Head title="Connections" />
-      <p className="lead">Services your app talks to. Keys are encrypted and never shown to the builder.</p>
-      {data ? (
+      <Head title="Linked Services" />
+      <p className="lead">Outside services your app uses. AI never sees your secret codes; they are securely stored and hidden from access.</p>
+      {!data ? (
+        <Waiting refusal={refusal} />
+      ) : !data.built ? (
+        <Empty icon="plug" title="No linked services yet" text="App not ready yet." />
+      ) : !data.builtIn.length && !data.keys.length ? (
+        <Empty icon="plug" title="No linked services" text="Your app doesn’t use any outside services. If a feature ever needs one, it shows here." />
+      ) : (
         <>
-          <h2 className="h2" style={{ marginTop: 22 }}>
-            Built in
-          </h2>
-          {data.builtIn.length ? (
-            <div className="tiles">
-              {data.builtIn.map((c) => (
-                <button className="card" key={c.name} onClick={() => c.section && go(c.section)}>
-                  <span className="ico-tile">
-                    <Icon name={icons[c.name as keyof typeof icons] ?? 'plug'} />
-                  </span>
-                  <span>
-                    <b>{c.name}</b>
-                    <small>
-                      <Dot tone={c.ok ? 'green' : 'orange'} />
-                      {c.status}
-                    </small>
-                  </span>
-                </button>
-              ))}
-            </div>
-          ) : (
-            <p className="sub foot">Nothing yet. This fills in once your app is built.</p>
+          {data.builtIn.length > 0 && (
+            <>
+              <h2 className="h2" style={{ marginTop: 22 }}>
+                Included by BMS Lab
+              </h2>
+              <div className="tiles">
+                {data.builtIn.map((c) => (
+                  <button className="card" key={c.name} onClick={() => c.section && go(c.section)}>
+                    <span className="ico-tile">
+                      <Icon name={icons[c.name as keyof typeof icons] ?? 'plug'} />
+                    </span>
+                    <span>
+                      <b>{c.name}</b>
+                      <small>
+                        <Dot tone={c.ok ? 'green' : 'orange'} />
+                        {c.status}
+                      </small>
+                    </span>
+                  </button>
+                ))}
+              </div>
+            </>
           )}
 
-          <h2 className="h2 gap">Your keys</h2>
+          <h2 className="h2 gap">Your Service Codes</h2>
           <Problem>{action.error}</Problem>
           {data.keys.length ? (
-            <div className="tw">
-              <table className="t" data-testid="keys">
-                <thead>
-                  <tr>
-                    <th scope="col">Name</th>
-                    <th scope="col">Value</th>
-                    <th scope="col">Used by</th>
-                    <th scope="col">Added</th>
-                    <th scope="col">
-                      <span className="sr">Actions</span>
-                    </th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {data.keys.map((k) =>
-                    k.value ? (
-                      <tr key={k.name}>
-                        <td className="strong">{k.name}</td>
-                        <td className="mono mut">{k.value}</td>
-                        <td className="mut">{k.usedFor}</td>
-                        <td className="mut">{ago(k.addedAt)}</td>
-                        <td className="acts">
-                          {canEdit && (
-                            <>
-                              <button className="b bq" onClick={() => setAdding(k)}>
-                                Replace
+            <>
+              <div className="tw">
+                <table className="t" data-testid="keys">
+                  <thead>
+                    <tr>
+                      <th scope="col">Name</th>
+                      <th scope="col">Value</th>
+                      <th scope="col">Used by</th>
+                      <th scope="col">Added</th>
+                      <th scope="col">
+                        <span className="sr">Actions</span>
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {data.keys.map((k) =>
+                      k.value ? (
+                        <tr key={k.name}>
+                          <td className="strong">{k.name}</td>
+                          <td className="mono mut">{k.value}</td>
+                          <td className="mut">{k.usedFor}</td>
+                          <td className="mut">{ago(k.addedAt)}</td>
+                          <td className="acts">
+                            {canEdit && (
+                              <>
+                                <button className="b bq" onClick={() => setAdding(k)}>
+                                  Replace
+                                </button>
+                                <button className="b bq bad" disabled={action.busy} onClick={() => remove(k)}>
+                                  Remove
+                                </button>
+                              </>
+                            )}
+                          </td>
+                        </tr>
+                      ) : (
+                        <tr key={k.name}>
+                          <td className="strong">{k.name}</td>
+                          <td colSpan={3}>
+                            <span className="waiting">
+                              <Dot tone="orange" />
+                              Requested by the builder for {k.usedFor}
+                            </span>
+                          </td>
+                          <td className="acts">
+                            {canEdit && (
+                              <button className="b bp" onClick={() => setAdding(k)}>
+                                Add code
                               </button>
-                              <button className="b bq bad" disabled={action.busy} onClick={() => remove(k)}>
-                                Remove
-                              </button>
-                            </>
-                          )}
-                        </td>
-                      </tr>
-                    ) : (
-                      <tr key={k.name}>
-                        <td className="strong">{k.name}</td>
-                        <td colSpan={3}>
-                          <span className="waiting">
-                            <Dot tone="orange" />
-                            Requested by the builder for {k.usedFor}
-                          </span>
-                        </td>
-                        <td className="acts">
-                          {canEdit && (
-                            <button className="b bp" onClick={() => setAdding(k)}>
-                              Add value
-                            </button>
-                          )}
-                        </td>
-                      </tr>
-                    ),
-                  )}
-                </tbody>
-              </table>
-            </div>
+                            )}
+                          </td>
+                        </tr>
+                      ),
+                    )}
+                  </tbody>
+                </table>
+              </div>
+              <p className="sub foot">Test and Online keep separate codes. These are the {env === 'live' ? 'Online' : 'Test'} codes.</p>
+            </>
           ) : (
-            <p className="sub foot">Your app needs no keys of your own. If a feature ever does, the builder asks for it here.</p>
+            <p className="sub foot">No extra service codes needed. If a feature ever needs one, we’ll ask here.</p>
           )}
-          <p className="sub foot">
-            Test and Live keep separate keys. These are the {env === 'live' ? 'Live' : 'Test'} keys.
-          </p>
         </>
-      ) : (
-        <Waiting refusal={refusal} />
       )}
 
       {adding && (
@@ -149,12 +159,12 @@ function KeyForm(props: { path: string; slot: KeySlot; env: string; onClose: () 
     if (await action.run(() => api(props.path, { method: 'PUT', body: { value } }))) await props.onSaved()
   }
   return (
-    <Popup title={`${props.slot.name} for ${props.env === 'live' ? 'Live' : 'Test'}`} slim onClose={props.onClose}>
+    <Popup title={`${props.slot.name} for ${props.env === 'live' ? 'Online' : 'Test'}`} slim onClose={props.onClose}>
       <p className="mut" style={{ marginTop: 4 }}>
         Used for {props.slot.usedFor}.{' '}
         {props.slot.kind === 'browser'
-          ? 'This key is sent to visitors’ browsers, so restrict it to your app’s addresses where you got it.'
-          : 'It is kept encrypted and added to requests for you; the app never holds it.'}
+          ? 'Tip: Lock this code to your app’s web address inside the provider’s settings so nobody else can use it.'
+          : 'Kept secret on our servers; never exposed inside the app.'}
       </p>
       <form onSubmit={save}>
         <label className="lab">

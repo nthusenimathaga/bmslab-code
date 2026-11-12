@@ -5,15 +5,15 @@ const rulesFor = (text: string) => scanText('x.ts', text).map((f) => f.rule)
 
 describe('scanText', () => {
   it('finds provider keys', () => {
-    expect(rulesFor(`const k = 'sk_live_4eC39HqLyjWDarjtT1zdp7dc'`)).toContain('Payment or API secret key')
+    expect(rulesFor(`const k = 'sk_live_4eC39HqLyjWDarjtT1zdp7dc'`)).toContain('Payment/API code')
     expect(rulesFor(`key: "AKIAIOSFODNN7EXAMPLE"`)).toContain('AWS access key')
-    expect(rulesFor(`"sk-ant-api03-abcdefghijklmnopqrstuvwxyz"`)).toContain('Anthropic API key')
-    expect(rulesFor('ghp_abcdefghijklmnopqrstuvwxyz0123456789')).toContain('GitHub token')
+    expect(rulesFor(`"sk-ant-api03-abcdefghijklmnopqrstuvwxyz"`)).toContain('Anthropic code')
+    expect(rulesFor('ghp_abcdefghijklmnopqrstuvwxyz0123456789')).toContain('GitHub code')
     expect(rulesFor('-----BEGIN RSA PRIVATE KEY-----')).toContain('Private key')
   })
 
   it('finds a password inside a connection string', () => {
-    expect(rulesFor(`const url = 'postgres://app:hunter2hunter2@db:5432/app'`)).toContain('Password in a connection string')
+    expect(rulesFor(`const url = 'postgres://app:hunter2hunter2@db:5432/app'`)).toContain('Database password')
   })
 
   it('finds a long literal assigned to a secret-sounding name', () => {
@@ -23,7 +23,7 @@ describe('scanText', () => {
 
   it('reports the line and never the value', () => {
     const [finding] = scanText('apps/server/src/pay.ts', `// pay\nconst k = 'sk_test_4eC39HqLyjWDarjtT1zdp7dc'`)
-    expect(finding).toEqual({ file: 'apps/server/src/pay.ts', line: 2, rule: 'Payment or API secret key' })
+    expect(finding).toEqual({ file: 'apps/server/src/pay.ts', line: 2, rule: 'Payment/API code' })
   })
 
   it('leaves ordinary code alone', () => {

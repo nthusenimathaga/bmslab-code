@@ -12,12 +12,12 @@ import { Dot, Head, Tabs, Waiting } from './parts'
 const status: Record<MessageEntry['status'], { label: string; tone: 'green' | 'orange' | 'red' | 'grey' }> = {
   sent: { label: 'Sent', tone: 'green' },
   delivered: { label: 'Delivered', tone: 'green' },
-  queued: { label: 'Waiting to send', tone: 'orange' },
-  bounced: { label: 'Bounced', tone: 'red' },
-  complained: { label: 'Marked as spam', tone: 'red' },
+  queued: { label: 'Sending…', tone: 'orange' },
+  bounced: { label: 'Bad email address (Bounced)', tone: 'red' },
+  complained: { label: 'Reported as spam', tone: 'red' },
   failed: { label: 'Failed', tone: 'red' },
   refused: { label: 'Not sent', tone: 'red' },
-  dropped: { label: 'Not sent · not a tester', tone: 'grey' },
+  dropped: { label: 'Blocked (not a test contact)', tone: 'grey' },
 }
 
 /** What the app has sent by SMS and email. In Test, only the team and the testers listed here receive anything. */
@@ -51,13 +51,10 @@ export function Messages({ appId, env, canChange }: SectionProps) {
     )
   }
   const rows = data.log.filter((m) => m.channel === channel)
-  const within = data.today.sms < data.limit.sms && data.today.email < data.limit.email
 
   return (
     <>
-      <Head title="Messages" env={env}>
-        {env === 'test' && <span className="sub">Test messages only go to your team and your testers</span>}
-      </Head>
+      <Head title="Messages" env={env} />
 
       {data.stopped && (
         <p className="note note-bad" role="alert" style={{ marginTop: 14 }}>
@@ -65,33 +62,20 @@ export function Messages({ appId, env, canChange }: SectionProps) {
         </p>
       )}
 
-      <div className="facts3">
-        <div className="card">
-          <p className="sub">Texts start with</p>
-          <b>{data.smsPrefix}</b>
-          <p className="sub">South African networks show a number, not a name, so each text names your business.</p>
-        </div>
-        <div className="card">
-          <p className="sub">Emails come from</p>
-          <b style={{ fontWeight: 500 }}>{data.emailFrom}</b>
-          <p className="sub">Replies go to your business email.</p>
-        </div>
-        <div className="card">
-          <p className="sub">Sent today</p>
-          <b style={{ fontVariantNumeric: 'tabular-nums' }}>
-            {data.today.sms} SMS · {data.today.email} email
-          </b>
-          <p className="sub">
-            <Dot tone={within ? 'green' : 'red'} />
-            {within ? 'Within' : 'At'} your plan’s daily limit of {data.limit.sms} SMS and {data.limit.email} emails
-          </p>
-        </div>
+      <div className="sent-today">
+        <Allowance icon="message" label="SMSes today" used={data.today.sms} limit={data.limit.sms} />
+        <Allowance icon="mail" label="Emails today" used={data.today.email} limit={data.limit.email} />
       </div>
+      <p className="sub" style={{ marginTop: 10 }}>
+        Texts start with “{data.smsPrefix}” · Emails come from {data.emailFrom}
+      </p>
 
       {env === 'test' && (
-        <>
-          <h2 className="h2 gap">Testers</h2>
-          <p className="lead">Numbers and addresses that may receive what the test version sends. Your team always can.</p>
+        <section className="card">
+          <h2 className="h2">Who gets Test messages?</h2>
+          <p className="sub" style={{ marginTop: 4 }}>
+            Your team members and anyone added here.
+          </p>
           <div className="testers" data-testid="testers">
             {data.testers.map((t) => (
               <span className="pick" key={t}>
@@ -106,17 +90,17 @@ export function Messages({ appId, env, canChange }: SectionProps) {
             {canChange && (
               <form className="row" onSubmit={add}>
                 <label className="sr" htmlFor="tester">
-                  Add a tester
+                  Add test contact
                 </label>
                 <input id="tester" className="in" required placeholder="Phone number or email" value={contact} onChange={(e) => setContact(e.target.value)} />
                 <button className="b" disabled={action.busy}>
-                  Add tester
+                  Add test contact
                 </button>
               </form>
             )}
           </div>
           <Problem>{action.error}</Problem>
-        </>
+        </section>
       )}
 
       <Tabs
@@ -124,41 +108,67 @@ export function Messages({ appId, env, canChange }: SectionProps) {
         value={channel}
         onPick={setChannel}
         options={[
-          { id: 'sms', label: 'SMS' },
-          { id: 'email', label: 'Email' },
+          { id: 'sms', label: 'Texts' },
+          { id: 'email', label: 'Emails' },
         ]}
       />
-      <div className="tw" style={{ marginTop: 14 }}>
-        <table className="t" data-testid="messages">
-          <thead>
-            <tr>
-              <th scope="col">To</th>
-              <th scope="col">Message</th>
-              <th scope="col">Status</th>
-              <th scope="col">Sent</th>
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((m) => (
-              <tr key={m.id}>
-                <td className="strong nowrap">{m.to}</td>
-                <td className="mut cut" title={m.text}>
-                  {m.text}
-                </td>
-                <td className="mut nowrap">
-                  <Dot tone={status[m.status].tone} />
-                  <span title={m.detail ?? undefined}>
-                    {status[m.status].label}
-                    {m.status === 'refused' && m.detail && ` · ${m.detail}`}
-                  </span>
-                </td>
-                <td className="mut nowrap">{when(m.at)}</td>
+      {rows.length ? (
+        <div className="tw" style={{ marginTop: 14 }}>
+          <table className="t" data-testid="messages">
+            <thead>
+              <tr>
+                <th scope="col">To</th>
+                <th scope="col">Message</th>
+                <th scope="col">Status</th>
+                <th scope="col">Sent</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-      {!rows.length && <p className="sub foot">Nothing sent by {channel === 'sms' ? 'SMS' : 'email'} yet.</p>}
+            </thead>
+            <tbody>
+              {rows.map((m) => (
+                <tr key={m.id}>
+                  <td className="strong nowrap">{m.to}</td>
+                  <td className="mut cut" title={m.text}>
+                    {m.text}
+                  </td>
+                  <td className="mut nowrap">
+                    <Dot tone={status[m.status].tone} />
+                    <span title={m.detail ?? undefined}>
+                      {status[m.status].label}
+                      {m.status === 'refused' && m.detail && ` · ${m.detail}`}
+                    </span>
+                  </td>
+                  <td className="mut nowrap">{when(m.at)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      ) : (
+        <p className="sub foot" data-testid="messages">
+          No {channel === 'sms' ? 'texts' : 'emails'} sent yet.
+        </p>
+      )}
     </>
+  )
+}
+
+/** One kind of message: how many went out today, against what the plan allows. */
+function Allowance(props: { icon: 'message' | 'mail'; label: string; used: number; limit: number }) {
+  const full = props.used >= props.limit
+  return (
+    <div className="card">
+      <span className="ico-tile">
+        <Icon name={props.icon} />
+      </span>
+      <div>
+        <p className="sub">{props.label}</p>
+        <b>
+          {props.used} <span className="sub">of {props.limit}</span>
+        </b>
+        <span className={`track${full ? ' full' : ''}`}>
+          <span style={{ width: `${Math.min(100, (props.used / Math.max(1, props.limit)) * 100)}%` }} />
+        </span>
+      </div>
+    </div>
   )
 }

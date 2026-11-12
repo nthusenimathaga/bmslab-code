@@ -16,7 +16,7 @@ function LoadProblem({ error }: { error: unknown }) {
   return (
     <main className="center">
       <div className="start">
-        <h1>That didn’t load</h1>
+        <h1>Couldn’t load page</h1>
         <p className="mut" style={{ marginTop: 10 }} role="alert">
           {error instanceof ApiError ? error.message : 'Something went wrong. Please try again.'}
         </p>
@@ -29,5 +29,7 @@ function LoadProblem({ error }: { error: unknown }) {
 }
 
 export function getRouter() {
-  return createRouter({ routeTree, scrollRestoration: true, defaultErrorComponent: LoadProblem })
+  // A page's data is not kept once it is left, so coming back always shows what is saved now,
+  // never an older copy that pages holding it in their own state would keep showing.
+  return createRouter({ routeTree, scrollRestoration: true, defaultErrorComponent: LoadProblem, defaultGcTime: 0 })
 }

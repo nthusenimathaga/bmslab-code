@@ -129,7 +129,7 @@ export function classifyPlan(statements: PlannedStatement[], columnTypes: Column
   const classify = (s: PlannedStatement): [ChangeClass, string] => {
     const ddl = flat(s.ddl)
     if (s.hazards.includes('DELETES_DATA') || /^DROP TABLE\b/i.test(ddl) || /\bDROP COLUMN\b/i.test(ddl)) {
-      return ['destructive', 'Drops a table or column together with its data']
+      return ['destructive', 'Warning: deletes stored records']
     }
     if (/^CREATE TABLE\b/i.test(ddl)) return ['safe', 'New table']
     if (/^(CREATE|ALTER) SEQUENCE\b/i.test(ddl)) return ['safe', 'Sequence for a new column']
@@ -140,24 +140,24 @@ export function classifyPlan(statements: PlannedStatement[], columnTypes: Column
     if (index) {
       if (created.has(index[3]!)) return ['safe', 'Index on a new table']
       return index[1]
-        ? ['risky', 'A unique index fails if existing rows hold duplicates']
+        ? ['risky', 'Remove duplicate records before requiring unique values']
         : ['safe', 'Index built without blocking writes']
     }
 
     const alter = alterTable.exec(ddl)
-    if (!alter) return ['blocked', 'Not a change the platform recognises']
+    if (!alter) return ['blocked', 'Unfamiliar data change blocked for safety']
     const [, table, action] = alter as unknown as [string, string, string]
     if (created.has(table)) return ['safe', 'Part of creating a new table']
 
     // pg-schema-diff makes a column required through a temporary check constraint.
     if (/pgschemadiff_tmpnn_/.test(action) || /^ALTER COLUMN .* SET NOT NULL$/i.test(action)) {
-      return ['blocked', 'Making an existing column required fails if any row is empty there; it needs a backfill step']
+      return ['blocked', 'Fill in blank fields on old records before making this field compulsory']
     }
     if (/^ADD COLUMN\b/i.test(action)) {
       // The collation is written as "pg_catalog"."default", which is not a DEFAULT clause.
       const column = action.replace(/ COLLATE \S+/gi, '')
       return /\bNOT NULL\b/i.test(column) && !/\bDEFAULT\b/i.test(column)
-        ? ['blocked', 'A new required column needs a default, or existing rows cannot be kept']
+        ? ['blocked', 'New compulsory field needs a starting value for old records']
         : ['safe', 'New column that existing rows can take']
     }
     const retype = new RegExp(String.raw`^ALTER COLUMN ${name} SET DATA TYPE (.+?)(?: COLLATE \S+)? using `, 'i').exec(action)
@@ -169,12 +169,12 @@ export function classifyPlan(statements: PlannedStatement[], columnTypes: Column
     }
     if (/^ALTER COLUMN .* (SET DEFAULT|DROP DEFAULT|DROP NOT NULL)\b/i.test(action)) return ['safe', 'Loosens or defaults a column']
     if (/^ADD CONSTRAINT .* (UNIQUE|PRIMARY KEY) USING INDEX\b/i.test(action)) {
-      return ['risky', 'A unique constraint fails if existing rows hold duplicates']
+      return ['risky', 'Remove duplicate records before requiring unique values']
     }
     if (/^ADD CONSTRAINT .* NOT VALID$/i.test(action)) return ['risky', 'Added without checking existing rows yet']
     if (/^VALIDATE CONSTRAINT\b/i.test(action)) return ['risky', 'Checks the new constraint against existing rows']
     if (/^DROP CONSTRAINT\b/i.test(action)) return ['safe', 'Drops a constraint; no data is lost']
-    return ['blocked', 'Not a change the platform recognises']
+    return ['blocked', 'Unfamiliar data change blocked for safety']
   }
 
   return statements.map((s) => {
@@ -192,7 +192,7 @@ export function refused(plan: ClassifiedStatement[]): ClassifiedStatement[] {
 
 /** One line per statement, for a person to read. */
 export function describePlan(plan: ClassifiedStatement[]): string {
-  if (plan.length === 0) return 'No schema changes.'
+  if (plan.length === 0) return 'No data changes.'
   return plan.map((s) => `${s.class.padEnd(11)} ${flat(s.ddl).slice(0, 110)}\n            ${s.reason}`).join('\n')
 }
 

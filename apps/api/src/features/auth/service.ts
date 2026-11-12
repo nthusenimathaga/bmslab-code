@@ -26,18 +26,18 @@ type Tx = Parameters<Parameters<Db['transaction']>[0]>[0]
 async function usableInvite(db: Db | Tx, code: string, forEmail: string) {
   const [invite] = await db.select().from(schema.invites).where(eq(schema.invites.code, code.trim().toUpperCase())).limit(1)
   const bad = (why: string) => refuse(403, 'bad_invite', why)
-  if (!invite) throw bad('We don’t know that invite code. Check it and try again.')
-  if (invite.revokedAt) throw bad('That invite has been cancelled.')
-  if (invite.usedAt) throw bad('That invite has already been used.')
-  if (invite.expiresAt < new Date()) throw bad('That invite has expired. Ask for a new one.')
-  if (invite.email && invite.email !== forEmail) throw bad('That invite is for a different email address.')
+  if (!invite) throw bad('Unknown invite code. Check it and try again.')
+  if (invite.revokedAt) throw bad('Invite cancelled.')
+  if (invite.usedAt) throw bad('Invite already used.')
+  if (invite.expiresAt < new Date()) throw bad('Invite expired. Ask for a new one.')
+  if (invite.email && invite.email !== forEmail) throw bad('Invite is for another email.')
   return invite
 }
 
 /** E.164, or a refusal. */
 export function phoneNumber(input: string): string {
   const parsed = parsePhoneNumber(input)
-  if (!parsed?.isValid()) throw refuse(400, 'invalid', 'That phone number does not look right. Include the country code.')
+  if (!parsed?.isValid()) throw refuse(400, 'invalid', 'Please check this phone number.')
   return parsed.number
 }
 
@@ -91,7 +91,7 @@ export async function startSignIn(db: Db, mail: Mailer, email: string, inviteCod
     .from(schema.loginCodes)
     .where(and(eq(schema.loginCodes.email, email), gt(schema.loginCodes.createdAt, new Date(Date.now() - 15 * 60_000))))
   if (Number(recent?.count ?? 0) >= MAX_CODES_PER_15_MIN) {
-    throw refuse(429, 'too_many', 'We have sent several codes already. Wait a few minutes, then try again.')
+    throw refuse(429, 'too_many', 'Too many tries. Wait a few minutes and try again.')
   }
 
   const code = newLoginCode()
@@ -126,7 +126,7 @@ export async function verifyCode(db: Db, email: string, code: string, browser: {
     .orderBy(desc(schema.loginCodes.createdAt))
     .limit(1)
   if (!pending || pending.attempts >= MAX_ATTEMPTS) {
-    throw refuse(400, 'code_expired', 'That code no longer works. Ask for a new one.')
+    throw refuse(400, 'code_expired', 'Code expired. Tap Send new code.')
   }
   const given = Buffer.from(hashToken(`${pending.id}:${code}`))
   if (!timingSafeEqual(given, Buffer.from(pending.codeHash))) {

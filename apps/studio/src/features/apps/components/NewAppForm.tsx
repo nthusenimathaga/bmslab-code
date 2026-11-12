@@ -6,7 +6,7 @@ import { useAction } from '../../../lib/hooks'
 import { IdeaBox } from './IdeaBox'
 
 const MAX_FILE_BYTES = 10 * 1024 * 1024
-const starters = ['Bookings', 'Quotes and invoices', 'Stock tracker', 'Job cards']
+const starters = ['Collection & delivery tracker', 'Quotes & invoices', 'Stock tracker', 'Job cards (track work, drivers & parts)']
 
 /** How a new app starts: the owner describes it, or asks to be guided. `idea` is what the box starts with. */
 export function NewAppForm({ idea }: { idea?: string }) {
@@ -65,7 +65,7 @@ export function NewAppForm({ idea }: { idea?: string }) {
       <p className="mut" style={{ marginTop: 48 }}>
         Not sure what you need?{' '}
         <button className="link" onClick={guided} disabled={action.busy}>
-          Let us ask you a few questions →
+          Let us guide you through the process →
         </button>
       </p>
     </>

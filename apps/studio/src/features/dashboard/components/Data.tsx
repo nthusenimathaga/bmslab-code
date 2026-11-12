@@ -35,7 +35,7 @@ export function Data({ appId, env, canChange }: SectionProps) {
   if (!tables.data) {
     return (
       <>
-        <Head title="Data" env={env} />
+        <Head title="Database" env={env} />
         <Waiting refusal={tables.refusal} />
       </>
     )
@@ -43,15 +43,15 @@ export function Data({ appId, env, canChange }: SectionProps) {
   if (!table) {
     return (
       <>
-        <Head title="Data" env={env} />
-        <p className="quiet">This app has no tables yet.</p>
+        <Head title="Database" env={env} />
+        <p className="quiet">No data lists created yet.</p>
       </>
     )
   }
 
   return (
     <>
-      <Head title="Data" env={env} />
+      <Head title="Database" env={env} />
       <Tabs
         label="Tables"
         value={table}
@@ -83,7 +83,7 @@ export function Data({ appId, env, canChange }: SectionProps) {
         ) : (
           canChange && (
             <button className="b bp" onClick={() => setEditing('new')}>
-              Add row
+              Add record
             </button>
           )
         )}
@@ -126,7 +126,7 @@ export function Data({ appId, env, canChange }: SectionProps) {
           </div>
           <div className="row between foot">
             <p className="sub">
-              {page.total ? `${offset + 1}–${offset + page.rows.length} of ${page.total}` : search ? 'Nothing matches.' : 'No rows yet.'}
+              {page.total ? `${offset + 1}–${offset + page.rows.length} of ${page.total}` : search ? 'No matches.' : 'No records yet.'}
             </p>
             {page.total > PAGE && (
               <span className="row">
@@ -180,7 +180,7 @@ function RowForm(props: { path: string; env: string; table: string; page: DataRo
   }
 
   return (
-    <Popup title={row === null ? `Add to ${heading(props.table)}` : `Change this row of ${heading(props.table)}`} onClose={props.onClose}>
+    <Popup title={row === null ? `Add to ${heading(props.table)}` : `Edit record in ${heading(props.table)}`} onClose={props.onClose}>
       <form onSubmit={save}>
         <div className="rowform">
           {columns.map((c) => (
@@ -198,7 +198,7 @@ function RowForm(props: { path: string; env: string; table: string; page: DataRo
             Cancel
           </button>
           <button className="b bp" disabled={action.busy}>
-            {row === null ? 'Add row' : 'Save'}
+            {row === null ? 'Add record' : 'Save'}
           </button>
         </div>
       </form>

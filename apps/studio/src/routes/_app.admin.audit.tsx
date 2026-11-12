@@ -31,9 +31,9 @@ function Audit() {
     <>
       <div className="head">
         <div>
-          <h1>Audit log</h1>
+          <h1>Security Log (Audit)</h1>
           <p className="mut small" style={{ marginTop: 4 }}>
-            Every action by people and the system. Can’t be edited or deleted.
+            Permanent record of all actions. Can’t be edited or deleted.
           </p>
         </div>
         <a className="b" href={`/api/admin/audit.csv?${query(search)}`} download>

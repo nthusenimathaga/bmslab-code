@@ -60,7 +60,7 @@ export function PhoneInput(props: PhoneInputProps) {
           type="button"
           aria-haspopup="listbox"
           aria-expanded={open}
-          aria-label={`Country code: ${current.name} ${current.dial}`}
+          aria-label={`Country: ${current.name} ${current.dial}`}
           onClick={() => setOpen(!open)}
         >
           <Flag iso={current.iso} />
@@ -78,11 +78,11 @@ export function PhoneInput(props: PhoneInputProps) {
         />
       </div>
       {open && (
-        <div className="countries" role="listbox" aria-label="Country code">
+        <div className="countries" role="listbox" aria-label="Country">
           <label className="find">
             <Icon name="search" size={14} stroke={2} />
             <span className="sr">Search countries</span>
-            <input type="search" placeholder="Search country or code" value={query} onChange={(e) => setQuery(e.target.value)} autoFocus />
+            <input type="search" placeholder="Search country" value={query} onChange={(e) => setQuery(e.target.value)} autoFocus />
           </label>
           <div className="list">
             {countryGroups.map((group) => {

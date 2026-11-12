@@ -22,7 +22,7 @@ function Safety() {
   const current = flags.find((f) => f.id === picked) ?? flags[0]
   return (
     <>
-      <h1>Safety and AUP</h1>
+      <h1>Safety Alerts</h1>
       <p className="mut small" style={{ marginTop: 4, maxWidth: 640 }}>
         Flags from automatic checks and reports. Act within the HostAfrica acceptable use policy and South African law.
       </p>
@@ -32,7 +32,7 @@ function Safety() {
         </p>
       ) : (
         <div className="cols">
-          <ul className="queue" aria-label="Flags" style={{ maxWidth: 340 }}>
+          <ul className="queue" aria-label="Warnings" style={{ maxWidth: 340 }}>
             {flags.map((f) => (
               <li key={f.id}>
                 <button aria-pressed={f.id === current.id} onClick={() => setPicked(f.id)} style={{ flexDirection: 'column', alignItems: 'stretch', gap: 4 }}>
@@ -85,7 +85,7 @@ function Details({ flag }: { flag: Flag }) {
       </header>
       <div>
         <p style={{ lineHeight: 1.6 }}>{flag.reason}</p>
-        <h3 style={{ marginTop: 20 }}>Evidence</h3>
+        <h3 style={{ marginTop: 20 }}>Proof</h3>
         <ul>
           {flag.evidence.map((line) => (
             <li key={line}>{line}</li>
@@ -110,10 +110,10 @@ function Details({ flag }: { flag: Flag }) {
               Dismiss
             </button>
             <button className="b" disabled={flag.workspace === 'No workspace'} onClick={() => setAsking('proof')}>
-              Ask client for proof
+              Ask Owner for licence/proof
             </button>
             <button className="b bdf" disabled={!flag.appId || flag.offline} onClick={() => setAsking('offline')}>
-              Take app offline
+              Take offline
             </button>
           </>
         )}
@@ -121,7 +121,7 @@ function Details({ flag }: { flag: Flag }) {
 
       {asking === 'proof' && (
         <AskText
-          title="Ask the client for proof"
+          title="Ask the Owner for licence/proof"
           label="Your message"
           note="It is emailed to the workspace’s owners and shows on their Help page, where they reply."
           start={`Our checks flagged ${flag.app}: ${flag.reason}\n\nPlease reply with proof that you may do this, such as your licence or registration number, so that we can let the app carry on.`}

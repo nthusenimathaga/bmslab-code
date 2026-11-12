@@ -37,7 +37,7 @@ export function EmailStep(props: {
           onChange={(e) => props.onInviteCode(e.target.value)}
         />
         <span id="invite-help" className="sub" style={{ fontWeight: 400 }}>
-          Only needed the first time you sign in.
+          Only needed the first time.
         </span>
       </label>
       <Problem>{props.error}</Problem>
@@ -48,7 +48,7 @@ export function EmailStep(props: {
       <p className="small" style={{ color: 'var(--subtle)' }}>
         No invite?{' '}
         <button type="button" className="link" style={{ fontWeight: 400, textDecoration: 'underline' }} onClick={props.onRequestAccess}>
-          Request access
+          Ask to join
         </button>
       </p>
     </form>

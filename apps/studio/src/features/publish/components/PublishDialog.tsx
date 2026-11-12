@@ -26,12 +26,12 @@ export function PublishDialog({ appId, onClose }: { appId: string; onClose: () =
     <Popup title="Publish" slim onClose={onClose}>
       {!data ? (
         <p className="sub pub-wait" role="status">
-          {refusal ? refusal.message : 'Checking this version against Live…'}
+          {refusal ? refusal.message : 'Checking that your Online data stays safe with this version…'}
         </p>
       ) : (
         <>
           <p className="sub" style={{ marginTop: 4, fontSize: 13 }}>
-            {data.version === null ? 'Nothing to publish yet' : `Version ${data.version}`}
+            {data.version === null ? 'Build your app first' : `Version ${data.version}`}
           </p>
           {data.address && (
             <div className="pub-addr">
@@ -62,12 +62,12 @@ export function PublishDialog({ appId, onClose }: { appId: string; onClose: () =
           </ul>
           {data.first && data.canPublish && (
             <label className="pub-know">
-              <input type="checkbox" className="ck" checked={understood} onChange={(e) => setUnderstood(e.target.checked)} />I understand live data starts empty
+              <input type="checkbox" className="ck" checked={understood} onChange={(e) => setUnderstood(e.target.checked)} />I understand Online data starts empty (Test records stay in Test)
             </label>
           )}
           {data.review && data.canPublish && (
             <p className="sub" style={{ marginTop: 12, lineHeight: 1.5 }}>
-              {data.first ? 'First publish is reviewed by the BMS Lab team.' : 'This publish is reviewed by the BMS Lab team before it goes live.'}
+              {'Our team checks your app before it goes online for customers.'}
             </p>
           )}
           <Problem>{action.error}</Problem>

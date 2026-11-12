@@ -18,7 +18,7 @@ export function PhoneNotice({ me }: { me: Me }) {
         <span className="glyph">
           <Icon name="laptop" size={26} />
         </span>
-        <h1>Building works best on a computer</h1>
+        <h1>Building is easier on a computer</h1>
         <p className="mut" style={{ marginTop: 10, lineHeight: 1.6 }}>
           Open {window.location.host} on a laptop or desktop to build and change your apps.
         </p>
@@ -28,12 +28,12 @@ export function PhoneNotice({ me }: { me: Me }) {
             <p className="note note-ok">Sent to {me.user.email}.</p>
           ) : (
             <button className="b bp" disabled={action.busy} onClick={async () => (await action.run(() => api('/me/email-link', { method: 'POST' }))) && setSent(true)}>
-              Email me the link
+              Email me link
             </button>
           )}
           {apps === null && (
             <button className="b" disabled={action.busy} onClick={() => action.run(async () => setApps(await api<AppSummary[]>('/apps')))}>
-              Check on my apps
+              View my apps
             </button>
           )}
         </div>
@@ -54,9 +54,7 @@ export function PhoneNotice({ me }: { me: Me }) {
           ))}
       </div>
       <p className="foot">
-        We are building iOS and Android mobile apps.
-        <br />
-        Coming soon...
+        Phone app coming soon!
       </p>
     </div>
   )

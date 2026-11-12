@@ -94,12 +94,27 @@ export function createDashboard(deps: { db: Db; apps: AppService; runs: RunServi
     const running = await apps.running(app.id, env)
     if (!app.slug || !running) {
       throw env === 'live'
-        ? refuse(409, 'not_published', 'Nothing is published yet. Live shows your app once it has been published.')
-        : refuse(409, 'not_built', 'This fills in once the first step of your app is built.')
+        ? refuse(409, 'not_published', 'Not online yet. Publish your app to see it here.')
+        : refuse(409, 'not_built', 'App not ready yet.')
     }
     if (env === 'live') await db.insert(schema.liveReadLog).values({ appId: app.id, userId: viewer.user.id, section, target })
     return { app: { ...app, slug: app.slug }, env, ...running, database: () => apps.databaseUrl(app.id, env) }
   }
+
+  /** Everything in an app's bucket for one environment. */
+  async function listFiles(appId: string, env: Env): Promise<FileEntry[]> {
+    const bucket = await apps.bucket(appId, env)
+    const files: FileEntry[] = []
+    for (let token: string | undefined; ; ) {
+      const page = await bucket.s3.send(new ListObjectsV2Command({ Bucket: bucket.name, ContinuationToken: token }))
+      for (const o of page.Contents ?? []) files.push({ key: o.Key ?? '', size: o.Size ?? 0, at: (o.LastModified ?? new Date()).toISOString() })
+      token = page.NextContinuationToken
+      if (!token) break
+    }
+    return files
+  }
+
+  const fileBytes = async (appId: string, env: Env) => (await listFiles(appId, env)).reduce((sum, f) => sum + f.size, 0)
 
   const exportKey = (appId: string, id: string) => `exports/${appId}/${id}.zip`
   const exportState = (row: typeof schema.exports.$inferSelect): ExportState => ({
@@ -157,34 +172,41 @@ export function createDashboard(deps: { db: Db; apps: AppService; runs: RunServi
       const at = await open(viewer, appId, env, 'overview')
       const metrics = at.manifest?.metrics
       // The app's own figures are its builder's SQL, so they run as the role that can only read.
-      const [figures, points] = await withDatabase(await apps.databaseUrl(at.app.id, env, true), async (database) => {
+      const [figures, points, users, recordBytes] = await withDatabase(await apps.databaseUrl(at.app.id, env, true), async (database) => {
         const values = []
         for (const kpi of metrics?.kpis ?? []) values.push({ label: kpi.label, format: kpi.format, value: await figure(database, kpi.sql) })
-        return [values, metrics?.series ? await series(database, metrics.series.sql) : null] as const
+        return [
+          values,
+          metrics?.series ? await series(database, metrics.series.sql) : null,
+          await figure(database, 'select count(*) from auth_users'),
+          await figure(database, 'select pg_database_size(current_database())'),
+        ] as const
       })
       const [version] = await db
-        .select({ checks: schema.versions.checks })
+        .select({ createdAt: schema.versions.createdAt })
         .from(schema.versions)
         .where(and(eq(schema.versions.appId, at.app.id), eq(schema.versions.n, at.version)))
         .limit(1)
       const state = await apps.state(at.app.id, env)
       const paused = env === 'live' && Boolean(at.app.pausedAt)
+      const host = new URL(env === 'live' ? await apps.primaryUrl(at.app) : apps.previewUrl(at.app.slug)).host
       return {
-        visits: await logs.visits(config.PLATFORM_NAMESPACE, new URL(env === 'live' ? await apps.primaryUrl(at.app) : apps.previewUrl(at.app.slug)).host),
-        errors: await logs.errors(at.app.id, env),
+        visits: await logs.visits(config.PLATFORM_NAMESPACE, host),
+        visitors: await logs.visitors(config.PLATFORM_NAMESPACE, host),
+        users,
+        spaceBytes: (recordBytes ?? 0) + (await fileBytes(at.app.id, env)),
+        // A Live app nobody has opened for a while sleeps, and wakes on the next visit: to the owner that is still open.
+        status: paused
+          ? { text: 'Paused (resume it in Settings)', ok: false }
+          : state === 'running' || (env === 'live' && state === 'stopped')
+            ? { text: 'Online & open', ok: true }
+            : state === 'starting'
+              ? { text: 'Starting up…', ok: true }
+              : { text: 'Not running', ok: false },
+        changedAt: version?.createdAt.toISOString() ?? null,
         figures,
         series: metrics?.series && points ? { label: metrics.series.label, points } : null,
         activity: await logs.activity(at.app.id, env),
-        health: [
-          ...(version ? [{ label: 'Automatic checks', value: `${version.checks} passed`, ok: true }] : []),
-          { label: 'Version', value: String(at.version), ok: true },
-          // A Live app nobody has called for a while is put to sleep, and wakes on the next call.
-          {
-            label: env === 'live' ? 'Live app' : 'Test app',
-            value: paused ? 'Paused' : state === 'running' ? 'Running' : state === 'starting' ? 'Starting' : env === 'live' ? 'Asleep · wakes on the next visit' : 'Stopped',
-            ok: state === 'running' || (env === 'live' && !paused && state === 'stopped'),
-          },
-        ],
       }
     },
 
@@ -242,14 +264,7 @@ export function createDashboard(deps: { db: Db; apps: AppService; runs: RunServi
 
     async files(viewer: Member, appId: string, env: Env): Promise<Files> {
       const at = await open(viewer, appId, env, 'files')
-      const bucket = await apps.bucket(at.app.id, env)
-      const files: FileEntry[] = []
-      for (let token: string | undefined; ; ) {
-        const page = await bucket.s3.send(new ListObjectsV2Command({ Bucket: bucket.name, ContinuationToken: token }))
-        for (const o of page.Contents ?? []) files.push({ key: o.Key ?? '', size: o.Size ?? 0, at: (o.LastModified ?? new Date()).toISOString() })
-        token = page.NextContinuationToken
-        if (!token) break
-      }
+      const files = await listFiles(at.app.id, env)
       files.sort((a, b) => b.at.localeCompare(a.at))
       return { files, usedBytes: files.reduce((sum, f) => sum + f.size, 0), quotaBytes: BUCKET_BYTES }
     },
@@ -334,6 +349,7 @@ export function createDashboard(deps: { db: Db; apps: AppService; runs: RunServi
         .orderBy(desc(schema.payments.createdAt))
         .limit(50)
       return {
+        built: Boolean(manifest),
         used: Boolean(manifest?.capabilities.includes('payments')),
         providers: providers.map((name) => ({ name, available: name === 'PayFast', connected: name === 'PayFast' && Boolean(keys[env]) })),
         keys,
@@ -348,12 +364,12 @@ export function createDashboard(deps: { db: Db; apps: AppService; runs: RunServi
      */
     async savePaymentKeys(viewer: Member, appId: string, env: Env, keys: PayfastKeys) {
       const app = await findApp(db, viewer, appId)
-      if (!app.slug) throw refuse(409, 'not_built', 'Keys can be added once the first step of your app is built.')
+      if (!app.slug) throw refuse(409, 'not_built', 'App not ready yet.')
       const accepted = config.PAYFAST_ONLINE
         ? await payfastApi(keys, env === 'test')
             .ping()
             .catch(() => {
-              throw refuse(503, 'provider_unreachable', 'We could not reach PayFast to check those keys. Try again in a minute.')
+              throw refuse(503, 'provider_unreachable', 'Couldn’t reach PayFast right now. Please try again.')
             })
         : payfastKeysLookRight(keys)
       if (!accepted) {
@@ -379,12 +395,13 @@ export function createDashboard(deps: { db: Db; apps: AppService; runs: RunServi
         keys.push({ ...slot, value: stored && `•••• ${stored.value.length >= 8 ? stored.value.slice(-4) : ''}`.trim(), addedAt: stored?.updatedAt.toISOString() ?? null })
       }
       return {
+        built: Boolean(manifest),
         builtIn: [
           ...(uses('auth') ? [{ name: 'Sign-in', status: signIn.length ? `Active · ${signIn.join(', ')}` : 'No way to sign in is on', ok: signIn.length > 0, section: 'users' as const }] : []),
           ...(uses('sms') ? [{ name: 'SMS', status: 'Active', ok: true, section: 'messages' as const }] : []),
           ...(uses('email') ? [{ name: 'Email', status: 'Active', ok: true, section: 'messages' as const }] : []),
           ...(uses('storage') ? [{ name: 'Files', status: 'Active', ok: true, section: 'files' as const }] : []),
-          ...(uses('payments') ? [{ name: 'Payments', ...((await apps.paymentKeys(app.id, env, PAYFAST)) ? { status: 'PayFast connected', ok: true } : { status: 'Not connected', ok: false }), section: 'payments' as const }] : []),
+          ...(uses('payments') ? [{ name: 'Payments', ...((await apps.paymentKeys(app.id, env, PAYFAST)) ? { status: 'PayFast linked', ok: true } : { status: 'Not linked', ok: false }), section: 'payments' as const }] : []),
         ],
         keys,
       }
@@ -394,7 +411,7 @@ export function createDashboard(deps: { db: Db; apps: AppService; runs: RunServi
     async setKey(viewer: Member, appId: string, env: Env, name: string, value: string | null) {
       const app = await findApp(db, viewer, appId)
       const manifest = ((await apps.running(app.id, 'test')) ?? (await apps.running(app.id, 'live')))?.manifest
-      if (!manifest?.keySlots.some((slot) => slot.name === name)) throw refuse(404, 'not_found', 'This app has no key by that name.')
+      if (!manifest?.keySlots.some((slot) => slot.name === name)) throw refuse(404, 'not_found', 'This app has no service code by that name.')
       await apps.setOwnerKey(app.id, env, name, value)
       // The first build may have been waiting for this key.
       if (env === 'test' && value !== null) await deps.runs.keysAdded(app.id).catch((err: unknown) => deps.log.error(err))
@@ -403,7 +420,7 @@ export function createDashboard(deps: { db: Db; apps: AppService; runs: RunServi
     async logs(viewer: Member, appId: string, env: Env, options: { type?: LogType; search?: string; limit: number }): Promise<LogEntry[]> {
       const at = await open(viewer, appId, env, 'logs')
       const entries = await logs.entries(at.app.id, env, options)
-      if (!entries) throw refuse(503, 'logs_unavailable', 'The logs can’t be read right now. Try again in a minute.')
+      if (!entries) throw refuse(503, 'logs_unavailable', 'Activity history can’t be read right now. Try again in a minute.')
       return entries
     },
 
@@ -432,7 +449,7 @@ export function createDashboard(deps: { db: Db; apps: AppService; runs: RunServi
 
     async setPaused(viewer: Member, appId: string, paused: boolean) {
       const app = await findApp(db, viewer, appId)
-      if (!app.slug) throw refuse(409, 'not_built', 'There is nothing to pause yet.')
+      if (!app.slug) throw refuse(409, 'not_built', 'App not ready yet.')
       await apps.setPaused(app.id, paused)
     },
 

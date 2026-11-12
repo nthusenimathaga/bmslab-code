@@ -33,10 +33,10 @@ function SecondFactor() {
   }
 
   return (
-    <main className="page">
+    <main className="page scroll">
       <div className="center">
         <form className="factor" onSubmit={enter}>
-          <h1>{setup ? 'Set up your second factor' : 'Enter your code'}</h1>
+          <h1>{setup ? 'Set up 2-Step Login' : 'Enter 6-digit code'}</h1>
           {setup ? (
             <>
               <p className="mut" style={{ lineHeight: 1.6 }}>
@@ -47,7 +47,7 @@ function SecondFactor() {
             </>
           ) : (
             <p className="mut" style={{ lineHeight: 1.6 }}>
-              Open your authenticator app and type the six digits it shows for BMS Lab.
+              Open your authenticator app and enter the 6-digit code for BMS Lab.
             </p>
           )}
           <label className="lab">
@@ -59,7 +59,7 @@ function SecondFactor() {
             Open the admin console
           </button>
           <p className="sub">
-            <Link to="/">Back to the studio</Link>
+            <Link to="/">Back to workspace</Link>
           </p>
         </form>
       </div>

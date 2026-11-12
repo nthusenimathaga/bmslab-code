@@ -51,16 +51,16 @@ export function BuildsTable({ builds }: { builds: BuildRow[] }) {
 function Overview() {
   const o = Route.useLoaderData()
   const kpis = [
-    ['Live apps', o.liveApps, `+${o.liveThisWeek} this week`],
+    ['Online apps', o.liveApps, `+${o.liveThisWeek} this week`],
     ['Builds running', o.buildsRunning, `${o.buildsQueued} queued`],
-    ['Awaiting review', o.reviewsWaiting, o.oldestReview ? `Oldest ${ago(o.oldestReview).replace(' ago', '')}` : 'Nothing waiting'],
+    ['Waiting for check', o.reviewsWaiting, o.oldestReview ? `Oldest ${ago(o.oldestReview).replace(' ago', '')}` : 'Nothing waiting'],
     ['Credits today', credits(o.creditsToday), `${o.workspacesToday} ${o.workspacesToday === 1 ? 'workspace' : 'workspaces'}`],
   ] as const
   const limits = [
-    ['Email this hour', `${o.emailThisHour} / ${o.emailCap}`],
-    ['Bounce rate', percent(o.bounceRate)],
-    ['Complaint rate', percent(o.complaintRate, 2)],
-    ['Audit log exported', o.auditExported ?? 'Not yet'],
+    ['Emails this hour', `${o.emailThisHour} / ${o.emailCap}`],
+    ['Bad email % (Bounce)', percent(o.bounceRate)],
+    ['Spam report %', percent(o.complaintRate, 2)],
+    ['Security log exported', o.auditExported ?? 'Not yet'],
   ] as const
   return (
     <>
@@ -89,7 +89,7 @@ function Overview() {
               <table className="t" style={{ minWidth: 460 }}>
                 <thead>
                   <tr>
-                    <th scope="col">Node</th>
+                    <th scope="col">Server</th>
                     <th scope="col">CPU</th>
                     <th scope="col">Memory</th>
                     <th scope="col">Status</th>
@@ -109,7 +109,7 @@ function Overview() {
                       </td>
                       <td className="mut" style={{ whiteSpace: 'nowrap' }}>
                         <span className={`dot ${!n.ready ? 'red' : (n.cpu ?? 0) >= 0.75 ? 'orange' : 'green'}`} />
-                        {!n.ready ? 'Not ready' : (n.cpu ?? 0) >= 0.75 ? 'Busy' : 'Healthy'}
+                        {!n.ready ? 'Starting…' : (n.cpu ?? 0) >= 0.75 ? 'Busy' : 'Healthy'}
                       </td>
                     </tr>
                   ))}
@@ -117,13 +117,13 @@ function Overview() {
               </table>
             </div>
           ) : (
-            <p className="mut small">Nothing has been measured yet. Figures appear a few minutes after the cluster starts.</p>
+            <p className="mut small">Nothing has been measured yet. Stats show a few minutes after servers start.</p>
           )}
         </section>
 
         <section style={{ flex: '1 1 260px' }}>
           <h2 className="h2" style={{ marginBottom: 10 }}>
-            Limits and records
+            Platform limits & records
           </h2>
           <dl className="facts">
             {limits.map(([label, value]) => (

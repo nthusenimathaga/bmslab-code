@@ -38,9 +38,9 @@ export function SignInForm({ invite }: { invite?: string }) {
 
   const requestAccess = async () => {
     setNotice(null)
-    if (!email.trim()) return action.setError('Type your email address first, then request access.')
+    if (!email.trim()) return action.setError('Type your email address first, then ask to join.')
     const ok = await action.run(() => api('/auth/waitlist', { body: { email } }))
-    if (ok) setNotice('Thanks. You are on the list, and we will email you when there is a place.')
+    if (ok) setNotice('You’re on the waiting list! We’ll email you when a spot opens.')
   }
 
   return sentTo === null ? (

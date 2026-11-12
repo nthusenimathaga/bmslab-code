@@ -8,7 +8,7 @@ export function NotificationsSection({ loaded, run }: { loaded: Notification[]; 
   return (
     <section className="card" aria-labelledby="tell">
       <h2 className="h2" id="tell">
-        Tell me when
+        Alert me when
       </h2>
       <table className="t plain" style={{ marginTop: 8 }}>
         <thead>

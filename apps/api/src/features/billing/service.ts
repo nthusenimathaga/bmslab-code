@@ -37,7 +37,7 @@ export async function buildingPaused(db: Pick<Db, 'select'>, workspaceId: string
 /** Refuse to start building while the plan is unpaid past its grace period. */
 export async function requireBuilding(db: Pick<Db, 'select'>, workspaceId: string) {
   if (await buildingPaused(db, workspaceId)) {
-    throw refuse(402, 'billing_paused', 'Building is paused because this month’s plan has not been paid. Pay it on the Billing page to carry on. Your published apps keep running.')
+    throw refuse(402, 'billing_paused', 'Building paused until this month’s package is paid. Pay it on the Billing page. Your online apps keep running.')
   }
 }
 
@@ -90,7 +90,7 @@ export function createBilling(deps: { db: Db; config: BillingConfig & { STUDIO_U
   async function pay(invoice: InvoiceRow): Promise<Paid> {
     const charged = await chargeCard(invoice)
     if (charged.ok) return { paid: true }
-    if (charged.reason !== null) throw refuse(402, 'card_declined', 'Your card was not charged. Check the card with your bank, or change it, and try again.')
+    if (charged.reason !== null) throw refuse(402, 'card_declined', 'Card declined. Check with your bank or try another card.')
     return { paid: false, redirect: `${config.STUDIO_URL}/api/billing/pay/${invoice.id}` }
   }
 
@@ -158,7 +158,7 @@ export function createBilling(deps: { db: Db; config: BillingConfig & { STUDIO_U
     /** Buy one of the credit packs. */
     async topUp(viewer: Member, credits: number): Promise<Paid> {
       const pack = topUpPacks.find((p) => p.credits === credits)
-      if (!pack) throw refuse(400, 'invalid', 'Choose one of the credit packs.')
+      if (!pack) throw refuse(400, 'invalid', 'Pick a credit bundle.')
       return this.charge(viewer, { kind: 'topup', description: `${pack.credits.toLocaleString('en-US')} credit top-up`, amountCents: pack.priceCents, credits: pack.credits })
     },
 
@@ -220,8 +220,8 @@ export function createBilling(deps: { db: Db; config: BillingConfig & { STUDIO_U
       if ((await billingRow(workspaceId))?.lowCreditsTold === month) return
       await setBilling(workspaceId, { lowCreditsTold: month })
       await notify.tell(workspaceId, 'credits', {
-        subject: `You have ${left} credits left`,
-        text: `Your workspace has ${left} credits left this month. Your allowance of ${plan.monthlyCredits} arrives again on ${nextReset(now)}; you can top up before then, and top-up credits never expire.`,
+        subject: `Low balance: ${left} credits left`,
+        text: `Your workspace has ${left} credits left this month. Your ${plan.monthlyCredits} monthly credits arrive again on ${nextReset(now)}; you can top up before then, and top-up credits never expire.`,
         path: '/billing',
       })
     },
@@ -249,8 +249,8 @@ export function createBilling(deps: { db: Db; config: BillingConfig & { STUDIO_U
         if ((await chargeCard(invoice)).ok) continue
         await setBilling(workspace.id, { failedAt: now, remindedAt: now })
         await notify.tell(workspace.id, 'attention', {
-          subject: 'This month’s plan could not be charged',
-          text: `We could not charge your card for ${invoice.description}. Pay it on the Billing page within ${GRACE_DAYS} days to keep building. Your published apps keep running either way.`,
+          subject: 'Monthly payment failed',
+          text: `We could not charge your card for ${invoice.description}. Pay it on the Billing page within ${GRACE_DAYS} days to keep building. Your online apps keep running either way.`,
           path: '/billing',
         })
       }
@@ -267,10 +267,10 @@ export function createBilling(deps: { db: Db; config: BillingConfig & { STUDIO_U
         await setBilling(row.workspaceId, { remindedAt: now })
         const paused = now.getTime() > pausesAt
         await notify.tell(row.workspaceId, 'attention', {
-          subject: paused ? 'Building is paused until your plan is paid' : 'Your plan is still unpaid',
+          subject: paused ? 'Building paused until your package is paid' : 'Your monthly package is still unpaid',
           text: paused
-            ? 'This month’s plan has not been paid, so building is paused. Pay it on the Billing page to carry on. Your published apps keep running.'
-            : `This month’s plan has not been paid. Building pauses on ${new Date(pausesAt).toLocaleDateString('en-ZA', { day: 'numeric', month: 'long', timeZone: 'Africa/Johannesburg' })} unless it is paid before then.`,
+            ? 'This month’s package has not been paid, so building is paused. Pay it on the Billing page. Your online apps keep running.'
+            : `This month’s package has not been paid. Building pauses on ${new Date(pausesAt).toLocaleDateString('en-ZA', { day: 'numeric', month: 'long', timeZone: 'Africa/Johannesburg' })} unless it is paid before then.`,
           path: '/billing',
         })
       }

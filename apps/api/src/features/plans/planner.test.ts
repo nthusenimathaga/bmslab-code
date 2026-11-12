@@ -58,7 +58,7 @@ describe('buildPlan', () => {
       ['SMS reminders', 40],
       ['Change or cancel', 40],
       ['Owner dashboard', 55],
-      ['Checks', 30],
+      ['Safety checks', 30],
     ])
     expect(sizeFactor(salon())).toBe(1)
     expect(plan.filter((s) => s.fixed).map((s) => s.key)).toEqual(['sign-in', 'checks'])
@@ -78,7 +78,7 @@ describe('buildPlan', () => {
       // Payments are already covered by the deposit step; the receipt email is not covered by any.
       ['Email', 'email', 25],
       ['Owner dashboard', 'owner-dashboard', 55],
-      ['Checks', 'checks', 30],
+      ['Safety checks', 'checks', 30],
     ])
     expect(plan.find((s) => s.key === 'booking-page')?.needs).toEqual(['services-prices'])
     expect(plan.find((s) => s.key === 'deposits')?.needs).toEqual(['booking-page'])
@@ -119,7 +119,7 @@ describe('removing and restoring steps', () => {
   })
 
   it('never removes sign-in or checks', () => {
-    expect(toggleProblem(steps(), 'checks', true)).toMatch(/stays in the plan/)
+    expect(toggleProblem(steps(), 'checks', true)).toMatch(/stays in the build steps/)
   })
 
   it('restores a step only after what it needs', () => {

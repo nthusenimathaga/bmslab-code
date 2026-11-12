@@ -66,7 +66,7 @@ function Build() {
         <div className="row wrap">
           {build.workspaceId && (
             <button className="b" onClick={() => setWriting(true)}>
-              Message client
+              Message Owner
             </button>
           )}
           <button className="b" disabled={action.busy || !build.canOpenTest} title={build.canOpenTest ? undefined : 'Only for a build that failed, or while the owner’s permission on a help request lasts'} onClick={openTest}>
@@ -76,7 +76,7 @@ function Build() {
             Cancel build
           </button>
           <button className="b bp" disabled={action.busy || !build.canRetry} onClick={retry}>
-            Retry step
+            Retry build step
           </button>
         </div>
       </div>
@@ -84,7 +84,7 @@ function Build() {
 
       <div className="cols">
         <section style={{ flex: '1 1 260px', maxWidth: 340 }}>
-          <h2 className="h2">Steps</h2>
+          <h2 className="h2">Build steps</h2>
           {build.steps.length ? (
             <ol className="bsteps">
               {build.steps.map((s, i) => (
@@ -117,7 +117,7 @@ function Build() {
           </pre>
           {build.summary && (
             <p className="small" style={{ marginTop: 14, lineHeight: 1.6 }}>
-              <b style={{ fontWeight: 500 }}>Builder’s summary:</b> <span className="mut">{build.summary}</span>
+              <b style={{ fontWeight: 500 }}>Summary:</b> <span className="mut">{build.summary}</span>
             </p>
           )}
         </section>

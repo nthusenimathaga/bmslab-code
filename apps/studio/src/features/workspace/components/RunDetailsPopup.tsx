@@ -15,7 +15,7 @@ export function RunDetailsPopup(props: { appId: string; runId: string; onClose: 
   }, [props.appId, props.runId])
 
   return (
-    <Popup title={run?.title ?? 'Checks'} onClose={props.onClose}>
+    <Popup title={run?.title ?? 'Safety Checks'} onClose={props.onClose}>
       {run?.summary && (
         <p className="mut" style={{ marginTop: 6, lineHeight: 1.55 }}>
           {run.summary}
@@ -23,7 +23,7 @@ export function RunDetailsPopup(props: { appId: string; runId: string; onClose: 
       )}
       {!run && !error && (
         <p className="mut" style={{ marginTop: 12 }}>
-          Loading the checks…
+          Loading safety checks…
         </p>
       )}
       {run && (

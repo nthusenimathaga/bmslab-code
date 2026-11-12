@@ -17,4 +17,11 @@ export default tseslint.config(
   js.configs.recommended,
   ...tseslint.configs.recommended,
   { languageOptions: { parserOptions: { tsconfigRootDir: import.meta.dirname } } },
+  // The website's one script runs in the browser.
+  {
+    files: ['apps/site/**/*.js'],
+    languageOptions: {
+      globals: { document: 'readonly', window: 'readonly', matchMedia: 'readonly', IntersectionObserver: 'readonly', fetch: 'readonly' },
+    },
+  },
 )

@@ -18,7 +18,7 @@ export function DevicesSection({
     <section className="card" aria-labelledby="devices">
       <div className="row wrap">
         <h2 className="h2" id="devices">
-          Signed in on
+          Signed-in devices
         </h2>
         <button
           className="b bq b-sm danger"
@@ -36,7 +36,7 @@ export function DevicesSection({
               <b>{d.browser}</b>
               {d.current && <span className="sub">This device</span>}
             </span>
-            <span className="sub">{d.current ? 'Now' : ago(d.lastSeenAt)}</span>
+            <span className="sub">{d.current ? 'Active now' : ago(d.lastSeenAt)}</span>
           </li>
         ))}
       </ul>

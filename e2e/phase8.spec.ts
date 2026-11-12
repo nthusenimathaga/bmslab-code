@@ -52,7 +52,7 @@ const asRole = (role: string, statement: string) => {
 }
 
 async function firstSetup(page: Page) {
-  await page.getByLabel('What you do').selectOption('Hair and beauty')
+  await page.getByLabel('What you do').fill('Hair salon & barber')
   await page.getByLabel('Town or city').fill('Soshanguve')
   await page.getByLabel('Business phone').fill('82 555 0142')
   await page.getByRole('checkbox').check()
@@ -205,7 +205,7 @@ test('the salon cannot be published without its privacy notice, and then waits f
 
   // Now it can be published. It is a first publish, so a person looks first.
   const ready = await getJson<{ canPublish: boolean; checks: Check[] }>(owner, `/apps/${appId}/publish`)
-  expect(ready.checks.find((c) => c.id === 'privacy')).toMatchObject({ state: 'pass', text: 'Privacy notice in place' })
+  expect(ready.checks.find((c) => c.id === 'privacy')).toMatchObject({ state: 'pass', text: 'Privacy notice saved' })
   expect(ready.canPublish).toBe(true)
   const published = await owner.request.post(`/api/apps/${appId}/publish`, { headers: origin(owner), data: { understood: true } })
   expect(await published.json()).toMatchObject({ status: 'review', version: 1 })
@@ -218,8 +218,8 @@ test('the operator reviews the app, and it goes live', async ({ request }) => {
   await operator.getByRole('navigation', { name: 'Admin' }).getByRole('link', { name: /Review/ }).click()
   await operator.getByRole('list', { name: 'Queue' }).getByRole('button', { name: /Naledi Bookings/ }).click()
   const details = operator.getByRole('region', { name: 'Details' })
-  await expect(details).toContainText(`${OWN_HOST} · version 1 · First publish`)
-  await expect(details).toContainText('Privacy notice in place')
+  await expect(details).toContainText(`${OWN_HOST} · version 1 · First time online`)
+  await expect(details).toContainText('Privacy notice saved')
   for (const tick of ['Legal in South Africa', 'Messaging has consent', 'Business details shown', 'Matches approved plan']) await details.getByRole('checkbox', { name: tick }).check()
   await details.getByRole('button', { name: 'Approve' }).click()
   await expect(operator.getByRole('list', { name: 'Queue' }).getByRole('button', { name: /Naledi Bookings/ })).toHaveCount(0)
@@ -236,8 +236,8 @@ test('a member of the public reports a problem, and the operator takes the app o
   const visitor = await newPage(browser)
   await visitor.goto(`https://nobody-${tail}.apps.localhost/`)
   await expect(visitor.getByRole('heading', { name: 'Nothing here yet' })).toBeVisible()
-  await visitor.getByRole('link', { name: 'Report a problem' }).click()
-  await expect(visitor.getByRole('heading', { name: 'Report a problem' })).toBeVisible()
+  await visitor.getByRole('link', { name: 'Report an App' }).click()
+  await expect(visitor.getByRole('heading', { name: 'Report an App' })).toBeVisible()
   await expect(visitor.getByLabel('Address of the app')).toHaveValue(`nobody-${tail}.apps.localhost`)
   // They report the salon instead.
   await visitor.getByLabel('Address of the app').fill(LIVE_URL)
@@ -251,13 +251,13 @@ test('a member of the public reports a problem, and the operator takes the app o
   await operator.goto('/admin/safety')
   await operator.getByRole('list', { name: 'Flags' }).getByRole('button', { name: /Naledi Bookings/ }).click()
   const flag = operator.getByRole('region', { name: 'Flag' })
-  await expect(flag).toContainText(`${BUSINESS} · Report from the public · Low`)
+  await expect(flag).toContainText(`${BUSINESS} · User report · Low`)
   await expect(flag).toContainText(`Address: ${OWN_HOST}`)
   await expect(flag).toContainText('They wrote: This site keeps sending me reminders for a booking I never made.')
   await expect(flag).toContainText('Contact: thabo@example.co.za')
 
   // Take the app offline, with the reason.
-  await flag.getByRole('button', { name: 'Take app offline' }).click()
+  await flag.getByRole('button', { name: 'Take offline' }).click()
   const ask = operator.getByRole('dialog', { name: /Take Naledi Bookings offline/ })
   await ask.getByLabel('Reason').fill('Reminders are going to people who never booked.')
   await ask.getByRole('button', { name: 'Take offline' }).click()
@@ -267,7 +267,7 @@ test('a member of the public reports a problem, and the operator takes the app o
   const gone = await request.get(LIVE_URL)
   expect(gone.status()).toBe(503)
   const html = await gone.text()
-  expect(html).toContain('This app is unavailable')
+  expect(html).toContain('App Unavailable')
   expect(html).not.toContain('Naledi')
   expect(html).not.toContain('082 555 0142')
   // The app sends nothing, and its owner is told why, by email and on the dashboard.
@@ -295,7 +295,7 @@ test('the operator adjusts credits, and a suspended workspace cannot publish', a
   const side = operator.getByRole('complementary', { name: 'Workspace' })
   await expect(side.getByRole('heading', { name: BUSINESS })).toBeVisible()
   await expect(side).toContainText(`Naledi Dlamini · ${OWNER}`)
-  await expect(side).toContainText('Naledi Bookings (live)')
+  await expect(side).toContainText('Naledi Bookings (online)')
   await expect(side).toContainText('Sipho Mokoena')
   await expect(side.getByTestId('credits-left')).toHaveText(credits.toLocaleString('en-US'))
 
@@ -309,10 +309,10 @@ test('the operator adjusts credits, and a suspended workspace cannot publish', a
   expect(ledger.entries[0]).toMatchObject({ kind: 'adjustment', amount: 500, reason: 'goodwill, failed build' })
 
   // Suspend: nothing is built or published until it is lifted, and the owner is shown why.
-  await side.getByRole('button', { name: 'Suspend' }).click()
+  await side.getByRole('button', { name: 'Freeze workspace' }).click()
   const ask = operator.getByRole('dialog', { name: new RegExp(`Suspend ${BUSINESS}`) })
   await ask.getByLabel('Reason').fill('Waiting for proof of a licence.')
-  await ask.getByRole('button', { name: 'Suspend' }).click()
+  await ask.getByRole('button', { name: 'Freeze workspace' }).click()
   await expect(side.getByTestId('suspended')).toContainText('Waiting for proof of a licence.')
   expect((await getJson<{ suspended: string | null }>(owner, '/me')).suspended).toBe('Waiting for proof of a licence.')
   const held = await getJson<{ canPublish: boolean; checks: Check[] }>(owner, `/apps/${appId}/publish`)
@@ -322,7 +322,7 @@ test('the operator adjusts credits, and a suspended workspace cannot publish', a
   // The published app stays up.
   expect((await owner.request.get(LIVE_URL)).status()).toBe(200)
 
-  await side.getByRole('button', { name: 'Lift suspension' }).click()
+  await side.getByRole('button', { name: 'Unfreeze' }).click()
   await expect(side.getByTestId('suspended')).toHaveCount(0)
   expect((await getJson<{ suspended: string | null }>(owner, '/me')).suspended).toBeNull()
 })

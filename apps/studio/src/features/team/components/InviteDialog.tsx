@@ -27,8 +27,8 @@ export function InviteDialog(props: { dialog: RefObject<HTMLDialogElement | null
   }
 
   return (
-    <dialog className="pop" ref={props.dialog} aria-labelledby="invite-title" onClose={() => action.setError(null)}>
-      <h2 id="invite-title">Invite someone to your team</h2>
+    <dialog className="pop invite" ref={props.dialog} aria-labelledby="invite-title" onClose={() => action.setError(null)}>
+      <h2 id="invite-title">Invite team member</h2>
       <p className="mut" style={{ marginTop: 4 }}>
         We’ll email them an invite code. They join when they sign in with it.
       </p>
@@ -37,7 +37,7 @@ export function InviteDialog(props: { dialog: RefObject<HTMLDialogElement | null
           Email
           <input className="in" type="email" required autoFocus placeholder="name@business.co.za" value={email} onChange={(e) => setEmail(e.target.value)} />
         </label>
-        <div className="lab">
+        <div className="lab side-cards">
           <span id="invite-role">What they can do</span>
           <OptionCards
             options={roleOrder.map((r) => ({ label: roleNames[r], description: roleNotes[r] }))}

@@ -40,11 +40,11 @@ export function FailedCard({ m, on }: { m: Of<'failed'>; on: ChatActions }) {
       </div>
       {asked && (
         <p className="sub" role="status">
-          Sent to the BMS Lab team with this build attached. We’ll reply on your Help page and by email.
+          Sent to the BMS Lab team! We’ll reply under Help and by email.
         </p>
       )}
       {help.error && <p className="sub">{help.error}</p>}
-      <p className="sub">No credits were used for the failed attempts.</p>
+      <p className="sub">No credits were used for this failed try.</p>
       {details && <RunDetailsPopup appId={on.appId} runId={m.runId} onClose={() => setDetails(false)} />}
     </div>
   )

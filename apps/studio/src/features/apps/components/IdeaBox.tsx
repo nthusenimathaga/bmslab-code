@@ -23,7 +23,7 @@ export function IdeaBox(props: {
         rows={3}
         maxLength={2000}
         autoFocus
-        placeholder="A booking app for my hair salon where clients pay a deposit"
+        placeholder="A collection pickup app for my logistics company where clients book and track drivers"
         value={props.text}
         onChange={(e) => props.onText(e.target.value)}
         onKeyDown={(e) => {

@@ -8,7 +8,7 @@ import { ago, rand } from '../../../lib/format'
 import { useAction } from '../../../lib/hooks'
 import type { SectionProps } from '../sections'
 import { useLoad } from '../useLoad'
-import { Dot, Head, Waiting } from './parts'
+import { Dot, Empty, Head, Waiting } from './parts'
 
 /**
  * The addresses the app is served at: its own, any domain the owner connected or bought, and
@@ -35,18 +35,20 @@ export function Domain({ appId }: SectionProps) {
 
   return (
     <>
-      <Head title="Domain">
+      <Head title="Web Address">
         {data?.canBuy && data.addresses.length > 0 && (
           <button className="b" onClick={() => setBuying(true)}>
-            Buy a domain
+            Buy a web address
           </button>
         )}
       </Head>
-      <p className="lead">Where customers find your live app. Secure (https) certificates are set up for you.</p>
+      <p className="lead">
+        Where customers find your online app. Your app is secured through <Https /> by default.
+      </p>
       {!data ? (
         <Waiting refusal={refusal} />
       ) : !data.addresses.length ? (
-        <p className="quiet">Your app gets its address when its plan is approved.</p>
+        <Empty icon="globe" title="No web address yet" text="App not ready yet." />
       ) : (
         <>
           <Problem>{action.error}</Problem>
@@ -65,7 +67,7 @@ export function Domain({ appId }: SectionProps) {
                 {data.addresses.map((a) => (
                   <tr key={a.host}>
                     <td className="strong">
-                      {a.host} {a.primary && <span className="tag">Primary</span>}
+                      {a.host} {a.primary && <span className="tag">Main address</span>}
                     </td>
                     <td className="mut">
                       <Dot tone={a.tone} />
@@ -73,8 +75,19 @@ export function Domain({ appId }: SectionProps) {
                     </td>
                     <td className="acts">
                       {a.kind !== 'test' && a.verified && !a.primary && data.canEdit && (
-                        <button className="b bq" disabled={action.busy} onClick={() => act(() => api(`${path}/primary`, { method: 'PUT', body: { host: a.host } }))}>
-                          Make primary
+                        <button
+                          className="b bq"
+                          disabled={action.busy}
+                          onClick={() =>
+                            act(() =>
+                              api(`${path}/primary`, {
+                                method: 'PUT',
+                                body: { host: a.host },
+                              }),
+                            )
+                          }
+                        >
+                          Make main
                         </button>
                       )}
                       {a.primary && a.tone === 'green' && (
@@ -100,14 +113,14 @@ export function Domain({ appId }: SectionProps) {
 
           {data.canEdit && (
             <section style={{ marginTop: 24 }}>
-              <h2 className="h2">{data.addresses.some((a) => a.kind === 'domain') ? 'Connect another domain' : 'Connect a domain you own'}</h2>
+              <h2 className="h2">{data.addresses.some((a) => a.kind === 'domain') ? 'Link another web address' : 'Link a web address you own'}</h2>
               <form className="row" style={{ marginTop: 10, maxWidth: 520 }} onSubmit={connect}>
                 <label htmlFor="dom" className="sr">
-                  Domain you own
+                  Your web address
                 </label>
                 <input id="dom" className="in" required placeholder="e.g. www.yourbusiness.co.za" value={host} onChange={(e) => setHost(e.target.value)} />
                 <button className="b bp" disabled={action.busy}>
-                  Connect
+                  Link
                 </button>
               </form>
             </section>
@@ -115,6 +128,19 @@ export function Domain({ appId }: SectionProps) {
         </>
       )}
     </>
+  )
+}
+
+/** "https://" as an old browser address bar showed a secure site: a green padlock, a green https and grey slashes. */
+function Https() {
+  return (
+    <span className="https">
+      <svg viewBox="0 0 12 14" width="10" height="12" aria-hidden="true">
+        <path d="M3 6V4.2a3 3 0 0 1 6 0V6" fill="none" stroke="currentColor" strokeWidth="1.6" />
+        <rect x="1" y="6" width="10" height="7.5" rx="1.2" fill="currentColor" />
+      </svg>
+      https<span className="sep">://</span>
+    </span>
   )
 }
 
@@ -126,7 +152,20 @@ function Pending({ appId, domain, busy, canEdit, onCheck }: { appId: string; dom
   // A help request with the domain already attached, so nothing has to be explained.
   const ask = async () => {
     const message = `Please add the DNS record for ${domain.host} for me: ${domain.record.type} ${domain.record.name} → ${domain.record.value}. I bought ${domain.registrable} elsewhere and am not sure how.`
-    if (await help.run(() => api('/help', { body: { topic: 'domain', appId, domain: domain.host, message, access: false } }))) setAsked(true)
+    if (
+      await help.run(() =>
+        api('/help', {
+          body: {
+            topic: 'domain',
+            appId,
+            domain: domain.host,
+            message,
+            access: false,
+          },
+        }),
+      )
+    )
+      setAsked(true)
   }
   const copy = async () => {
     await navigator.clipboard.writeText(domain.record.value).catch(() => undefined)
@@ -135,15 +174,15 @@ function Pending({ appId, domain, busy, canEdit, onCheck }: { appId: string; dom
   return (
     <section className="card" data-testid="pending-domain">
       <div className="row wrap" style={{ alignItems: 'baseline' }}>
-        <h2 className="h2">Finish connecting {domain.host}</h2>
+        <h2 className="h2">Finish linking {domain.host}</h2>
         <span className="sub" style={{ marginLeft: 'auto' }}>
           {domain.lastCheckedAt ? `Last checked ${ago(domain.lastCheckedAt).toLowerCase()}` : 'Not checked yet'}
         </span>
       </div>
       <ol className="dns-steps">
         <li>Sign in where you bought {domain.registrable}.</li>
-        <li>Open its DNS settings and add the record below.</li>
-        <li>Come back and press Check again. It can take a few hours to show up.</li>
+        <li>Open its DNS Settings and copy these 3 details across.</li>
+        <li>Can take a few hours to update. Come back and press Check again.</li>
       </ol>
       <div className="tw" style={{ marginTop: 14 }}>
         <table className="t">
@@ -179,7 +218,7 @@ function Pending({ appId, domain, busy, canEdit, onCheck }: { appId: string; dom
             </span>
           ) : (
             <button className="b bq" style={{ marginRight: 'auto' }} disabled={help.busy} onClick={ask}>
-              Ask BMS Lab to do it for me
+              Ask our team to set this up for me
             </button>
           )}
           <button className="b bp" disabled={busy} onClick={onCheck}>
@@ -193,7 +232,7 @@ function Pending({ appId, domain, busy, canEdit, onCheck }: { appId: string; dom
   )
 }
 
-/** Buy a domain: search, add what is free to the order, and it is registered and connected. */
+/** Buy a web address: search, add what is free to the order, and it is registered and connected. */
 function BuyDomain({ path, onDone }: { path: string; onDone: () => void }) {
   const [query, setQuery] = useState('')
   const [offers, setOffers] = useState<DomainOffer[] | null>(null)
@@ -212,7 +251,9 @@ function BuyDomain({ path, onDone }: { path: string; onDone: () => void }) {
   const buy = async () => {
     await action.run(async () => {
       // Paid on the saved card, or on PayFast's page, after which the domain is registered.
-      const result = await api<Paid>(`${path}/buy`, { body: { domains: cart } })
+      const result = await api<Paid>(`${path}/buy`, {
+        body: { domains: cart },
+      })
       if (!result.paid) return window.location.assign(result.redirect)
       onDone()
     })
@@ -220,17 +261,26 @@ function BuyDomain({ path, onDone }: { path: string; onDone: () => void }) {
 
   return (
     <>
-      <button className="link small" style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontWeight: 400 }} onClick={onDone}>
+      <button
+        className="link small"
+        style={{
+          display: 'inline-flex',
+          alignItems: 'center',
+          gap: 4,
+          fontWeight: 400,
+        }}
+        onClick={onDone}
+      >
         <Icon name="chevronLeft" size={14} />
-        Domain
+        Web Address
       </button>
       <div className="dh" style={{ marginTop: 8 }}>
-        <h1>Buy a domain</h1>
+        <h1>Buy a web address</h1>
       </div>
-      <p className="lead">Registered in your business name and connected to your app automatically.</p>
+      <p className="lead">Registered to your business and linked automatically.</p>
       <form className="row" style={{ marginTop: 18, maxWidth: 560 }} onSubmit={search}>
         <label htmlFor="q" className="sr">
-          Search domains
+          Search names
         </label>
         <input id="q" className="in" required minLength={2} placeholder="e.g. leratohair" value={query} onChange={(e) => setQuery(e.target.value)} />
         <button className="b bp" disabled={action.busy}>
@@ -285,10 +335,10 @@ function BuyDomain({ path, onDone }: { path: string; onDone: () => void }) {
               <span>{rand(total)}</span>
             </div>
             <p className="sub" style={{ marginTop: 10, lineHeight: 1.5 }}>
-              Renews yearly. We remind you 30 days before.
+              Renews yearly (we remind you 30 days before).
             </p>
             <button className="b bp" style={{ marginTop: 14, width: '100%', height: 36 }} disabled={!chosen.length || action.busy} onClick={buy}>
-              Buy and connect
+              Buy & link
             </button>
           </aside>
         </div>

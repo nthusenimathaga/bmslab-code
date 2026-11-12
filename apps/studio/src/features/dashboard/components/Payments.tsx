@@ -7,7 +7,7 @@ import { rand, when } from '../../../lib/format'
 import { useAction } from '../../../lib/hooks'
 import type { SectionProps } from '../sections'
 import { useLoad } from '../useLoad'
-import { Dot, Head, Segments, Waiting } from './parts'
+import { Dot, Empty, Head, Segments, Waiting } from './parts'
 
 const status: Record<PaymentEntry['status'], { label: string; tone: 'green' | 'orange' | 'red' | 'grey' }> = {
   paid: { label: 'Paid', tone: 'green' },
@@ -17,7 +17,7 @@ const status: Record<PaymentEntry['status'], { label: string; tone: 'green' | 'o
 }
 
 /**
- * Where the app's money goes: the business's own PayFast account. Test keys and Live keys
+ * Where the app's money goes: the business's own PayFast account. Test and Online codes
  * are kept apart, and both can be saved from here whichever side is being looked at.
  */
 export function Payments({ appId, env }: SectionProps) {
@@ -36,50 +36,58 @@ export function Payments({ appId, env }: SectionProps) {
   return (
     <>
       <Head title="Payments" env={env} />
-      <p className="lead">Money goes straight to your own account. BMS Lab never holds your funds.</p>
-      <div className="tiles">
-        {data.providers.map((p) => (
-          <div className="card" key={p.name}>
-            <span>
-              <b style={{ fontWeight: 600 }}>{p.name}</b>
-              <small>
-                <Dot tone={p.connected ? 'green' : 'grey'} />
-                {p.connected ? 'Connected' : p.available ? 'Not connected' : 'Coming later'}
-              </small>
-            </span>
-          </div>
-        ))}
-      </div>
-
-      {!data.used && <p className="sub foot">This app does not take payments. Ask the builder in the chat if it should.</p>}
+      {data.used ? (
+        <p className="lead">Money goes straight to your own PayFast account. BMS Lab never holds your funds.</p>
+      ) : (
+        <Empty icon="payments" title="No payments yet" text={data.built ? 'Ask the builder in chat to add payments.' : 'App not ready yet.'} />
+      )}
 
       {data.used && (
         <>
           <section className="card">
             <div className="row wrap">
-              <h2 className="h2">PayFast keys</h2>
+              <h2 className="h2">PayFast</h2>
+              <span className="sub">
+                <Dot tone={data.keys[env] ? 'green' : 'grey'} />
+                {data.keys[env] ? 'Linked' : 'Not linked'}
+              </span>
               <span style={{ marginLeft: 'auto' }}>
                 <Segments
-                  label="Key set"
+                  label="Codes saved"
                   value={set}
                   onPick={setSet}
                   options={[
-                    { id: 'test', label: 'Test keys' },
-                    { id: 'live', label: 'Live keys' },
+                    { id: 'test', label: 'Test Codes' },
+                    { id: 'live', label: 'Online Codes' },
                   ]}
                 />
               </span>
             </div>
             <KeysForm key={`${set}-${data.keys[set]?.verifiedAt ?? 'none'}`} path={path} set={set} saved={data.keys[set]} canManage={data.canManage} onChange={reload} />
-            <p className="sub" style={{ margin: '14px 0 0', display: 'flex', alignItems: 'center', gap: 6 }}>
+            <p
+              className="sub"
+              style={{
+                margin: '14px 0 0',
+                display: 'flex',
+                alignItems: 'center',
+                gap: 6,
+              }}
+            >
               <Icon name="lock" size={13} />
-              Keys are encrypted and never shown to the builder.
+              AI never sees your codes; they are securely stored and hidden from access.
             </p>
           </section>
 
-          <div className="row" style={{ marginTop: 24, alignItems: 'baseline', justifyContent: 'space-between' }}>
+          <div
+            className="row"
+            style={{
+              marginTop: 24,
+              alignItems: 'baseline',
+              justifyContent: 'space-between',
+            }}
+          >
             <h2 className="h2">Recent payments</h2>
-            {env === 'test' && <span className="sub">Test payments · no real money</span>}
+            {env === 'test' && <span className="sub">No real money</span>}
           </div>
           <div className="tw" style={{ marginTop: 10 }}>
             <table className="t" data-testid="payments">
@@ -99,7 +107,14 @@ export function Payments({ appId, env }: SectionProps) {
                   <tr key={p.id}>
                     <td>{p.description}</td>
                     <td className="strong">{p.payer ?? '—'}</td>
-                    <td style={{ textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>{rand(p.amountCents)}</td>
+                    <td
+                      style={{
+                        textAlign: 'right',
+                        fontVariantNumeric: 'tabular-nums',
+                      }}
+                    >
+                      {rand(p.amountCents)}
+                    </td>
                     <td className="mut nowrap">
                       <Dot tone={status[p.status].tone} />
                       {status[p.status].label}
@@ -121,7 +136,11 @@ export function Payments({ appId, env }: SectionProps) {
 function KeysForm(props: { path: string; set: Env; saved: PaymentKeys; canManage: boolean; onChange: () => Promise<unknown> }) {
   const { set, saved } = props
   const [editing, setEditing] = useState(!saved)
-  const [keys, setKeys] = useState({ merchantId: saved?.merchantId ?? '', merchantKey: '', passphrase: '' })
+  const [keys, setKeys] = useState({
+    merchantId: saved?.merchantId ?? '',
+    merchantKey: '',
+    passphrase: '',
+  })
   const action = useAction()
   const url = `${props.path}/keys?env=${set}`
 
@@ -145,7 +164,7 @@ function KeysForm(props: { path: string; set: Env; saved: PaymentKeys; canManage
         type={secret ? 'password' : 'text'}
         autoComplete="off"
         required
-        placeholder={secret ? '••••••••' : `From your PayFast ${set === 'test' ? 'sandbox' : 'dashboard'}`}
+        placeholder={secret ? '••••••••' : `${set === 'test' ? 'From PayFast test mode — no real money' : 'From your main PayFast dashboard'}`}
         value={keys[name]}
         onChange={(e) => setKeys({ ...keys, [name]: e.target.value })}
       />
@@ -162,10 +181,10 @@ function KeysForm(props: { path: string; set: Env; saved: PaymentKeys; canManage
         {props.canManage && (
           <>
             <button className="b bq danger" style={{ marginLeft: 'auto' }} disabled={action.busy} onClick={disconnect}>
-              Disconnect
+              Unlink
             </button>
             <button className="b" onClick={() => setEditing(true)}>
-              Replace keys
+              Replace codes
             </button>
           </>
         )}
@@ -177,17 +196,19 @@ function KeysForm(props: { path: string; set: Env; saved: PaymentKeys; canManage
     <form onSubmit={save}>
       <div className="fields" style={{ marginTop: 16 }}>
         {field('merchantId', 'Merchant ID', false)}
-        {field('merchantKey', 'Merchant key', true)}
+        {field('merchantKey', 'Merchant Key', true)}
         {field('passphrase', 'Passphrase', true)}
       </div>
       <div className="row wrap" style={{ marginTop: 16 }}>
-        <span style={{ fontSize: 13 }}>
-          <Dot tone="orange" />
-          {set === 'live' ? 'Needed before you publish' : 'Use your PayFast sandbox keys here, so testing moves no real money'}
-        </span>
+        {set === 'live' && (
+          <span style={{ fontSize: 13 }}>
+            <Dot tone="orange" />
+            Needed before going online
+          </span>
+        )}
         {props.canManage && (
           <button className="b bp" style={{ marginLeft: 'auto' }} disabled={action.busy}>
-            Save and verify
+            Save & verify
           </button>
         )}
       </div>

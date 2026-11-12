@@ -14,16 +14,25 @@ export type LogEntry = { at: string; type: string; text: string }
 
 export type Figure = { label: string; value: number | null; format: 'number' | 'rand' }
 
+/** The dashboard's front page, in words a business owner reads at a glance. */
 export type Overview = {
-  /** Page loads in the last 7 days. Null while the logs cannot be read. */
+  /** Pages people opened in the last 7 days. Null while the logs cannot be read. */
   visits: number | null
-  errors: number | null
+  /** Different people (by connection) who opened a page in the last 7 days. */
+  visitors: number | null
+  /** People with an account in the app. Null when the app has no sign-in. */
+  users: number | null
+  /** What the app's records and files take up, in bytes. */
+  spaceBytes: number
+  /** Whether people can open the app right now, in plain words. */
+  status: { text: string; ok: boolean }
+  /** When what is running was last changed. */
+  changedAt: string | null
   /** The figures the app declares in its manifest. */
   figures: Figure[]
   /** The app's one daily series, over the last 14 days. */
   series: { label: string; points: { day: string; value: number }[] } | null
   activity: LogEntry[]
-  health: { label: string; value: string; ok: boolean }[]
 }
 
 export type DataTables = { tables: { name: string; rows: number }[] }
@@ -106,6 +115,8 @@ export type PaymentEntry = {
 }
 
 export type Payments = {
+  /** Whether the app has been built yet. */
+  built: boolean
   /** Whether the app takes payments at all. */
   used: boolean
   providers: { name: string; connected: boolean; available: boolean }[]
@@ -126,6 +137,8 @@ export type KeySlot = {
 }
 
 export type Connections = {
+  /** Whether the app has been built yet. */
+  built: boolean
   builtIn: { name: string; status: string; ok: boolean; section: Section | null }[]
   keys: KeySlot[]
 }

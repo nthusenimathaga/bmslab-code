@@ -74,7 +74,7 @@ export type Review = {
   thread: ReviewMessage[]
 }
 
-export const reviewChecklist = ['Legal in South Africa', 'Messaging has consent', 'Business details shown', 'Matches approved plan'] as const
+export const reviewChecklist = ['Legal in SA', 'Messaging has consent', 'Business details shown', 'Matches approved build steps'] as const
 
 export type DnsRecord = { type: 'CNAME' | 'A'; name: string; value: string }
 

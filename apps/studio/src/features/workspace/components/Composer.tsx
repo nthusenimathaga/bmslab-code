@@ -49,7 +49,7 @@ export function Composer(props: {
 
   const attach = (file: File | undefined) => {
     if (!file) return
-    if (file.size > MAX_FILE_BYTES) return upload.setError('That file is over 10 MB. Attach a smaller one.')
+    if (file.size > MAX_FILE_BYTES) return upload.setError('File over 10 MB—pick a smaller one.')
     void upload.run(async () =>
       setAttachment(await api<Attachment>(`/apps/${props.appId}/attachments?name=${encodeURIComponent(file.name)}`, { file })),
     )
@@ -58,22 +58,14 @@ export function Composer(props: {
   return (
     <div className="write">
       <Problem>{upload.error}</Problem>
-      {voice.notice && (
-        <p className="note note-ok">
-          Voice typing sends audio to your browser’s speech service. Nothing is sent to the builder until you press Send.{' '}
-          <button className="link" onClick={voice.agree}>
-            Start voice typing
-          </button>
-        </p>
-      )}
-      {mode === 'plan' && !props.answering && <p className="sub">Plan mode answers questions and changes nothing.</p>}
-      <div className="box">
+      <Problem>{voice.error}</Problem>
+      <div className={`box${voice.listening ? ' recording' : ''}`}>
         {(attachment || props.selection) && (
           <div className="picks">
             {props.selection && (
               <span className="pick">
                 <span>{picked(props.selection)}</span>
-                <button aria-label="Remove the selection" onClick={props.onDropSelection}>
+                <button aria-label="Clear selection" onClick={props.onDropSelection}>
                   <Icon name="close" size={12} stroke={2} />
                 </button>
               </span>
@@ -91,11 +83,22 @@ export function Composer(props: {
         <label htmlFor="ask" className="sr">
           Message
         </label>
+        {voice.listening && (
+          <div className="voice" role="status" aria-live="polite">
+            <span className="wave" aria-hidden="true">
+              {voice.levels.map((level, i) => (
+                <span key={i} style={{ transform: `scaleY(${Math.max(0.12, level)})` }} />
+              ))}
+            </span>
+            <span className="heard">{voice.partial || 'Listening…'}</span>
+          </div>
+        )}
         <textarea
+          hidden={voice.listening}
           id="ask"
           rows={2}
           maxLength={4000}
-          placeholder={props.answering ? 'Or type your answer…' : mode === 'build' ? 'Describe a change…' : 'Plan a change before anything is built…'}
+          placeholder={props.answering ? 'Type your answer…' : mode === 'build' ? 'Describe a change…' : 'Ask a question…'}
           value={text}
           onChange={(e) => setText(e.target.value)}
           onKeyDown={(e) => {
@@ -119,34 +122,41 @@ export function Composer(props: {
               e.target.value = ''
             }}
           />
-          <button className="round" aria-label="Attach a file" title="Attach" disabled={upload.busy} onClick={() => picker.current?.click()}>
-            <Icon name="plus" size={14} stroke={2} />
+          <button className="tool" aria-label="Attach file" title="Attach file" disabled={upload.busy} onClick={() => picker.current?.click()}>
+            <Icon name="clip" size={16} />
           </button>
           <button
-            className="round"
-            aria-label="Select something in the preview"
-            title="Select in preview"
+            className="tool"
+            aria-label="Tap part of the app to select it"
+            title="Point at app"
             aria-pressed={props.selecting}
             disabled={!props.canSelect}
             onClick={() => props.onSelecting(!props.selecting)}
           >
-            <Icon name="pointer" size={14} stroke={1.9} />
+            <Icon name="pointer" size={16} />
           </button>
           <div className="seg" role="radiogroup" aria-label="Mode">
             <button role="radio" aria-checked={mode === 'build'} title="Make changes now" onClick={() => setMode('build')}>
               Build
             </button>
-            <button role="radio" aria-checked={mode === 'plan'} title="Ask and think it through. Nothing is changed." onClick={() => setMode('plan')}>
+            <button role="radio" aria-checked={mode === 'plan'} title="Ask questions only (nothing changes)" onClick={() => setMode('plan')}>
               Plan
             </button>
           </div>
           {voice.supported && (
-            <button className="round plain" aria-label="Speak instead of typing" title="Voice" aria-pressed={voice.listening} onClick={voice.toggle}>
-              <Icon name="mic" stroke={1.9} />
+            <button
+              className={`tool${voice.listening ? ' stop' : ''}`}
+              aria-label={voice.listening ? 'Stop' : 'Tap to speak'}
+              title={voice.listening ? 'Stop' : 'Voice typing'}
+              aria-pressed={voice.listening}
+              disabled={voice.starting}
+              onClick={voice.toggle}
+            >
+              <Icon name={voice.listening ? 'stop' : 'mic'} size={voice.listening ? 12 : 16} stroke={voice.listening ? 3 : 1.75} />
             </button>
           )}
-          <button className="round solid" aria-label="Send" disabled={props.blocked || sending || upload.busy || !text.trim()} onClick={send}>
-            <Icon name="up" size={14} stroke={2.2} />
+          <button className="send" aria-label="Send" disabled={props.blocked || sending || upload.busy || voice.listening || !text.trim()} onClick={send}>
+            <Icon name="up" size={16} stroke={2.25} />
           </button>
         </div>
       </div>

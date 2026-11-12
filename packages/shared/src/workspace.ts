@@ -21,14 +21,14 @@ export type AppStatus =
 
 export const appStatusLabel: Record<AppStatus, string> = {
   draft: 'Draft',
-  queued: 'Waiting to build',
-  building: 'Building',
-  waiting: 'Waiting for your answer',
-  paused: 'Needs more credits',
+  queued: 'Starting soon',
+  building: 'Building…',
+  waiting: 'Needs your answer',
+  paused: 'Needs credits',
   attention: 'Needs attention',
   ready: 'In Test',
-  review: 'In review',
-  live: 'Live',
+  review: 'Being checked',
+  live: 'Online',
 }
 
 export type Attachment = { key: string; name: string; type: string }

@@ -6,9 +6,9 @@ export function BriefSoFar({ appId, brief }: { appId: string; brief: Brief }) {
   const items = checklist(brief)
   const answered = items.filter((entry) => entry.value !== null).length
   return (
-    <aside className="side" aria-label="Brief so far">
+    <aside className="side" aria-label="Summary so far">
       <div className="row between" style={{ alignItems: 'baseline' }}>
-        <h2>Brief</h2>
+        <h2>App Summary</h2>
         <span className="sub" data-testid="brief-progress">
           {answered} of {items.length}
         </span>
@@ -22,7 +22,7 @@ export function BriefSoFar({ appId, brief }: { appId: string; brief: Brief }) {
         ))}
       </dl>
       <Link className="b" style={{ marginTop: 12, width: '100%' }} to="/apps/$appId/brief" params={{ appId }}>
-        Review brief
+        Check summary
       </Link>
     </aside>
   )

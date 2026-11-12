@@ -33,7 +33,7 @@ export function handleErrors(app: FastifyInstance) {
     const status = (err as { statusCode?: number }).statusCode
     if (status && status < 500) return reply.code(status).send({ code: 'bad_request', message: (err as Error).message })
     req.log.error(err)
-    return reply.code(500).send({ code: 'error', message: 'Something went wrong on our side. Please try again.' })
+    return reply.code(500).send({ code: 'error', message: 'Something went wrong. Please try again.' })
   })
 }
 
@@ -132,7 +132,7 @@ export type Member = Viewer & { workspace: NonNullable<Viewer['workspace']>; rol
 /** The signed-in person as a member of their current workspace, with at least this role. */
 export function member(req: FastifyRequest, atLeast: schema.Role = 'viewer'): Member {
   const viewer = signedIn(req)
-  if (!viewer.workspace || !viewer.role) throw refuse(403, 'no_workspace', 'You are not part of a workspace yet.')
+  if (!viewer.workspace || !viewer.role) throw refuse(403, 'no_workspace', 'You aren’t in a workspace yet.')
   if (rank[viewer.role] < rank[atLeast]) {
     const needs = atLeast === 'owner' ? 'Only an owner' : 'Only an owner or editor'
     throw refuse(403, 'not_allowed', `${needs} can do that.`)

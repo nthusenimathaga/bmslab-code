@@ -87,7 +87,7 @@ export function createShareService(deps: { db: Db; config: AppsConfig; apps: App
     /** Switch the test link on, which makes a new one, or off, which stops the old one working. */
     async setTestLink(viewer: Member, appId: string, on: boolean) {
       const app = await findApp(db, viewer, appId)
-      if (!app.slug) throw refuse(409, 'not_built', 'There is no test version to share yet.')
+      if (!app.slug) throw refuse(409, 'not_built', 'App not ready yet.')
       return { testLink: await switchLink(app, on, viewer.user.id) }
     },
 

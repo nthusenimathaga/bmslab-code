@@ -42,8 +42,8 @@ function usesOf(manifest: Manifest | null, domains: string[]): string[] {
     ...(has('payments') ? ['Payments'] : []),
     ...(has('marketing') ? ['Marketing messages to people who agreed to them'] : []),
     ...manifest.connectors.map((c) => `Calls ${c.hosts.join(', ')}`),
-    ...manifest.keySlots.map((k) => `Owner’s key · ${k.usedFor}`),
-    ...domains.map((host) => `Own domain · ${host}`),
+    ...manifest.keySlots.map((k) => `Owner’s service code · ${k.usedFor}`),
+    ...domains.map((host) => `Own web address · ${host}`),
   ]
 }
 
@@ -78,12 +78,12 @@ export function createPublishService(deps: { db: Db; config: AppsConfig; apps: A
       .where(and(eq(schema.safetyFlags.appId, app.id), eq(schema.safetyFlags.status, 'open')))
       .limit(1)
     return [
-      ...(live ? [] : ['First publish']),
+      ...(live ? [] : ['First time online']),
       ...(live && adds('storage') ? ['Adds file uploads'] : []),
       ...(live && adds('payments') ? ['Adds payments'] : []),
-      ...(live && adds('marketing') ? ['Adds marketing messages'] : []),
-      ...(live && newDomain ? ['Own domain'] : []),
-      ...(flag ? ['Open Safety flag'] : []),
+      ...(live && adds('marketing') ? ['Adds promo messages'] : []),
+      ...(live && newDomain ? ['Own web address'] : []),
+      ...(flag ? ['Open safety warning'] : []),
     ]
   }
 
@@ -93,19 +93,19 @@ export function createPublishService(deps: { db: Db; config: AppsConfig; apps: A
     const test = app.slug ? await apps.running(app.id, 'test') : null
     const live = app.slug ? await apps.running(app.id, 'live') : null
     if (!test) {
-      const checks: Check[] = [{ id: 'built', text: 'Nothing is built yet', state: 'block', fix: 'builder' }]
+      const checks: Check[] = [{ id: 'built', text: 'Nothing built yet', state: 'block', fix: 'builder' }]
       return { version: null, address, first: !live, review: false, reasons: [], checks, canPublish: false }
     }
 
     const checks: Check[] = []
     const open = await latest(app.id)
     if (open && underWay.some((s) => s === open.status)) {
-      checks.push({ id: 'open', text: open.status === 'review' ? `Version ${open.version} is in review` : `Version ${open.version} is going live now`, state: 'block' })
+      checks.push({ id: 'open', text: open.status === 'review' ? `Version ${open.version} is being checked` : `Version ${open.version} is going online now`, state: 'block' })
     }
-    if (live?.version === test.version) checks.push({ id: 'same', text: `Version ${test.version} is already live`, state: 'block' })
+    if (live?.version === test.version) checks.push({ id: 'same', text: `Version ${test.version} is already online`, state: 'block' })
     if (app.offlineAt) checks.push({ id: 'offline', text: `BMS Lab has taken this app offline. ${app.stoppedReason ?? ''}`.trim(), state: 'block' })
     const held = app.workspaceId ? await suspension(db, app.workspaceId) : null
-    if (held) checks.push({ id: 'held', text: `Publishing is on hold until our team has looked. ${held.reason}`, state: 'block' })
+    if (held) checks.push({ id: 'held', text: `Publishing is on hold until our team checks it. ${held.reason}`, state: 'block' })
 
     // The nine gates, on the exact version being published.
     const [version] = await db
@@ -116,7 +116,7 @@ export function createPublishService(deps: { db: Db; config: AppsConfig; apps: A
       .limit(1)
     if (version) {
       const total = version.gates?.length || version.checks
-      checks.push({ id: 'gates', text: `${version.checks} of ${total} checks pass`, state: version.checks >= total ? 'pass' : 'block', fix: 'builder' })
+      checks.push({ id: 'gates', text: `${version.checks} of ${total} safety checks pass`, state: version.checks >= total ? 'pass' : 'block', fix: 'builder' })
     } else {
       checks.push({ id: 'gates', text: 'Put in Test by an operator, so its checks are not on record', state: 'warn' })
     }
@@ -124,29 +124,29 @@ export function createPublishService(deps: { db: Db; config: AppsConfig; apps: A
     const errors = await logs.errors(app.id, 'test')
     checks.push(
       errors === null
-        ? { id: 'errors', text: 'The Test logs could not be read', state: 'warn', fix: 'logs' }
+        ? { id: 'errors', text: 'The Test activity history could not be read', state: 'warn', fix: 'logs' }
         : errors === 0
-          ? { id: 'errors', text: 'No errors in testing', state: 'pass' }
+          ? { id: 'errors', text: 'Safety checks passed', state: 'pass' }
           : { id: 'errors', text: `${errors} ${errors === 1 ? 'error' : 'errors'} in testing this week`, state: 'warn', fix: 'logs' },
     )
 
     checks.push(
       app.privacyNoticeAt
-        ? { id: 'privacy', text: 'Privacy notice in place', state: 'pass' }
-        : { id: 'privacy', text: 'Your privacy notice is not saved yet. Read it under Settings and save it', state: 'block', fix: 'settings' },
+        ? { id: 'privacy', text: 'Privacy notice saved', state: 'pass' }
+        : { id: 'privacy', text: 'Read and save your Privacy notice under Settings first.', state: 'block', fix: 'settings' },
     )
 
     const slots = test.manifest?.keySlots ?? []
     const missing = []
     for (const slot of slots) if (!(await apps.ownerKey(app.id, 'live', slot.name))) missing.push(slot.name)
-    if (missing.length) checks.push({ id: 'keys', text: `No Live value yet for ${missing.join(', ')}`, state: 'block', fix: 'connections' })
-    else if (slots.length) checks.push({ id: 'keys', text: 'Every key has a Live value', state: 'pass' })
+    if (missing.length) checks.push({ id: 'keys', text: `No Online code yet for ${missing.join(', ')}`, state: 'block', fix: 'connections' })
+    else if (slots.length) checks.push({ id: 'keys', text: 'All Online service codes added', state: 'pass' })
 
     if (test.manifest?.capabilities.some((c) => c === 'payments')) {
       checks.push(
         (await apps.paymentKeys(app.id, 'live', 'payfast'))
-          ? { id: 'payments', text: 'Live payment keys saved and verified', state: 'pass' }
-          : { id: 'payments', text: 'Your live PayFast keys are not saved yet, so customers could not pay', state: 'block', fix: 'payments' },
+          ? { id: 'payments', text: 'Online PayFast codes verified', state: 'pass' }
+          : { id: 'payments', text: 'Add your Online PayFast codes under Payments so customers can pay.', state: 'block', fix: 'payments' },
       )
     }
 
@@ -154,20 +154,20 @@ export function createPublishService(deps: { db: Db; config: AppsConfig; apps: A
     if (!checks.some((c) => c.state === 'block')) {
       const problems = await apps.liveCheck(app.id, test.version).catch((err: Error) => {
         log.error(err)
-        return ['We could not check this version against Live. Try again in a minute.']
+        return ['We could not check this version against your Online data. Try again in a minute.']
       })
       if (problems.length) for (const [i, text] of problems.entries()) checks.push({ id: `data-${i}`, text, state: 'block', fix: 'builder' })
-      else checks.push({ id: 'data', text: live ? 'Live’s data can take this version' : 'Live’s database is ready', state: 'pass' })
+      else checks.push({ id: 'data', text: live ? 'Safe for your Online data' : 'Online storage ready', state: 'pass' })
     }
 
     const domains = await db.select().from(schema.domains).where(eq(schema.domains.appId, app.id))
     for (const domain of domains) {
-      if (domain.host === address) checks.push({ id: 'domain', text: `${domain.host} is connected`, state: 'pass' })
-      else if (!domain.verifiedAt) checks.push({ id: `domain-${domain.host}`, text: `${domain.host} is still waiting for its DNS record`, state: 'warn', fix: 'domain' })
+      if (domain.host === address) checks.push({ id: 'domain', text: `${domain.host} is linked`, state: 'pass' })
+      else if (!domain.verifiedAt) checks.push({ id: `domain-${domain.host}`, text: `${domain.host} is still waiting for domain setup`, state: 'warn', fix: 'domain' })
     }
 
     if (await openRun(db, app.id)) {
-      checks.push({ id: 'building', text: `The builder is still working. This publishes version ${test.version}, not what it is building now`, state: 'warn' })
+      checks.push({ id: 'building', text: `The builder is still working. This puts version ${test.version}, online, not what it is building now`, state: 'warn' })
     }
 
     const reasons = await reviewReasons(app, test.manifest, live)
@@ -180,19 +180,19 @@ export function createPublishService(deps: { db: Db; config: AppsConfig; apps: A
     try {
       await apps.rollout(app.id, release.version)
       await end({ status: 'live', liveAt: new Date() })
-      await tell(app, 'is live', `Version ${release.version} of ${app.name} is live. You can roll back at any time from History.`)
+      await tell(app, 'is online', `Version ${release.version} of ${app.name} is online. You can restore an earlier version at any time from History.`)
     } catch (err) {
       if (!(err instanceof NotPublished)) log.error(err)
-      const error = err instanceof NotPublished ? err.problems.join(' ') : 'Something went wrong on our side while publishing. Live was left as it was; please try again.'
+      const error = err instanceof NotPublished ? err.problems.join(' ') : 'Interrupted on our side—please try again. Your Online app was not changed.'
       await end({ status: 'failed', error })
-      await tell(app, 'could not be published', `Version ${release.version} of ${app.name} did not go live. ${error}`)
+      await tell(app, 'could not go online', `Version ${release.version} of ${app.name} did not go online. ${error}`)
     }
   }
 
   const reviewerName = async (userId: string | null) => {
     if (!userId) return null
     const [user] = await db.select({ name: schema.users.name }).from(schema.users).where(eq(schema.users.id, userId)).limit(1)
-    return `${user?.name?.split(' ')[0] ?? 'Someone'} · BMS Lab review`
+    return `${user?.name?.split(' ')[0] ?? 'Someone'} · BMS Lab team`
   }
 
   async function releaseView(app: App, row: ReleaseRow, canEdit: boolean): Promise<Release> {
@@ -243,22 +243,22 @@ export function createPublishService(deps: { db: Db; config: AppsConfig; apps: A
       const app = await findApp(db, viewer, appId)
       const pre = await preflight(app)
       if (!pre.canPublish || pre.version === null) {
-        throw refuse(409, 'blocked', pre.checks.find((c) => c.state === 'block')?.text ?? 'This version cannot be published yet.')
+        throw refuse(409, 'blocked', pre.checks.find((c) => c.state === 'block')?.text ?? 'This version can’t go online yet.')
       }
-      if (pre.first && !understood) throw refuse(400, 'invalid', 'Tick the box to say you understand that live data starts empty.')
+      if (pre.first && !understood) throw refuse(400, 'invalid', 'Tick the box to say you understand that Online data starts empty.')
       await requireActive(db, viewer.workspace.id)
       const [terms] = await db
         .select({ version: schema.termsAcceptances.version })
         .from(schema.termsAcceptances)
         .where(and(eq(schema.termsAcceptances.userId, viewer.user.id), eq(schema.termsAcceptances.version, TERMS_VERSION)))
         .limit(1)
-      if (!terms) throw refuse(403, 'terms', 'Accept the current terms before you publish.')
+      if (!terms) throw refuse(403, 'terms', 'Accept our updated rules before publishing your app.')
 
       // The Safety check on what this version shows the public. A serious find stops the
       // publish; a lesser one means a person looks first.
       const found = await safety.checkPublish(app, pre.version, [pre.address])
       if (found.blocked) throw refuse(403, 'safety', `We can’t publish this version yet. ${found.blocked} Our team will look at it and email you.`)
-      const reasons = found.flagged && !pre.reasons.includes('Open Safety flag') ? [...pre.reasons, 'Open Safety flag'] : pre.reasons
+      const reasons = found.flagged && !pre.reasons.includes('Open safety warning') ? [...pre.reasons, 'Open safety warning'] : pre.reasons
       const [release] = await db
         .insert(schema.releases)
         .values({ appId: app.id, version: pre.version, status: reasons.length ? 'review' : 'rolling', reasons, checks: pre.checks, submittedBy: viewer.user.id })
@@ -282,14 +282,14 @@ export function createPublishService(deps: { db: Db; config: AppsConfig; apps: A
         .set({ status: 'cancelled', decidedAt: new Date() })
         .where(and(eq(schema.releases.appId, app.id), eq(schema.releases.status, 'review')))
         .returning({ id: schema.releases.id })
-      if (!cancelled.length) throw refuse(409, 'not_waiting', 'There is no submission waiting for review.')
+      if (!cancelled.length) throw refuse(409, 'not_waiting', 'There is nothing waiting for a check.')
     },
 
     /** The owner answers the reviewer, on the release the reviewer asked changes of. */
     async reply(viewer: Member, appId: string, text: string): Promise<Release> {
       const app = await findApp(db, viewer, appId)
       const row = await latest(app.id)
-      if (!row || (row.status !== 'changes' && row.status !== 'review')) throw refuse(409, 'not_waiting', 'There is no review to reply to.')
+      if (!row || (row.status !== 'changes' && row.status !== 'review')) throw refuse(409, 'not_waiting', 'There is no check to reply to.')
       const [next] = await db
         .update(schema.releases)
         .set({ thread: [...row.thread, said('owner', viewer, text)] })
@@ -302,7 +302,7 @@ export function createPublishService(deps: { db: Db; config: AppsConfig; apps: A
     async rollback(viewer: Member, appId: string): Promise<Release> {
       const app = await findApp(db, viewer, appId)
       const open = await latest(app.id)
-      if (open?.status === 'rolling') throw refuse(409, 'busy', 'A version is going live right now. Try again in a minute.')
+      if (open?.status === 'rolling') throw refuse(409, 'busy', 'A version is going online right now—wait a minute.')
       const back = await apps.rollback(app.id).catch((err: unknown) => {
         if (err instanceof NotPublished) throw refuse(409, 'no_previous', err.message)
         throw err
@@ -374,8 +374,8 @@ export function createPublishService(deps: { db: Db; config: AppsConfig; apps: A
       if (!decided) throw refuse(409, 'not_waiting', 'That review is no longer waiting.')
       await deps.audit.team(req, `${decision === 'approve' ? 'Approved' : decision === 'changes' ? 'Requested changes on' : 'Rejected'} ${app.name} v${release.version}${note ? ` · “${note}”` : ''}`, { workspaceId: app.workspaceId, appId: app.id })
       if (decision === 'approve') void go(decided, app)
-      else if (decision === 'changes') await tell(app, 'changes requested', `Your app isn’t live yet. The reviewer wrote:\n\n${note}${items.length ? `\n\n${items.map((i) => `- ${i}`).join('\n')}` : ''}`)
-      else await tell(app, 'not approved', `Version ${release.version} of ${app.name} was not approved. The reviewer wrote:\n\n${note}`)
+      else if (decision === 'changes') await tell(app, 'fixes needed', `Your app isn’t online yet. Our team wrote:\n\n${note}${items.length ? `\n\n${items.map((i) => `- ${i}`).join('\n')}` : ''}`)
+      else await tell(app, 'not approved', `Version ${release.version} of ${app.name} was not approved. Our team wrote:\n\n${note}`)
     },
 
     async answer(viewer: Viewer, id: string, text: string) {
@@ -384,14 +384,14 @@ export function createPublishService(deps: { db: Db; config: AppsConfig; apps: A
         .update(schema.releases)
         .set({ thread: [...release.thread, said('reviewer', viewer, text)] })
         .where(eq(schema.releases.id, release.id))
-      await tell(app, 'the reviewer replied', text)
+      await tell(app, 'our team replied', text)
     },
 
     /** Where the reviewer opens the version that was submitted, with a pass for their browser. */
     async previewFor(req: FastifyRequest, id: string) {
       const { release, app } = await reviewed(id, ['review', 'changes'])
       await deps.audit.team(req, `Opened ${app.name} v${release.version} to review it`, { workspaceId: app.workspaceId, appId: app.id })
-      if (!app.slug) throw refuse(409, 'not_built', 'This app has no Test version.')
+      if (!app.slug) throw refuse(409, 'not_built', 'App not ready yet.')
       const test = await apps.running(app.id, 'test')
       // Test may have moved on since the submission; then the submitted version is started beside it.
       const url = test?.version === release.version ? apps.previewUrl(app.slug) : (await apps.view(app.id, release.version)).url
@@ -405,7 +405,7 @@ export function createPublishService(deps: { db: Db; config: AppsConfig; apps: A
     async start() {
       await db
         .update(schema.releases)
-        .set({ status: 'failed', error: 'Publishing was interrupted on our side. Please publish again.' })
+        .set({ status: 'failed', error: 'Interrupted on our side—please try again.' })
         .where(eq(schema.releases.status, 'rolling'))
     },
   }

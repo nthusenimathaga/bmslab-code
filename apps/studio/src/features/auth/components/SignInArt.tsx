@@ -6,7 +6,7 @@ export const SignInArt = () => (
       <span />
       <span />
     </div>
-    <p className="claim">Business software, planned with you and run in South Africa.</p>
+    <p className="claim">Custom apps for your business, planned with you and run in SA.</p>
     <p className="site">bmslab.co.za</p>
   </section>
 )

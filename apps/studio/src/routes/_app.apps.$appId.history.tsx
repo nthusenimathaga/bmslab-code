@@ -69,15 +69,15 @@ function History() {
           <VersionBar picked={picked} path={url && preview.path} onLatest={current && (() => look(current))} />
           <Link className="b b-sm" to="/apps/$appId" params={{ appId }}>
             <Icon name="close" size={15} />
-            Close history
+            Close
           </Link>
         </div>
       </header>
 
       <div className="wk-body">
-        <section className="wk-chat" aria-label="Version history">
+        <section className="wk-chat" aria-label="Saved Versions">
           <div className="vers-head">
-            <h2 className="h2">Version history</h2>
+            <h2 className="h2">Saved Versions</h2>
             <span className="sub">
               {versions.length} {versions.length === 1 ? 'version' : 'versions'}
             </span>
@@ -85,8 +85,8 @@ function History() {
           {ws.live.version !== null && (
             <div className="vers-live" data-testid="live-version">
               <span>
-                Live is on <b>version {ws.live.version}</b>
-                {ws.live.previous !== null && <small className="sub"> · rolling back changes what customers see, at once</small>}
+                Online is on <b>version {ws.live.version}</b>
+                {ws.live.previous !== null && <small className="sub"> · Restoring changes what customers see immediately.</small>}
               </span>
               {ws.live.previous !== null && ws.app.canEdit && (
                 <button className="b" disabled={action.busy} onClick={rollBack}>
@@ -97,17 +97,17 @@ function History() {
           )}
           <VersionList versions={versions} picked={picked} canEdit={ws.app.canEdit} busy={action.busy} onLook={look} onRestore={restore} />
           <Problem>{action.error}</Problem>
-          <p className="sub vers-note">Restoring makes a new version from the old one. Nothing is lost.</p>
+          <p className="sub vers-note">Restoring saves a fresh copy from this older version. Nothing is lost.</p>
         </section>
 
         <PreviewPane
           preview={preview}
           empty={
             picked === null
-              ? 'Your app will appear here once the first step is built.'
+              ? 'Your app will show here once the first build step finishes.'
               : action.error
-                ? `Version ${picked} could not be shown.`
-                : `Starting version ${picked}…`
+                ? `Could not open version ${picked}.`
+                : `Opening version ${picked}…`
           }
         />
       </div>

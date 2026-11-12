@@ -14,11 +14,11 @@ export function ChatsMenu(props: { chats: ChatSummary[]; current: string | null;
   }
   return (
     <div className="chats" ref={ref}>
-      <button className="icon-b" aria-haspopup="menu" aria-expanded={open} aria-label="Chats" title="Chats" onClick={() => setOpen(!open)}>
+      <button className="icon-b" aria-haspopup="menu" aria-expanded={open} aria-label="Past chats" title="Past chats" onClick={() => setOpen(!open)}>
         <Icon name="chats" />
       </button>
       {open && (
-        <div className="menu" role="menu" aria-label="Chats">
+        <div className="menu" role="menu" aria-label="Past chats">
           {props.canEdit && (
             <>
               <button className="new" role="menuitem" onClick={() => choose(props.onNew)}>

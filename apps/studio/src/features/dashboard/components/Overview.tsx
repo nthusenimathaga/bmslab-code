@@ -1,5 +1,5 @@
 import type { Overview as OverviewData } from '@bms/shared/dashboard'
-import { rand, when } from '../../../lib/format'
+import { ago, bytes, rand, when } from '../../../lib/format'
 import type { SectionProps } from '../sections'
 import { useLoad } from '../useLoad'
 import { Dot, Head, Waiting } from './parts'
@@ -9,7 +9,7 @@ const dayKey = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padSt
 const shortDay = (d: Date) => d.toLocaleDateString('en-ZA', { day: 'numeric', month: 'short' })
 export const logTone = (type: string) => (type === 'error' ? 'red' : type === 'payment' ? 'green' : type === 'sign-in' ? 'grey' : 'navy')
 
-/** How the app is doing: visits, the figures the app itself keeps, what happened lately, and its health. */
+/** How the app is doing, in plain words: whether it is open, who came, its own figures and what happened lately. */
 export function Overview({ appId, env }: SectionProps) {
   const { data, refusal } = useLoad<OverviewData>(`/apps/${appId}/dashboard/overview?env=${env}`)
   if (!data) {
@@ -33,11 +33,27 @@ export function Overview({ appId, env }: SectionProps) {
         <span className="sub">Last 7 days</span>
       </Head>
 
+      <p className="state-line">
+        <Dot tone={data.status.ok ? 'green' : 'orange'} />
+        {data.status.text}
+        {data.changedAt && <span className="sub">Last changed {ago(data.changedAt).toLowerCase()}</span>}
+      </p>
+
       <div className="kpis" data-testid="kpis">
         <div>
-          <p className="sub">Visits</p>
+          <p className="sub">Total opens</p>
           <b>{count(data.visits)}</b>
         </div>
+        <div>
+          <p className="sub">Unique visitors</p>
+          <b>{count(data.visitors)}</b>
+        </div>
+        {data.users !== null && (
+          <div>
+            <p className="sub">Signed-up users</p>
+            <b>{count(data.users)}</b>
+          </div>
+        )}
         {data.figures.map((f) => (
           <div key={f.label}>
             <p className="sub">{f.label}</p>
@@ -45,8 +61,8 @@ export function Overview({ appId, env }: SectionProps) {
           </div>
         ))}
         <div>
-          <p className="sub">Errors</p>
-          <b>{count(data.errors)}</b>
+          <p className="sub">Storage used</p>
+          <b>{bytes(data.spaceBytes)}</b>
         </div>
       </div>
 
@@ -68,42 +84,26 @@ export function Overview({ appId, env }: SectionProps) {
         </section>
       )}
 
-      <div className="pair">
-        <section className="card">
-          <h2 className="h2">Recent activity</h2>
-          {data.activity.length ? (
-            <ul className="lines">
-              {data.activity.map((a, i) => (
-                <li key={i}>
-                  <span>
-                    <Dot tone={logTone(a.type)} />
-                    {a.text}
-                  </span>
-                  <span className="sub">{when(a.at)}</span>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p className="sub" style={{ marginTop: 10 }}>
-              Nothing has happened in the last 7 days.
-            </p>
-          )}
-        </section>
-        <section className="card">
-          <h2 className="h2">Health</h2>
+      <section className="card">
+        <h2 className="h2">Latest</h2>
+        {data.activity.length ? (
           <ul className="lines">
-            {data.health.map((h) => (
-              <li key={h.label}>
-                <span className="mut">{h.label}</span>
+            {data.activity.map((a, i) => (
+              <li key={i}>
                 <span>
-                  <Dot tone={h.ok ? 'green' : 'orange'} />
-                  {h.value}
+                  <Dot tone={logTone(a.type)} />
+                  {a.text}
                 </span>
+                <span className="sub">{when(a.at)}</span>
               </li>
             ))}
           </ul>
-        </section>
-      </div>
+        ) : (
+          <p className="sub" style={{ marginTop: 10 }}>
+            Nothing has happened in the last 7 days.
+          </p>
+        )}
+      </section>
     </>
   )
 }

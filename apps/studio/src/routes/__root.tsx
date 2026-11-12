@@ -22,7 +22,7 @@ export const Route = createRootRoute({
   notFoundComponent: () => (
     <main className="center">
       <div className="start">
-        <h1>We can’t find that page</h1>
+        <h1>Page not found</h1>
         <p className="mut" style={{ marginTop: 10 }}>
           <a href="/">Back to your apps</a>
         </p>

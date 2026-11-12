@@ -74,7 +74,7 @@ const WAITLIST_UNIQUE = `CREATE UNIQUE INDEX "waitlist_phone_unique" ON "waitlis
 async function newOwner(page: Page, email: string, business: string) {
   const invite = ops<{ code: string }>('invite:create', '--email', email, '--business', business)
   await signIn(page, email, invite.code)
-  await page.getByLabel('What you do').selectOption('Hair and beauty')
+  await page.getByLabel('What you do').fill('Hair salon & barber')
   await page.getByLabel('Town or city').fill('Soshanguve')
   await page.getByLabel('Business phone').fill('82 555 0142')
   await page.getByRole('checkbox').check()
@@ -143,24 +143,24 @@ test('the first publish waits for review, and the reviewer can ask for changes',
   const dialog = await openPublish()
   await expect(dialog.getByText('Version 1')).toBeVisible()
   await expect(dialog.getByText(OWN_HOST)).toBeVisible()
-  await expect(dialog.getByTestId('publish-checks')).toContainText('Live’s database is ready')
+  await expect(dialog.getByTestId('publish-checks')).toContainText('Online storage ready')
   await expect(dialog.locator('[data-state="block"]')).toHaveCount(0)
-  await expect(dialog.getByText('First publish is reviewed by the BMS Lab team.')).toBeVisible()
+  await expect(dialog.getByText('Our team checks your app before it goes online for customers.')).toBeVisible()
   await expect(dialog.getByRole('button', { name: 'Publish' })).toBeDisabled()
   await dialog.getByRole('checkbox', { name: 'I understand live data starts empty' }).check()
   await dialog.getByRole('button', { name: 'Publish' }).click()
 
   // Submitted: the trail shows where it is, and nothing is live yet.
   await expect(owner).toHaveURL(new RegExp(`/apps/${appId}/release$`))
-  await expect(owner.getByRole('heading', { name: 'Submitted for review' })).toBeVisible()
-  await expect(owner.getByTestId('release-state')).toHaveText('In review')
+  await expect(owner.getByRole('heading', { name: 'Being Checked by Our Team' })).toBeVisible()
+  await expect(owner.getByTestId('release-state')).toHaveText('Being checked')
   await expect(owner.getByTestId('review-trail').getByRole('listitem')).toHaveText([/Submitted.*version 1/, /Automatic checks done/, /Team review.*In progress/, new RegExp(`Live.*${OWN_HOST}`)])
   expect((await request.get(LIVE_URL)).status()).toBe(404)
 
   // A second submission cannot be made while one is waiting.
   const again = await owner.request.post(`/api/apps/${appId}/publish`, { headers: origin(), data: { understood: true } })
   expect(again.status()).toBe(409)
-  expect(await again.json()).toMatchObject({ code: 'blocked', message: 'Version 1 is in review' })
+  expect(await again.json()).toMatchObject({ code: 'blocked', message: 'Version 1 is being checked' })
 
   // The reviewer's queue is closed to everyone else.
   expect((await owner.request.get('/api/admin/reviews')).status()).toBe(404)
@@ -169,9 +169,9 @@ test('the first publish waits for review, and the reviewer can ask for changes',
   await queue.getByRole('button', { name: /Lerato Bookings/ }).click()
   const details = reviewer.getByRole('region', { name: 'Details' })
   await expect(details.getByRole('heading', { name: 'Lerato Bookings' })).toBeVisible()
-  await expect(details).toContainText(`${OWN_HOST} · version 1 · First publish`)
+  await expect(details).toContainText(`${OWN_HOST} · version 1 · First time online`)
   await expect(details).toContainText('Sign-in · sms, email')
-  await expect(details).toContainText('Live’s database is ready')
+  await expect(details).toContainText('Online storage ready')
   // Approve waits for the checklist.
   await expect(details.getByRole('button', { name: 'Approve' })).toBeDisabled()
 
@@ -181,19 +181,19 @@ test('the first publish waits for review, and the reviewer can ask for changes',
   await shown.close()
 
   // Request changes: a note and the items to fix reach the owner, on the page and by email.
-  await details.getByRole('button', { name: 'Request changes' }).click()
+  await details.getByRole('button', { name: 'Request fixes' }).click()
   await details.getByLabel('What the owner needs to change').fill('Please add your salon’s address and a contact number to the footer.')
   await details.getByLabel('Items, one on each line').fill('Business address in the footer\nContact number in the footer')
   await details.getByRole('button', { name: 'Send to the owner' }).click()
   await expect(queue.getByRole('button', { name: /Lerato Bookings/ })).toContainText('Changes asked')
 
   await owner.reload()
-  await expect(owner.getByRole('heading', { name: 'Changes requested' })).toBeVisible()
-  await expect(owner.getByText('Sipho · BMS Lab review')).toBeVisible()
+  await expect(owner.getByRole('heading', { name: 'Fixes Needed' })).toBeVisible()
+  await expect(owner.getByText('Sipho · BMS Lab team')).toBeVisible()
   await expect(owner.getByText('Please add your salon’s address and a contact number to the footer.')).toBeVisible()
   await expect(owner.getByText('Business address in the footer')).toBeVisible()
   await expect(owner.getByRole('button', { name: 'Fix it with the builder' })).toBeVisible()
-  expect(lastMail(OWNER)?.subject).toBe('Lerato Bookings: changes requested')
+  expect(lastMail(OWNER)?.subject).toBe('Lerato Bookings: fixes needed')
 
   // The owner replies, and the reviewer reads it.
   await owner.getByRole('button', { name: 'Reply to reviewer' }).click()
@@ -212,7 +212,7 @@ test('once approved, the salon is live at its own address', async ({ request }) 
   const dialog = await openPublish()
   await dialog.getByRole('checkbox', { name: 'I understand live data starts empty' }).check()
   await dialog.getByRole('button', { name: 'Publish' }).click()
-  await expect(owner.getByRole('heading', { name: 'Submitted for review' })).toBeVisible()
+  await expect(owner.getByRole('heading', { name: 'Being Checked by Our Team' })).toBeVisible()
 
   await reviewer.goto('/admin/review')
   await reviewer.getByRole('list', { name: 'Queue' }).getByRole('button', { name: /Lerato Bookings/ }).click()
@@ -222,11 +222,11 @@ test('once approved, the salon is live at its own address', async ({ request }) 
   await expect(reviewer.getByRole('list', { name: 'Queue' }).getByRole('button', { name: /Lerato Bookings/ })).toHaveCount(0)
 
   // The owner's page follows the rollout by itself and ends on "You're live".
-  await expect(owner.getByRole('heading', { name: 'You’re live' })).toBeVisible({ timeout: 8 * MINUTE })
-  await expect(owner.getByTestId('release-state')).toHaveText('Live')
+  await expect(owner.getByRole('heading', { name: 'You’re Online!' })).toBeVisible({ timeout: 8 * MINUTE })
+  await expect(owner.getByTestId('release-state')).toHaveText('Online')
   await expect(owner.getByTestId('live-address')).toHaveText(OWN_HOST)
   await expect(owner.getByText(/Version 1 · approved today/)).toBeVisible()
-  expect(lastMail(OWNER)?.subject).toBe('Lerato Bookings: is live')
+  expect(lastMail(OWNER)?.subject).toBe('Lerato Bookings: is online')
 
   // The app answers at its address: its pages from storage, its API from its pod.
   const page = await request.get(LIVE_URL)
@@ -250,7 +250,7 @@ test('once approved, the salon is live at its own address', async ({ request }) 
 
   // History knows which version is live. There is nothing to roll back to yet.
   await owner.goto(`/apps/${appId}/history`)
-  await expect(owner.getByTestId('live-version')).toContainText('Live is on version 1')
+  await expect(owner.getByTestId('live-version')).toContainText('Online is on version 1')
   await expect(owner.getByRole('button', { name: /Roll back/ })).toHaveCount(0)
 })
 
@@ -262,11 +262,11 @@ test('a change is published and rolled back in one action', async ({ request }) 
   // Not a first publish, and nothing new for a person to look at: it goes straight out.
   const dialog = await openPublish()
   await expect(dialog.getByText('Version 2')).toBeVisible()
-  await expect(dialog.getByTestId('publish-checks')).toContainText('Live’s data can take this version')
+  await expect(dialog.getByTestId('publish-checks')).toContainText('Safe for your Online data')
   await expect(dialog.getByRole('checkbox')).toHaveCount(0)
   await expect(dialog.getByText(/reviewed by the BMS Lab team/)).toHaveCount(0)
   await dialog.getByRole('button', { name: 'Publish' }).click()
-  await expect(owner.getByRole('heading', { name: 'You’re live' })).toBeVisible({ timeout: 8 * MINUTE })
+  await expect(owner.getByRole('heading', { name: 'You’re Online!' })).toBeVisible({ timeout: 8 * MINUTE })
   await expect(owner.getByText(/Version 2 · published today/)).toBeVisible()
 
   // Live now serves version 2, and its database has the new table.
@@ -276,7 +276,7 @@ test('a change is published and rolled back in one action', async ({ request }) 
 
   // Roll back, from History: one press.
   await owner.goto(`/apps/${appId}/history`)
-  await expect(owner.getByTestId('live-version')).toContainText('Live is on version 2')
+  await expect(owner.getByTestId('live-version')).toContainText('Online is on version 2')
   await owner.getByRole('button', { name: 'Roll back to version 1' }).click()
   await expect(owner.getByRole('heading', { name: 'Live is back on version 1' })).toBeVisible({ timeout: 5 * MINUTE })
 
@@ -286,7 +286,7 @@ test('a change is published and rolled back in one action', async ({ request }) 
   expect(await liveTables()).toContain('waitlist')
   // There is nothing further back to roll to.
   await owner.goto(`/apps/${appId}/history`)
-  await expect(owner.getByTestId('live-version')).toContainText('Live is on version 1')
+  await expect(owner.getByTestId('live-version')).toContainText('Online is on version 1')
   await expect(owner.getByRole('button', { name: /Roll back/ })).toHaveCount(0)
 })
 
@@ -324,7 +324,7 @@ test('a version that doesn’t fit Live’s data is stopped with a plain reason'
   const clear = await openPublish()
   await expect(clear.locator('[data-state="block"]')).toHaveCount(0)
   await clear.getByRole('button', { name: 'Publish' }).click()
-  await expect(owner.getByRole('heading', { name: 'You’re live' })).toBeVisible({ timeout: 8 * MINUTE })
+  await expect(owner.getByRole('heading', { name: 'You’re Online!' })).toBeVisible({ timeout: 8 * MINUTE })
   expect(await (await request.get(LIVE_URL)).text()).toContain('content="three"')
   expect(liveSql(`select count(*) from pg_indexes where indexname = 'waitlist_phone_unique'`)).toMatch(/\n\s+1\n/)
 })
@@ -333,12 +333,12 @@ test('a domain is connected, made the primary address, and another is bought', a
   test.setTimeout(8 * MINUTE)
   await dashboard('domain')
   const addresses = panel().getByTestId('addresses')
-  await expect(addresses.getByRole('row', { name: new RegExp(`^${OWN_HOST.replaceAll('.', '\\.')} Primary`) })).toContainText('Live and secure')
+  await expect(addresses.getByRole('row', { name: new RegExp(`^${OWN_HOST.replaceAll('.', '\\.')} Main address`) })).toContainText('Online & secure')
 
   // Connect a domain the owner has. It waits for its DNS record, and the page says which.
   await panel().getByLabel('Domain you own').fill(`https://${DOMAIN}/`)
-  await panel().getByRole('button', { name: 'Connect' }).click()
-  await expect(addresses.getByRole('row', { name: new RegExp(DOMAIN) })).toContainText('Waiting for DNS record')
+  await panel().getByRole('button', { name: 'Link' }).click()
+  await expect(addresses.getByRole('row', { name: new RegExp(DOMAIN) })).toContainText('Waiting for domain setup')
   const pending = panel().getByTestId('pending-domain')
   await expect(pending.getByRole('heading', { name: `Finish connecting ${DOMAIN}` })).toBeVisible()
   await expect(pending.getByRole('row').nth(1)).toHaveText(new RegExp(`CNAME\\s*book\\s*${OWN_HOST}`))
@@ -346,12 +346,12 @@ test('a domain is connected, made the primary address, and another is bought', a
   expect((await request.get(`/api/edge/tls?domain=${DOMAIN}`)).status()).toBe(404)
   await pending.getByRole('button', { name: 'Check again' }).click()
   await expect(pending.getByText(/Last checked now/)).toBeVisible()
-  await expect(addresses.getByRole('row', { name: new RegExp(DOMAIN) })).toContainText('Waiting for DNS record')
+  await expect(addresses.getByRole('row', { name: new RegExp(DOMAIN) })).toContainText('Waiting for domain setup')
 
   // The owner adds the record where they bought the domain. The next check finds it.
   ops('dns:fake', DOMAIN, 'CNAME', OWN_HOST)
   await pending.getByRole('button', { name: 'Check again' }).click()
-  await expect(addresses.getByRole('row', { name: new RegExp(DOMAIN) })).toContainText('Live and secure', { timeout: 3 * MINUTE })
+  await expect(addresses.getByRole('row', { name: new RegExp(DOMAIN) })).toContainText('Online & secure', { timeout: 3 * MINUTE })
   await expect(pending).toHaveCount(0)
   expect((await request.get(`/api/edge/tls?domain=${DOMAIN}`)).status()).toBe(200)
   expect((await request.get(`/api/edge/tls?domain=someone-else.example.com`)).status()).toBe(404)
@@ -360,14 +360,14 @@ test('a domain is connected, made the primary address, and another is bought', a
   await expect.poll(async () => (await request.get(DOMAIN_URL, { maxRedirects: 0 })).headers().location, { timeout: MINUTE }).toBe(`${LIVE_URL}/`)
 
   // Made primary, the two swap: the domain serves the app and the app's own address redirects to it.
-  await addresses.getByRole('row', { name: new RegExp(DOMAIN) }).getByRole('button', { name: 'Make primary' }).click()
-  await expect(addresses.getByRole('row', { name: new RegExp(DOMAIN) })).toContainText('Primary', { timeout: 3 * MINUTE })
+  await addresses.getByRole('row', { name: new RegExp(DOMAIN) }).getByRole('button', { name: 'Make main' }).click()
+  await expect(addresses.getByRole('row', { name: new RegExp(DOMAIN) })).toContainText('Main address', { timeout: 3 * MINUTE })
   await expect.poll(async () => (await request.get(`${LIVE_URL}/book?x=1`, { maxRedirects: 0 })).headers().location, { timeout: MINUTE }).toBe(`${DOMAIN_URL}/book?x=1`)
   expect(await (await request.get(DOMAIN_URL)).text()).toContain('<div id="root">')
   await expect.poll(async () => (await request.get(`${DOMAIN_URL}/api/health`)).status(), { timeout: 2 * MINUTE }).toBe(200)
 
   // Buy a domain: search, add one to the order, and it comes back registered and connected.
-  await panel().getByRole('button', { name: 'Buy a domain' }).click()
+  await panel().getByRole('button', { name: 'Buy a web address' }).click()
   await panel().getByLabel('Search domains').fill(`lerato${tail}`)
   await panel().getByRole('button', { name: 'Search' }).click()
   const offers = panel().getByTestId('offers')
@@ -381,7 +381,7 @@ test('a domain is connected, made the primary address, and another is bought', a
   // The workspace has no card saved, so buying sends the owner to PayFast's page to pay. The
   // page is kept from loading here: PayFast cannot call back into this machine anyway.
   await owner.route('**/api/billing/pay/*', (route) => route.fulfill({ status: 200, contentType: 'text/html', body: 'On the way to PayFast' }))
-  const [pay] = await Promise.all([owner.waitForRequest(/\/api\/billing\/pay\//), panel().getByRole('button', { name: 'Buy and connect' }).click()])
+  const [pay] = await Promise.all([owner.waitForRequest(/\/api\/billing\/pay\//), panel().getByRole('button', { name: 'Buy & link' }).click()])
   await owner.unroute('**/api/billing/pay/*')
   const invoiceId = pay.url().split('/').at(-1)!
   // Nothing is registered until PayFast says the money moved.
@@ -389,8 +389,8 @@ test('a domain is connected, made the primary address, and another is bought', a
   expect(unpaid.find((o) => o.domain === BOUGHT)).toMatchObject({ available: true })
   expect((await request.post('/api/hooks/payfast', { headers: asForm, data: payfastNotification(invoiceId, '99.00', [['token', `tok-${run}`]]) })).status()).toBe(200)
   await dashboard('domain')
-  await expect(addresses.getByRole('row', { name: new RegExp(`^${BOUGHT.replaceAll('.', '\\.')}`) })).toContainText('Live and secure', { timeout: 3 * MINUTE })
-  await expect(addresses.getByRole('row', { name: new RegExp(`^www\\.${BOUGHT.replaceAll('.', '\\.')}`) })).toContainText('Live and secure')
+  await expect(addresses.getByRole('row', { name: new RegExp(`^${BOUGHT.replaceAll('.', '\\.')}`) })).toContainText('Online & secure', { timeout: 3 * MINUTE })
+  await expect(addresses.getByRole('row', { name: new RegExp(`^www\\.${BOUGHT.replaceAll('.', '\\.')}`) })).toContainText('Online & secure')
   // It is taken now, for anyone who searches again.
   const offersAgain = await getJson<{ domain: string; available: boolean }[]>(`/apps/${appId}/domains/search?q=lerato${tail}`)
   expect(offersAgain.find((o) => o.domain === BOUGHT)).toMatchObject({ available: false })
@@ -417,7 +417,7 @@ test('an idle app sleeps, and wakes on the next request', async ({ request }) =>
   expect(await (await request.get(DOMAIN_URL)).text()).toContain('<div id="root">')
   expect(liveReplicas()).toBe('0')
   await owner.goto(`/apps/${appId}?view=dashboard&section=overview`)
-  await owner.getByRole('group', { name: 'Environment' }).getByRole('button', { name: 'Live' }).click()
+  await owner.getByRole('group', { name: 'Viewing' }).getByRole('button', { name: 'Online' }).click()
   await expect(panel().getByRole('listitem').filter({ hasText: 'Live app' })).toContainText('Asleep · wakes on the next visit')
   await owner.getByRole('group', { name: 'Environment' }).getByRole('button', { name: 'Test' }).click()
 
@@ -445,7 +445,7 @@ test('pausing shows the “taking a break” page, and deleting takes the app of
     expect(text).toContain('Soshanguve')
   }
   await panel().getByRole('button', { name: 'Resume' }).click()
-  await expect(panel().getByText('Pause the app')).toBeVisible({ timeout: 3 * MINUTE })
+  await expect(panel().getByText('Pause app')).toBeVisible({ timeout: 3 * MINUTE })
   await expect.poll(async () => (await request.get(`${DOMAIN_URL}/api/health`)).status(), { timeout: 2 * MINUTE }).toBe(200)
 
   // Delete: the owner types the app's name. It is gone from the studio and from every address at once.

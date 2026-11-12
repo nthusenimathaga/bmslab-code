@@ -16,7 +16,7 @@ export function Answers(props: { options: BriefOption[]; multi: boolean; busy: b
       />
       {props.multi && (
         <div className="row between">
-          <span className="sub">Choose any that apply.</span>
+          <span className="sub">Pick as many as you like.</span>
           <button className="b bp b-sm" disabled={props.busy || !picked.length} onClick={() => props.onAnswer(picked.join(', '))}>
             Send answer
           </button>

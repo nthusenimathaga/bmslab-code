@@ -96,7 +96,7 @@ export function createDomainService(deps: { db: Db; config: AppsConfig; apps: Ap
   /** An app that has its address, or a refusal: there is nothing to point a domain at before then. */
   async function built(viewer: Member, appId: string) {
     const app = await findApp(db, viewer, appId)
-    if (!app.slug) throw refuse(409, 'not_built', 'Your app gets its address when its plan is approved.')
+    if (!app.slug) throw refuse(409, 'not_built', 'App not ready yet.')
     return { ...app, slug: app.slug }
   }
 
@@ -107,7 +107,7 @@ export function createDomainService(deps: { db: Db; config: AppsConfig; apps: Ap
       .from(schema.domains)
       .where(and(eq(schema.domains.host, host), eq(schema.domains.appId, app.id)))
       .limit(1)
-    if (!domain) throw refuse(404, 'not_found', 'This app has no such domain.')
+    if (!domain) throw refuse(404, 'not_found', 'This app has no such web address.')
     return { app, domain }
   }
 
@@ -120,7 +120,7 @@ export function createDomainService(deps: { db: Db; config: AppsConfig; apps: Ap
       const test = await apps.running(app.id, 'test')
       const domains = await db.select().from(schema.domains).where(eq(schema.domains.appId, app.id)).orderBy(schema.domains.createdAt)
       const primary = new URL(await apps.primaryUrl({ ...app, slug: app.slug })).host
-      const up: Pick<Address, 'status' | 'tone'> = app.pausedAt ? { status: 'Paused', tone: 'grey' } : live ? { status: 'Live and secure', tone: 'green' } : { status: 'Not published yet', tone: 'grey' }
+      const up: Pick<Address, 'status' | 'tone'> = app.pausedAt ? { status: 'Paused', tone: 'grey' } : live ? { status: 'Online & secure', tone: 'green' } : { status: 'Not online yet', tone: 'grey' }
       const own = ownHost(app.slug)
       return {
         addresses: [
@@ -132,10 +132,10 @@ export function createDomainService(deps: { db: Db; config: AppsConfig; apps: Ap
               kind: 'domain',
               primary: primary === d.host,
               verified: Boolean(d.verifiedAt),
-              ...(d.verifiedAt ? up : { status: 'Waiting for DNS record', tone: 'orange' }),
+              ...(d.verifiedAt ? up : { status: 'Waiting for domain setup', tone: 'orange' }),
             }),
           ),
-          { host: new URL(apps.previewUrl(app.slug)).host, url: apps.previewUrl(app.slug), kind: 'test', primary: false, verified: false, status: test ? 'Test version · private' : 'Not built yet', tone: test ? 'green' : 'grey' },
+          { host: new URL(apps.previewUrl(app.slug)).host, url: apps.previewUrl(app.slug), kind: 'test', primary: false, verified: false, status: test ? 'Test version (private)' : 'Not built yet', tone: test ? 'green' : 'grey' },
         ],
         pending: domains.filter((d) => !d.verifiedAt).map((d) => ({ host: d.host, registrable: registrable(d.host), record: d.record, lastCheckedAt: d.lastCheckedAt?.toISOString() ?? null })),
         canEdit,
@@ -148,16 +148,16 @@ export function createDomainService(deps: { db: Db; config: AppsConfig; apps: Ap
       const app = await built(viewer, appId)
       const host = hostOf(input)
       const studio = new URL(config.STUDIO_URL).host
-      if (!host) throw refuse(400, 'invalid', 'Enter a domain, such as www.yourbusiness.co.za.')
+      if (!host) throw refuse(400, 'invalid', 'Enter a web address, such as www.yourbusiness.co.za.')
       if (host === config.APPS_DOMAIN || host.endsWith(`.${config.APPS_DOMAIN}`) || host === studio || host.endsWith(`.${registrable(studio)}`)) {
-        throw refuse(400, 'invalid', 'That address belongs to BMS Lab. Enter a domain of your own.')
+        throw refuse(400, 'invalid', 'That address belongs to BMS Lab. Enter a web address of your own.')
       }
       const added = await db
         .insert(schema.domains)
         .values({ host, appId: app.id, record: recordFor(host, ownHost(app.slug), config.EDGE_IP), createdBy: viewer.user.id })
         .onConflictDoNothing()
         .returning()
-      if (!added.length) throw refuse(409, 'taken', 'That domain is already connected to an app.')
+      if (!added.length) throw refuse(409, 'taken', 'That address is already linked to an app.')
       await check(added[0]!, app.slug)
     },
 
@@ -179,7 +179,7 @@ export function createDomainService(deps: { db: Db; config: AppsConfig; apps: Ap
       const app = await built(viewer, appId)
       if (host !== ownHost(app.slug)) {
         const { domain } = await owned(viewer, appId, host)
-        if (!domain.verifiedAt) throw refuse(409, 'not_verified', 'That domain is not connected yet. Add its DNS record first.')
+        if (!domain.verifiedAt) throw refuse(409, 'not_verified', 'That web address is not linked yet. Add its DNS details first.')
       }
       await db
         .update(schema.apps)
@@ -303,7 +303,7 @@ export function createDomainService(deps: { db: Db; config: AppsConfig; apps: Ap
         .where(and(isNull(schema.domains.verifiedAt), isNull(schema.domains.nudgedAt), lt(schema.domains.createdAt, new Date(now.getTime() - 72 * HOUR))))
       for (const domain of lost) {
         await nudge(domain.host)
-        await tell(domain.appId, `${domain.host} is not connected yet`, `We still cannot see the DNS record for ${domain.host}, three days after you added it. Check the record where you bought the domain, or ask us to do it for you from the Domain page.`)
+        await tell(domain.appId, `${domain.host} is not connected yet`, `We still cannot see the DNS details for ${domain.host}, three days after you added them. Check them where you bought the web address, or ask us to set it up for you from the Web Address page.`)
       }
 
       const ending = await db
@@ -322,7 +322,7 @@ export function createDomainService(deps: { db: Db; config: AppsConfig; apps: Ap
         await nudge(domain.host)
         const [app] = await db.select({ workspaceId: schema.apps.workspaceId }).from(schema.apps).where(eq(schema.apps.id, domain.appId)).limit(1)
         const renewed = app?.workspaceId && deps.billing ? await deps.billing.chargeSaved(app.workspaceId, { kind: 'domain', description: `${domain.host} · renewal for 1 year`, amountCents: domain.priceCents ?? 0, domain: domain.host, appId: domain.appId }) : false
-        if (!renewed) await tell(domain.appId, `${domain.host} could not be renewed`, `We could not charge your card to renew ${domain.host}, which runs out on ${day(domain.expiresAt!)}. Pay the renewal on the Billing page to keep the domain.`)
+        if (!renewed) await tell(domain.appId, `${domain.host} could not be renewed`, `We could not charge your card to renew ${domain.host}, which runs out on ${day(domain.expiresAt!)}. Pay the renewal on the Billing page to keep the web address.`)
       }
     },
 

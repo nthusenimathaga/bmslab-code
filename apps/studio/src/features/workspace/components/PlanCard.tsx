@@ -13,7 +13,7 @@ export function PlanCard({ plan }: { plan: PlanProgress }) {
     <div className="plan-card" data-testid="plan-card">
       <button aria-expanded={open} onClick={() => setOpen(!open)}>
         <b>
-          Plan · {plan.done} of {plan.total}
+          Build steps · {plan.done} of {plan.total}
         </b>
         {plan.current && plan.stopped ? (
           <span className={failed ? 'bad' : undefined}>
@@ -21,7 +21,7 @@ export function PlanCard({ plan }: { plan: PlanProgress }) {
             {plan.current.title} stopped
           </span>
         ) : (
-          <span>{plan.current ? `Now: ${plan.current.title}` : plan.total > 0 && plan.done >= plan.total ? 'All steps built' : ''}</span>
+          <span>{plan.current ? `Now: ${plan.current.title}` : plan.total > 0 && plan.done >= plan.total ? 'All build steps finished!' : ''}</span>
         )}
         <Icon name={open ? 'chevronUp' : 'chevronDown'} size={14} />
       </button>

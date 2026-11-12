@@ -18,13 +18,13 @@ export const Route = createFileRoute('/_app/admin')({
 
 const pages = [
   { to: '/admin', label: 'Overview', exact: true },
-  { to: '/admin/review', label: 'Review', count: 'reviews' },
+  { to: '/admin/review', label: 'App Checks', count: 'reviews' },
   { to: '/admin/workspaces', label: 'Workspaces' },
   { to: '/admin/invites', label: 'Invites' },
   { to: '/admin/builds', label: 'Builds' },
   { to: '/admin/help', label: 'Help', count: 'help' },
-  { to: '/admin/safety', label: 'Safety', count: 'flags' },
-  { to: '/admin/audit', label: 'Audit log' },
+  { to: '/admin/safety', label: 'Safety Alerts', count: 'flags' },
+  { to: '/admin/audit', label: 'Security Log' },
 ] as const
 
 function Console() {
@@ -50,10 +50,10 @@ function Console() {
         </div>
         <div className="foot">
           <Link to="/" style={{ height: 'auto', padding: 0 }}>
-            Back to the studio
+            Back to workspace
           </Link>
-          <button onClick={leave}>Close the console</button>
-          <span>{typeof window !== 'undefined' && window.location.hostname.endsWith('.localhost') ? 'This machine' : 'Production · South Africa'}</span>
+          <button onClick={leave}>Close console</button>
+          <span>{typeof window !== 'undefined' && window.location.hostname.endsWith('.localhost') ? 'Local computer' : 'Live System · South Africa'}</span>
         </div>
       </nav>
       <main>

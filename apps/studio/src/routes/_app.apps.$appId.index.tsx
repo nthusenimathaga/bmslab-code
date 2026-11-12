@@ -62,7 +62,7 @@ function Workspace() {
             </Link>
           </nav>
           {dashboard ? <span className="gap" /> : <AddressBar preview={preview} />}
-          <EnvSwitch env={env} onPick={setEnv} />
+          {ws.live.version !== null && <EnvSwitch env={env} onPick={setEnv} />}
           <PublishButton appId={appId} name={ws.app.name} env={env} live={ws.live} canEdit={ws.app.canEdit} />
         </div>
       </header>
@@ -105,7 +105,7 @@ function Workspace() {
         ) : (
           <PreviewPane
             preview={preview}
-            empty={live ? 'Nothing is published yet. Live shows your app once it has been published.' : 'Your app will appear here once the first step is built.'}
+            empty={live ? 'Not online yet. Publish your app to see it here.' : 'App not ready yet.'}
             // A page that has just loaded has not heard that the owner is picking something.
             onLoad={() => selecting && preview.post({ bms: 'select', on: true })}
           />

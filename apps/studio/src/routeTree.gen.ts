@@ -20,6 +20,7 @@ import { Route as AppAdminRouteImport } from './routes/_app.admin'
 import { Route as AppBillingRouteImport } from './routes/_app.billing'
 import { Route as AppHelpRouteImport } from './routes/_app.help'
 import { Route as AppNewRouteImport } from './routes/_app.new'
+import { Route as AppSettingsRouteImport } from './routes/_app.settings'
 import { Route as AppTeamRouteImport } from './routes/_app.team'
 import { Route as AppAdminIndexRouteImport } from './routes/_app.admin.index'
 import { Route as AppAdminAuditRouteImport } from './routes/_app.admin.audit'
@@ -91,6 +92,11 @@ const AppHelpRoute = AppHelpRouteImport.update({
 const AppNewRoute = AppNewRouteImport.update({
   id: '/new',
   path: '/new',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppSettingsRoute = AppSettingsRouteImport.update({
+  id: '/settings',
+  path: '/settings',
   getParentRoute: () => AppRoute,
 } as any)
 const AppTeamRoute = AppTeamRouteImport.update({
@@ -195,6 +201,7 @@ export interface FileRoutesByFullPath {
   '/billing': typeof AppBillingRoute
   '/help': typeof AppHelpRoute
   '/new': typeof AppNewRoute
+  '/settings': typeof AppSettingsRoute
   '/team': typeof AppTeamRoute
   '/admin/audit': typeof AppAdminAuditRoute
   '/admin/help': typeof AppAdminHelpRoute
@@ -223,6 +230,7 @@ export interface FileRoutesByTo {
   '/billing': typeof AppBillingRoute
   '/help': typeof AppHelpRoute
   '/new': typeof AppNewRoute
+  '/settings': typeof AppSettingsRoute
   '/team': typeof AppTeamRoute
   '/': typeof AppIndexRoute
   '/admin/audit': typeof AppAdminAuditRoute
@@ -255,6 +263,7 @@ export interface FileRoutesById {
   '/_app/billing': typeof AppBillingRoute
   '/_app/help': typeof AppHelpRoute
   '/_app/new': typeof AppNewRoute
+  '/_app/settings': typeof AppSettingsRoute
   '/_app/team': typeof AppTeamRoute
   '/_app/': typeof AppIndexRoute
   '/_app/admin/audit': typeof AppAdminAuditRoute
@@ -288,6 +297,7 @@ export interface FileRouteTypes {
     | '/billing'
     | '/help'
     | '/new'
+    | '/settings'
     | '/team'
     | '/admin/audit'
     | '/admin/help'
@@ -316,6 +326,7 @@ export interface FileRouteTypes {
     | '/billing'
     | '/help'
     | '/new'
+    | '/settings'
     | '/team'
     | '/'
     | '/admin/audit'
@@ -347,6 +358,7 @@ export interface FileRouteTypes {
     | '/_app/billing'
     | '/_app/help'
     | '/_app/new'
+    | '/_app/settings'
     | '/_app/team'
     | '/_app/'
     | '/_app/admin/audit'
@@ -453,6 +465,13 @@ declare module '@tanstack/react-router' {
       path: '/new'
       fullPath: '/new'
       preLoaderRoute: typeof AppNewRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/settings': {
+      id: '/_app/settings'
+      path: '/settings'
+      fullPath: '/settings'
+      preLoaderRoute: typeof AppSettingsRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/team': {
@@ -618,6 +637,7 @@ interface AppRouteChildren {
   AppBillingRoute: typeof AppBillingRoute
   AppHelpRoute: typeof AppHelpRoute
   AppNewRoute: typeof AppNewRoute
+  AppSettingsRoute: typeof AppSettingsRoute
   AppTeamRoute: typeof AppTeamRoute
   AppIndexRoute: typeof AppIndexRoute
   AppAdminAccessRoute: typeof AppAdminAccessRoute
@@ -636,6 +656,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppBillingRoute: AppBillingRoute,
   AppHelpRoute: AppHelpRoute,
   AppNewRoute: AppNewRoute,
+  AppSettingsRoute: AppSettingsRoute,
   AppTeamRoute: AppTeamRoute,
   AppIndexRoute: AppIndexRoute,
   AppAdminAccessRoute: AppAdminAccessRoute,

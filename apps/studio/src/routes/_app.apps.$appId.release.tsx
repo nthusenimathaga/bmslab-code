@@ -14,13 +14,13 @@ export const Route = createFileRoute('/_app/apps/$appId/release')({
 })
 
 const label: Record<ReleaseState, { text: string; dot: string }> = {
-  review: { text: 'In review', dot: 'orange' },
-  changes: { text: 'Changes requested', dot: 'orange' },
-  rejected: { text: 'Not approved', dot: 'red' },
+  review: { text: 'Being checked', dot: 'orange' },
+  changes: { text: 'Fixes Needed', dot: 'orange' },
+  rejected: { text: 'Not Approved', dot: 'red' },
   cancelled: { text: 'Cancelled', dot: '' },
-  rolling: { text: 'Going live', dot: 'navy pulse' },
-  live: { text: 'Live', dot: 'green' },
-  failed: { text: 'Not published', dot: 'red' },
+  rolling: { text: 'Going online', dot: 'navy pulse' },
+  live: { text: 'Online', dot: 'green' },
+  failed: { text: 'Not online', dot: 'red' },
 }
 
 /** What became of the app's newest release: in review, changes requested, live, or stopped. */
@@ -61,8 +61,8 @@ function ReleasePage() {
       <main>
         {!props ? (
           <div className="rel-box">
-            <h1>Not published yet</h1>
-            <p className="lead">Press Publish in the workspace when your app is ready for customers.</p>
+            <h1>Not online yet</h1>
+            <p className="lead">Press Publish in your workspace when ready.</p>
             <div className="rel-acts">
               <Link className="b bp" to="/apps/$appId" params={{ appId }}>
                 Back to workspace

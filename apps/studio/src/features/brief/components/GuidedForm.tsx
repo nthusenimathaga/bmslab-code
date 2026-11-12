@@ -59,12 +59,12 @@ export function GuidedForm({ appId, chat }: { appId: string; chat: BriefChat }) 
       </div>
       <div className="row between" style={{ marginTop: 32 }}>
         <Link to="/apps/$appId/brief/chat" params={{ appId }} className="mut" style={{ textDecoration: 'none' }}>
-          See the whole conversation
+          Show full chat
         </Link>
         <span className="row">
           {ready && (
             <Link className="b" to="/apps/$appId/brief" params={{ appId }}>
-              Review brief
+              Check summary
             </Link>
           )}
           <button className="b bp" style={{ padding: '0 16px' }} disabled={chat.busy || !answer}>

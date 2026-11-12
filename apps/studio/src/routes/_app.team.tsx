@@ -33,37 +33,39 @@ function Team() {
   return (
     <div className="page">
       <TopBar me={me} current="team" />
-      <main className="main w-880">
-        <div className="row between wrap">
-          <div>
-            <h1>Team</h1>
-            <p className="mut" style={{ marginTop: 4 }}>
-              People who can work on your apps in BMS Lab.
-            </p>
+      <div className="scroll">
+        <main className="main w-1040">
+          <div className="row between wrap">
+            <div>
+              <h1>Team</h1>
+              <p className="mut" style={{ marginTop: 4 }}>
+                People who help build your apps in BMS Lab.
+              </p>
+            </div>
+            {team.canManage && (
+              <button className="b bp" onClick={() => invite.current?.showModal()}>
+                <Icon name="plus" size={15} stroke={2} />
+                Invite team member
+              </button>
+            )}
           </div>
-          {team.canManage && (
-            <button className="b bp" onClick={() => invite.current?.showModal()}>
-              <Icon name="plus" size={15} stroke={2} />
-              Invite someone
-            </button>
-          )}
-        </div>
-        <div style={{ marginTop: 12, display: 'flex', flexDirection: 'column', gap: 8 }}>
-          <Problem>{action.error}</Problem>
-          {notice && <p className="note note-ok">{notice}</p>}
-        </div>
+          <div style={{ marginTop: 12, display: 'flex', flexDirection: 'column', gap: 8 }}>
+            <Problem>{action.error}</Problem>
+            {notice && <p className="note note-ok">{notice}</p>}
+          </div>
 
-        <TeamTable team={team} busy={action.busy} change={change} />
-      </main>
-      {team.canManage && (
-        <InviteDialog
-          dialog={invite}
-          onSent={async (email) => {
-            await router.invalidate()
-            setNotice(`Invite sent to ${email}.`)
-          }}
-        />
-      )}
+          <TeamTable team={team} busy={action.busy} change={change} />
+        </main>
+        {team.canManage && (
+          <InviteDialog
+            dialog={invite}
+            onSent={async (email) => {
+              await router.invalidate()
+              setNotice(`Invite sent to ${email}.`)
+            }}
+          />
+        )}
+      </div>
     </div>
   )
 }

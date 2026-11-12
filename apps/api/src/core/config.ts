@@ -38,6 +38,8 @@ export const serverConfig = () => {
     // Who asks the briefing questions and checks a brief: Claude, or the scripted stand-in.
     AI_DRIVER: z.enum(['fake', 'anthropic']).default('fake'),
     ANTHROPIC_API_KEY: z.string().optional(),
+    // Voice typing in the studio. Without it the microphone says voice is not set up.
+    ASSEMBLYAI_API_KEY: z.string().optional(),
   })
   if (env.AI_DRIVER === 'anthropic' && !env.ANTHROPIC_API_KEY) {
     throw new Error('Invalid environment:\n  ANTHROPIC_API_KEY: needed when AI_DRIVER is anthropic')

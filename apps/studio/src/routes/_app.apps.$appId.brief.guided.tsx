@@ -18,11 +18,13 @@ export const Route = createFileRoute('/_app/apps/$appId/brief/guided')({
 function GuidedBrief() {
   const { appId } = Route.useParams()
   const loaded = Route.useLoaderData()
+  const { me } = Route.useRouteContext()
   const chat = useBriefChat(appId, loaded.brief, { guided: true })
 
   return (
     <div className="page">
       <FlowBar
+        deletable={me.role === 'owner' && loaded.stage !== 'approved' ? { id: loaded.id, name: loaded.name } : null}
         title={chat.brief.appName ?? 'New app'}
         step="brief"
         back={
@@ -31,9 +33,11 @@ function GuidedBrief() {
           </Link>
         }
       />
-      <main className="wizard">
-        <GuidedForm appId={appId} chat={chat} />
-      </main>
+      <div className="scroll">
+        <main className="wizard">
+          <GuidedForm appId={appId} chat={chat} />
+        </main>
+      </div>
     </div>
   )
 }

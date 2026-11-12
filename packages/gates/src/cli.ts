@@ -53,7 +53,7 @@ async function main() {
 
   await mkdir(join(appDir, '.gates'), { recursive: true })
   await writeFile(join(appDir, '.gates/report.json'), JSON.stringify(result, null, 2))
-  console.log(result.ok ? 'All nine gates passed.' : `Stopped at gate ${result.gates.length} of 9.`)
+  console.log(result.ok ? 'All 9 safety checks passed!' : `Stopped at gate ${result.gates.length} of 9.`)
   process.exit(result.ok ? 0 : 1)
 }
 

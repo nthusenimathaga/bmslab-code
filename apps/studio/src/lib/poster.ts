@@ -13,7 +13,7 @@ export function posterPdf(poster: { name: string; address: string; code: boolean
   }
 
   line(poster.name, 40, 690)
-  line('Scan to open on your phone', 20, 640, 0.35)
+  line('Scan to open on phone', 20, 640, 0.35)
   // The code, with the quiet border around it that scanners need.
   const side = 330
   const module = side / (poster.code.length + 8)

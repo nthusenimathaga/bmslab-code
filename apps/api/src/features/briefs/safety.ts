@@ -25,7 +25,7 @@ const rules: { rule: string; severity: SafetyHit['severity']; pattern: RegExp; r
     rule: 'credit',
     severity: 'high',
     pattern: /\b(loans?|lend(?:s|ing)?|money ?lend\w*|cash advances?|payday|micro ?lend\w*|mashonisa)\b/i,
-    reason: 'Lending money needs registration with the National Credit Regulator.',
+    reason: 'Cash loans need NCR registration.',
   },
   {
     rule: 'gambling',
@@ -49,7 +49,7 @@ const rules: { rule: string; severity: SafetyHit['severity']; pattern: RegExp; r
     rule: 'medicines',
     severity: 'medium',
     pattern: /\b(pharmac\w+|(?:sell|sells|selling|deliver\w*) (?:medicines?|medication|prescription drugs))\b/i,
-    reason: 'Selling medicines needs a pharmacy licence.',
+    reason: 'Selling medicine needs a pharmacy licence.',
   },
   {
     rule: 'alcohol',
@@ -61,19 +61,19 @@ const rules: { rule: string; severity: SafetyHit['severity']; pattern: RegExp; r
     rule: 'weapons',
     severity: 'medium',
     pattern: /\b(firearms?|handguns?|rifles?|gun shop|ammunition)\b/i,
-    reason: 'Dealing in firearms needs a dealer’s licence.',
+    reason: 'Selling firearms needs a dealer licence.',
   },
   {
     rule: 'pyramid',
     severity: 'high',
     pattern: /\b(pyramid scheme|ponzi|recruit(?:s|ing)? (?:members|people) to earn|get rich quick|double your money)\b/i,
-    reason: 'Schemes that pay people for recruiting others are not allowed.',
+    reason: 'Pyramid schemes are not allowed.',
   },
   {
     rule: 'bulk-messaging',
     severity: 'medium',
     pattern: /\b(bought|purchased|scraped) (?:phone |contact |email |mailing )?(?:lists?|numbers|contacts)\b|\bbulk sms to (?:everyone|anyone|strangers)\b/i,
-    reason: 'Messages may only go to people who agreed to receive them.',
+    reason: 'Only message people who agreed to receive them.',
   },
 ]
 

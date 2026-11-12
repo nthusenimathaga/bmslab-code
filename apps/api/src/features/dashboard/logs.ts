@@ -48,6 +48,9 @@ export function createLogs(baseUrl: string, log: FastifyBaseLogger) {
     return rows ? Number(rows[0]?.n ?? 0) : null
   }
 
+  const pages = (platformNamespace: string, host: string) =>
+    `{kubernetes.pod_namespace=${quoted(platformNamespace)},kubernetes.container_name="caddy"} request.host:=${quoted(host)} request.method:=GET status:=200 resp_headers.Content-Type:"text/html"`
+
   const pod = (appId: string, env: 'test' | 'live') => `{kubernetes.pod_namespace=${quoted(`app-${appId}`)}} kubernetes.pod_name:${quoted(`${env}-`)}*`
 
   return {
@@ -72,11 +75,13 @@ export function createLogs(baseUrl: string, log: FastifyBaseLogger) {
     errors: (appId: string, env: 'test' | 'live') => count(`${pod(appId, env)} level:>=50`, 7),
 
     /** Pages the edge served for an address in the last week. Files, pictures and API calls are not visits. */
-    visits: (platformNamespace: string, host: string) =>
-      count(
-        `{kubernetes.pod_namespace=${quoted(platformNamespace)},kubernetes.container_name="caddy"} request.host:=${quoted(host)} request.method:=GET status:=200 resp_headers.Content-Type:"text/html"`,
-        7,
-      ),
+    visits: (platformNamespace: string, host: string) => count(pages(platformNamespace, host), 7),
+
+    /** Different connections that opened a page in the last week: about how many people came. */
+    async visitors(platformNamespace: string, host: string) {
+      const rows = await query(`${pages(platformNamespace, host)} | stats count_uniq(request.client_ip) as n`, { days: 7 })
+      return rows ? Number(rows[0]?.n ?? 0) : null
+    },
   }
 }
 

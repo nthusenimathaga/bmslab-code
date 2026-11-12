@@ -123,10 +123,10 @@ export type Flag = {
 }
 
 export const flagSources: Record<Flag['source'], string> = {
-  brief: 'Automatic check on the brief',
-  publish: 'Automatic check at publish',
-  sending: 'Automatic check on sending',
-  report: 'Report from the public',
+  brief: 'Summary',
+  publish: 'Publishing',
+  sending: 'Sending message',
+  report: 'User report',
 }
 
 export type AuditRow = {

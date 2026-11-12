@@ -25,7 +25,7 @@ describe('the scripted briefing agent', () => {
     expect(users.options?.map((o) => o.label)).toEqual(['My customers', 'My staff', 'Just me'])
     expect((await say('My customers, My staff')).asks).toBe('features')
     const payments = await say('Services and prices, Staff calendars, Booking page, Deposits')
-    expect(payments.text).toBe('Should people pay inside the app?')
+    expect(payments.text).toBe('Must customers pay in the app?')
     expect(payments.multi).toBeUndefined()
     expect((await say('PayFast')).asks).toBe('messages')
     const done = await say('SMS, Email')

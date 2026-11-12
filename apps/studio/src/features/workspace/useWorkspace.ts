@@ -23,7 +23,9 @@ export function useWorkspace(appId: string, loaded: WorkspaceView, search: { cha
   const [selecting, setSelecting] = useState(false)
   const [selection, setSelection] = useState<Selection | null>(null)
   // Test or Live. The platform remembers it for this person and this app.
-  const [env, setEnvState] = useState<Env>(loaded.env)
+  // Live exists only once something has been published, so before that it is always Test.
+  const [chosen, setEnvState] = useState<Env>(loaded.env)
+  const env: Env = ws.live.version === null ? 'test' : chosen
   const action = useAction()
   const { setError } = action
   const end = useRef<HTMLDivElement>(null)
@@ -133,10 +135,10 @@ export function useWorkspace(appId: string, loaded: WorkspaceView, search: { cha
   const blocked = state === 'queued' || state === 'running' || state === 'paused' || (state === 'waiting' && !question)
   const doing =
     state === 'running'
-      ? ((live?.runId === run?.id ? live?.text : run?.activity) ?? 'Working…')
+      ? ((live?.runId === run?.id ? live?.text : run?.activity) ?? 'Building…')
       : state === 'queued'
         ? (run ? run.ahead > 0 : ws.run !== null)
-          ? 'Waiting for the other chat to finish'
+          ? 'Waiting for other chat to finish'
           : 'Waiting to start'
         : null
 

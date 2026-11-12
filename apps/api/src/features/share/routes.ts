@@ -10,10 +10,10 @@ import type { ShareService } from './service'
 // when the studio shows the app in a frame; Partitioned keeps that copy apart from any other site's.
 const COOKIE = '__Host-bms_preview'
 
-const refused = `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Private test version</title>
+const refused = `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Private Test version</title>
 <body style="margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;font-family:system-ui,sans-serif;color:#0A0F1A;background:#F6F7F9">
-<main style="max-width:360px;padding:24px;text-align:center"><h1 style="margin:0;font-size:18px">This test version is private</h1>
-<p style="margin:8px 0 0;font-size:14px;line-height:1.5;color:#5A6472">Ask the owner for a test link to try it.</p></main></body></html>`
+<main style="max-width:360px;padding:24px;text-align:center"><h1 style="margin:0;font-size:18px">Private Test version</h1>
+<p style="margin:8px 0 0;font-size:14px;line-height:1.5;color:#5A6472">Ask the Owner for a Test link to try it.</p></main></body></html>`
 
 export function shareRoutes(app: FastifyInstance, share: ShareService) {
   app.get<{ Params: { id: string } }>('/api/apps/:id/share', async (req) => share.share(member(req), req.params.id))

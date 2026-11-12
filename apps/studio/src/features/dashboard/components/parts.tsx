@@ -1,6 +1,6 @@
 import type { Env } from '@bms/shared/dashboard'
 import type { ReactNode } from 'react'
-import { Icon } from '../../../components/Icon'
+import { Icon, type IconName } from '../../../components/Icon'
 import type { ApiError } from '../../../lib/api'
 
 /** The heading of a dashboard section: its name, whose data it is, and what can be done. */
@@ -8,7 +8,7 @@ export function Head(props: { title: string; env?: Env; children?: ReactNode }) 
   return (
     <div className="dh">
       <h1>{props.title}</h1>
-      {props.env && <span className={`tag ${props.env}`}>{props.env === 'live' ? 'Live data' : 'Test data'}</span>}
+      {props.env && <span className={`tag ${props.env}`}>{props.env === 'live' ? 'Online data' : 'Test data'}</span>}
       {props.children && <span className="acts">{props.children}</span>}
     </div>
   )
@@ -22,10 +22,23 @@ export function Waiting({ refusal }: { refusal: ApiError | null }) {
   return <p className="quiet">{refusal ? refusal.message : 'Loading…'}</p>
 }
 
+/** A section with nothing in it yet: an icon, what is missing, and a short line on why. */
+export function Empty(props: { icon: IconName; title: string; text?: string }) {
+  return (
+    <div className="blank">
+      <span className="glyph">
+        <Icon name={props.icon} size={20} />
+      </span>
+      <b>{props.title}</b>
+      {props.text && <span>{props.text}</span>}
+    </div>
+  )
+}
+
 /** In Live nothing can be changed, so the button that would change it says so instead. */
 export function ViewOnly() {
   return (
-    <span className="view-only" aria-disabled="true" title="Editing is off in Live">
+    <span className="view-only" aria-disabled="true" title="Editing is off in Online mode">
       <Icon name="lock" size={12} stroke={2.2} />
       View only
     </span>

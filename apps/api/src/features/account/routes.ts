@@ -1,18 +1,35 @@
 import { notificationEvents } from '@bms/shared/studio'
 import type { FastifyInstance } from 'fastify'
 import { z } from 'zod'
-import { signedIn, type Context } from '../../core/http'
-import { emailLink, notifications, sessions, setNotification, signOutOthers, switchWorkspace, updateProfile } from './service'
+import { member, signedIn, type Context } from '../../core/http'
+import type { Audit } from '../audit/service'
+import { emailLink, notifications, sessions, setNotification, signOutOthers, switchWorkspace, updateProfile, updateWorkspace } from './service'
 
 /** What the studio's account page calls. */
 
-export function accountRoutes(app: FastifyInstance, { db, config, mail }: Context) {
+export function accountRoutes(app: FastifyInstance, { db, config, mail }: Context, audit: Audit) {
   app.patch('/api/me', async (req) => {
     const { user } = signedIn(req)
     const body = z
       .object({ name: z.string().trim().min(1).max(80), phone: z.string().trim().max(30).nullable() })
       .parse(req.body)
     await updateProfile(db, user.id, body)
+    return { ok: true }
+  })
+
+  // Workspace settings: the business's details. Only an owner changes them.
+  app.patch('/api/workspace', async (req) => {
+    const viewer = member(req, 'owner')
+    const body = z
+      .object({
+        name: z.string().trim().min(1).max(120),
+        businessType: z.string().trim().min(1).max(60),
+        town: z.string().trim().min(1).max(80),
+        phone: z.string().trim().min(1).max(30),
+      })
+      .parse(req.body)
+    await updateWorkspace(db, viewer.workspace.id, body)
+    await audit.client(req, 'Changed the business details')
     return { ok: true }
   })
 

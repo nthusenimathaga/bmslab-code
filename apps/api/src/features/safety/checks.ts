@@ -24,11 +24,11 @@ const lookalikeWording = new RegExp(
 const credentials: { pattern: RegExp; reason: string }[] = [
   {
     pattern: /\b(?:cvv|cvc|card security code|card verification (?:value|code))\b/i,
-    reason: 'A page asks for a card’s security code. Cards are only ever typed in on the payment provider’s own page.',
+    reason: 'Asks for card CVV.',
   },
   {
     pattern: /\b(?:online|internet|mobile) banking (?:password|pin|username|login)\b|\b(?:banking|bank|card|atm) pin\b|\bbanking (?:app )?password\b/i,
-    reason: 'A page asks for a banking password or PIN. Nobody but the person’s bank may ask for those.',
+    reason: 'Asks for bank PIN or password.',
   },
 ]
 
@@ -43,11 +43,11 @@ export function checkVersion(names: string[], pages: string): SafetyHit[] {
   const hits: SafetyHit[] = []
   const named = names.find((name) => lookalikeName.test(name))
   if (named) {
-    hits.push({ rule: 'lookalike-name', severity: 'high', reason: 'The app’s name or address reads as a bank’s or SARS’s own.', evidence: named })
+    hits.push({ rule: 'lookalike-name', severity: 'high', reason: 'Pretends to be a bank or SARS.', evidence: named })
   }
   const wording = lookalikeWording.exec(pages)
   if (wording) {
-    hits.push({ rule: 'lookalike-wording', severity: 'medium', reason: 'A page names a bank or SARS and asks the visitor to sign in or confirm who they are.', evidence: around(pages, wording) })
+    hits.push({ rule: 'lookalike-wording', severity: 'medium', reason: 'Phishing login page naming a bank or SARS.', evidence: around(pages, wording) })
   }
   for (const { pattern, reason } of credentials) {
     const match = pattern.exec(pages)

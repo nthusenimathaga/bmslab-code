@@ -21,16 +21,18 @@ function NewApp() {
           </Link>
         }
       />
-      <main className="center">
-        <div className="start">
-          <h1>What do you want to build?</h1>
-          <p className="mut" style={{ marginTop: 10, fontSize: 15 }}>
-            Describe it in a sentence. We’ll ask the rest.
-          </p>
+      <div className="scroll">
+        <main className="center">
+          <div className="start">
+            <h1>What do you want to build?</h1>
+            <p className="mut" style={{ marginTop: 10, fontSize: 15 }}>
+              Describe it in a sentence. We’ll ask the rest.
+            </p>
 
-          <NewAppForm idea={idea} />
-        </div>
-      </main>
+            <NewAppForm idea={idea} />
+          </div>
+        </main>
+      </div>
     </div>
   )
 }

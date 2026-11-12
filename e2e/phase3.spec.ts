@@ -56,7 +56,7 @@ test('an invited owner signs in and finishes setup', async () => {
   await signIn(owner, OWNER, invite.code)
   await expect(owner.getByRole('heading', { name: 'Tell us about your business' })).toBeVisible()
   await expect(owner.getByLabel('Business name')).toHaveValue(BUSINESS)
-  await owner.getByLabel('What you do').selectOption('Hair and beauty')
+  await owner.getByLabel('What you do').fill('Hair salon & barber')
   await owner.getByLabel('Town or city').fill('Soshanguve')
 
   // A number that is not valid for the country is caught before anything is saved.
@@ -114,7 +114,7 @@ test('the owner completes a brief in chat', async () => {
   await owner.getByRole('button', { name: 'Send answer' }).click()
   await expect(progress).toHaveText('6 of 6')
 
-  await owner.getByRole('link', { name: 'Review brief' }).click()
+  await owner.getByRole('link', { name: 'Check summary' }).click()
   await expect(owner.getByRole('heading', { name: 'Lerato App' })).toBeVisible()
   await expect(owner.getByRole('region', { name: 'Users' })).toContainText('Customers')
   const services = owner.getByRole('region', { name: 'Services' })
@@ -130,8 +130,8 @@ test('the owner completes a brief in chat', async () => {
   await does.getByRole('button', { name: 'Save' }).click()
   await expect(does).toContainText('Up to 24 hours before')
 
-  await owner.getByRole('button', { name: 'Create plan' }).click()
-  await expect(owner.getByRole('heading', { name: 'Build plan' })).toBeVisible()
+  await owner.getByRole('button', { name: 'Create build steps' }).click()
+  await expect(owner.getByRole('heading', { name: 'Build Steps' })).toBeVisible()
   const steps = await planSteps(owner)
   expect(steps.map((s) => s.title)).toEqual([
     'Sign-in',
@@ -142,7 +142,7 @@ test('the owner completes a brief in chat', async () => {
     'SMS reminders',
     'Change or cancel',
     'Owner dashboard',
-    'Checks',
+        'Safety checks',
   ])
   expect(await planTotal(owner)).toBe(steps.reduce((sum, s) => sum + s.credits, 0))
 })
@@ -177,7 +177,7 @@ test('the owner approves the plan, and the ledger shows the budgets', async () =
 
   // Approving gives the app its address and its Test and Live environments, which takes a
   // few seconds, then goes straight to the builder, which starts on the first step.
-  await owner.getByRole('button', { name: 'Approve and build' }).click()
+  await owner.getByRole('button', { name: 'Approve & Build' }).click()
   await expect(owner).toHaveURL(new RegExp(`/apps/${chatAppId}(\\?|$)`), { timeout: 60_000 })
   await expect(owner.getByTestId('plan-card')).toContainText('Plan · 0 of 8')
 
@@ -209,7 +209,7 @@ test('the owner approves the plan, and the ledger shows the budgets', async () =
   await expect(owner.getByRole('button', { name: /^Remove / })).toHaveCount(0)
 
   await owner.goto('/')
-  await expect(owner.getByRole('link', { name: /Lerato App/ })).toContainText(/Building|Waiting to build/)
+  await expect(owner.getByRole('link', { name: /Lerato App/ })).toContainText(/Building|Starting soon/)
 
   // Building is the next phase's check. Take the app away so its build does not hold up the queue.
   const apps = (await (await owner.request.get('/api/apps')).json()) as { id: string; slug: string }[]
@@ -249,14 +249,14 @@ test('the owner completes a brief one question at a time', async () => {
 
   // The same brief as the chat fills in, and the same conversation behind it.
   await asked(/That’s everything I need/)
-  await owner.getByRole('link', { name: 'Review brief' }).click()
+  await owner.getByRole('link', { name: 'Check summary' }).click()
   await expect(owner.getByRole('heading', { name: 'Lerato App' })).toBeVisible()
   await expect(owner.getByText('Still needed')).toHaveCount(0)
   await expect(owner.getByRole('region', { name: 'Users' })).toContainText('Staff')
   await expect(owner.getByRole('region', { name: 'What it does' })).toContainText('Booking page')
 
-  await owner.getByRole('button', { name: 'Create plan' }).click()
-  await expect(owner.getByRole('heading', { name: 'Build plan' })).toBeVisible()
+  await owner.getByRole('button', { name: 'Create build steps' }).click()
+  await expect(owner.getByRole('heading', { name: 'Build Steps' })).toBeVisible()
   // An ordinary salon brief costs what the recipes cost.
   expect(await planTotal(owner)).toBe(420)
   expect((await planSteps(owner)).find((s) => s.key === 'deposits')).toMatchObject({ title: 'Deposits', credits: 65 })
@@ -282,10 +282,10 @@ test('a brief for something that needs a licence is stopped before planning', as
   await owner.getByRole('button', { name: 'Send answer' }).click()
   await expect(owner.getByTestId('brief-progress')).toHaveText('6 of 6')
 
-  await owner.getByRole('link', { name: 'Review brief' }).click()
-  await owner.getByRole('button', { name: 'Create plan' }).click()
+  await owner.getByRole('link', { name: 'Check summary' }).click()
+  await owner.getByRole('button', { name: 'Create build steps' }).click()
   await expect(owner.getByRole('alert')).toContainText('National Credit Regulator')
-  await expect(owner.getByRole('heading', { name: 'Build plan' })).toHaveCount(0)
+  await expect(owner.getByRole('heading', { name: 'Build Steps' })).toHaveCount(0)
 
   const flags = ops<{ id: string; appId: string; rule: string; status: string }[]>('flag:list')
   const flag = flags.find((f) => f.appId === appId)
@@ -293,13 +293,13 @@ test('a brief for something that needs a licence is stopped before planning', as
 
   // Once a person has looked and dismissed the flag, the plan can be made.
   expect(ops<{ dismissed: boolean }>('flag:dismiss', flag!.id)).toEqual({ dismissed: true })
-  await owner.getByRole('button', { name: 'Create plan' }).click()
-  await expect(owner.getByRole('heading', { name: 'Build plan' })).toBeVisible()
+  await owner.getByRole('button', { name: 'Create build steps' }).click()
+  await expect(owner.getByRole('heading', { name: 'Build Steps' })).toBeVisible()
 })
 
 test('a viewer joins the team, sees the apps and can change nothing', async ({ browser }) => {
   await owner.goto('/team')
-  await owner.getByRole('button', { name: 'Invite someone' }).click()
+  await owner.getByRole('button', { name: 'Invite team member' }).click()
   const dialog = owner.getByRole('dialog', { name: 'Invite someone to your team' })
   await dialog.getByLabel('Email').fill(VIEWER)
   // Each role is a card that says what it allows.
@@ -331,7 +331,7 @@ test('a viewer joins the team, sees the apps and can change nothing', async ({ b
   expect((await viewer.request.post(`/api/apps/${chatAppId}/plan/steps/deposits`, { headers: origin, data: { removed: true } })).status()).toBe(403)
 
   await viewer.goto('/team')
-  await expect(viewer.getByRole('button', { name: 'Invite someone' })).toHaveCount(0)
+  await expect(viewer.getByRole('button', { name: 'Invite team member' })).toHaveCount(0)
   await expect(viewer.getByRole('row', { name: new RegExp(VIEWER.replace('+', '\\+')) })).toContainText('You')
 
   // The owner makes them an editor, and now they can start an app.
@@ -357,10 +357,10 @@ test('the account page saves a profile and signs other browsers out', async ({ b
 
   await owner.goto('/account')
   await owner.getByLabel('Name').fill('Lerato Mokoena')
-  await owner.getByLabel('Mobile').fill('082 555 0142')
+  await owner.getByLabel('Cell number').fill('082 555 0142')
   await owner.getByRole('button', { name: 'Save' }).click()
   await expect(owner.getByText('Saved')).toBeVisible()
-  await expect(owner.getByRole('link', { name: 'Account' })).toHaveText('LM')
+  await expect(owner.getByRole('button', { name: 'Account' })).toHaveText('LM')
 
   // Wait for the tick to be saved before reloading.
   const saved = owner.waitForResponse((res) => res.url().endsWith('/api/me/notifications') && res.request().method() === 'PUT')
@@ -368,7 +368,7 @@ test('the account page saves a profile and signs other browsers out', async ({ b
   expect((await saved).status()).toBe(200)
   await owner.reload()
   await expect(owner.getByLabel('A build step finishes or fails by SMS')).toBeChecked()
-  await expect(owner.getByLabel('Mobile')).toHaveValue('082 555 0142')
+  await expect(owner.getByLabel('Cell number')).toHaveValue('082 555 0142')
 
   await expect(owner.getByRole('list').filter({ hasText: 'This device' }).getByRole('listitem')).toHaveCount(2)
   await owner.getByRole('button', { name: 'Sign out everywhere' }).click()
@@ -383,9 +383,9 @@ test('a phone gets the notice instead of the builder', async ({ browser }) => {
   const phone = await context.newPage()
   await signIn(phone, OWNER)
   await expect(phone.getByRole('heading', { name: 'Building works best on a computer' })).toBeVisible()
-  await phone.getByRole('button', { name: 'Check on my apps' }).click()
+  await phone.getByRole('button', { name: 'View my apps' }).click()
   await expect(phone.getByText('Lerato App').first()).toBeVisible()
-  await phone.getByRole('button', { name: 'Email me the link' }).click()
+  await phone.getByRole('button', { name: 'Email me link' }).click()
   await expect(phone.getByText(`Sent to ${OWNER}.`)).toBeVisible()
   expect(lastMail(OWNER)?.subject).toBe('Your link to BMS Lab')
   await context.close()

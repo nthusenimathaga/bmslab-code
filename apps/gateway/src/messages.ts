@@ -89,19 +89,19 @@ export function createMessages(deps: { db: Db; config: GatewayConfig; events: Ap
     // A text to someone who said STOP is never sent. An address that bounced or complained gets
     // no mail at all; one that unsubscribed still gets what it needs, such as a sign-in code.
     if (optOut && (message.channel === 'sms' || message.marketing || optOut.source === 'bounce' || optOut.source === 'complaint')) {
-      throw new Refused(403, 'opted_out', optOut.source === 'bounce' ? 'Mail to this address bounced, so nothing more is sent to it.' : 'This person asked not to be contacted.')
+      throw new Refused(403, 'opted_out', optOut.source === 'bounce' ? 'Mail to this address bounced, so nothing more is sent to it.' : 'Unsubscribed')
     }
 
     if (message.marketing) {
       if (!tenant.manifest?.capabilities.some((c) => c === 'marketing')) {
-        throw new Refused(403, 'not_declared', 'This app has not declared that it sends marketing.')
+        throw new Refused(403, 'not_declared', 'Promo messages not enabled for this app.')
       }
       const [consent] = await db
         .select({ contact: schema.consents.contact })
         .from(schema.consents)
         .where(and(eq(schema.consents.appId, tenant.appId), eq(schema.consents.contact, message.recipient)))
         .limit(1)
-      if (!consent) throw new Refused(403, 'no_consent', 'This person has not agreed to receive marketing.')
+      if (!consent) throw new Refused(403, 'no_consent', 'Didn’t agree to promos')
       const hours = marketingBlocked()
       if (hours) throw new Refused(403, 'outside_hours', hours)
     }
@@ -109,7 +109,7 @@ export function createMessages(deps: { db: Db; config: GatewayConfig; events: Ap
     const limit = tenant.daily[message.channel]
     const today = await sentSince(and(eq(schema.messageLog.appId, tenant.appId), eq(schema.messageLog.env, tenant.env), eq(schema.messageLog.channel, message.channel), gte(schema.messageLog.createdAt, startOfToday)))
     if (today >= limit) {
-      throw new Refused(429, 'over_quota', `This app has reached its plan’s limit of ${limit} ${message.channel === 'sms' ? 'texts' : 'emails'} for today.`)
+      throw new Refused(429, 'over_quota', `This app has reached its package’s limit of ${limit} ${message.channel === 'sms' ? 'SMSes' : 'emails'} for today.`)
     }
   }
 
@@ -138,7 +138,7 @@ export function createMessages(deps: { db: Db; config: GatewayConfig; events: Ap
     }
 
     if (message.channel === 'email' && (await emailsThisHour()) >= config.EMAIL_HOURLY_CAP) {
-      return log_({ status: 'queued', detail: 'Waiting its turn: many emails are going out this hour.', payload: message.email })
+      return log_({ status: 'queued', detail: 'Queued (busy hour)', payload: message.email })
     }
 
     const result = await (message.channel === 'email' ? emails.send(message.email) : texts.send({ to: recipient, text: body })).catch((err: Error) => err)
@@ -230,7 +230,7 @@ export function createMessages(deps: { db: Db; config: GatewayConfig; events: Ap
     if (!stopped) return
     log.warn(`app ${appId} stopped: ${why}`)
     // The API tells the owners once it sees this flag.
-    await flag(stopped, { rule: 'bounces', reason: `${why}.`, evidence: `Of ${week.total} emails in the last week, ${week.bounced} bounced and ${week.complained} were marked as spam`, done: 'The app’s sending was stopped. The app itself still works.' })
+    await flag(stopped, { rule: 'bounces', reason: `${why}.`, evidence: `Of ${week.total} emails in the last week, ${week.bounced} bounced and ${week.complained} were marked as spam`, done: 'Your app still works, but messaging is paused.' })
   }
 
   function routes(app: FastifyInstance) {
@@ -371,14 +371,14 @@ export function createMessages(deps: { db: Db; config: GatewayConfig; events: Ap
       const found = who(req.params.token)
       reply.type('text/html; charset=utf-8')
       if (!found) return reply.code(404).send(page('This link is not valid', '<p>Use the link in the email you received.</p>'))
-      return page('Stop these emails?', `<p>${found.address.replace(/[&<>]/g, '')} will get no more marketing emails from this sender.</p><form method="post"><button style="font-size:16px;padding:10px 20px">Unsubscribe</button></form>`)
+      return page('Stop promo emails?', `<p>${found.address.replace(/[&<>]/g, '')} will get no more marketing emails from this sender.</p><form method="post"><button style="font-size:16px;padding:10px 20px">Unsubscribe</button></form>`)
     })
     app.post<{ Params: { token: string } }>('/hooks/unsubscribe/:token', async (req, reply) => {
       const found = who(req.params.token)
       reply.type('text/html; charset=utf-8')
       if (!found) return reply.code(404).send(page('This link is not valid', ''))
       await optOut(found.appId, found.address, 'unsubscribe')
-      return page('You are unsubscribed', '<p>You will get no more marketing emails from this sender.</p>')
+      return page('Unsubscribed', '<p>You won’t get any more promotional emails from us.</p>')
     })
   }
 

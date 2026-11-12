@@ -18,26 +18,25 @@ function Terms() {
         <span className="sub">Version {TERMS_VERSION}</span>
       </header>
       <h1>Terms</h1>
-      <p className="note note-ok draft">These terms are a working draft. A lawyer will review them before BMS Lab opens to clients.</p>
+      <p className="note note-ok draft">Draft terms — under final legal review before public launch.</p>
       <p>
         These are the rules for using BMS Lab. There are three parts: the terms of service, the acceptable use policy and the operator agreement. By ticking the box at first setup you agree to all three, for
         yourself and for the business you set up.
       </p>
 
-      <h2 id="service">Terms of service</h2>
+      <h2 id="service">Terms of Service (Main Rules)</h2>
       <h3>What BMS Lab is</h3>
       <p>BMS Lab builds web apps for your business from what you tell it, hosts them in South Africa, and gives you a dashboard to run them. You own your business’s data. You may export it at any time.</p>
       <h3>Your account</h3>
       <p>You sign in with a code sent to your email address. Keep that mailbox safe: whoever can read it can sign in as you. You are responsible for what the people you add to your team do.</p>
       <h3>Credits and payment</h3>
       <p>
-        Your plan is charged monthly to the card you saved with PayFast and comes with a monthly allowance of credits, which building uses up. Allowance credits last for their month; credits you top up do not
-        expire. If a monthly charge fails you have seven days to pay before building is paused. Your published apps keep running during that time.
+        Your monthly package is charged to the card you saved with PayFast and comes with a monthly allowance of credits, which building uses up. Allowance credits last for their month; credits you top up do not
+        expire. If a monthly charge fails you have seven days to pay before building is paused. Your online apps keep running during that time.
       </p>
-      <h3>Publishing</h3>
+      <h3>Publishing apps</h3>
       <p>
-        The first time you publish an app, and when a change adds something that needs a closer look, a person at BMS Lab reviews it before it goes live. We may ask for changes, or decline to publish an app that
-        breaks these terms or the law.
+        The first time you publish an app, and when a change adds something that needs a closer look, a person at BMS Lab checks it before it goes online. We may ask for fixes, or decline to put online an app that breaks these terms or the law.
       </p>
       <h3>When we may stop an app</h3>
       <p>
@@ -54,7 +53,7 @@ function Terms() {
       <h3>Law</h3>
       <p>These terms are governed by the law of South Africa.</p>
 
-      <h2 id="acceptable-use">Acceptable use policy</h2>
+      <h2 id="acceptable-use">Acceptable Use Policy (What You May Build)</h2>
       <p>Our hosting provider holds us responsible for everything our clients’ apps do, so these rules apply to every app.</p>
       <ul>
         <li>Follow South African law. An activity that needs a licence or registration, such as lending money, insurance, gambling, selling alcohol or medicines, needs yours, and we may ask to see it.</li>
@@ -63,16 +62,16 @@ function Terms() {
         <li>No content that is illegal, that infringes someone else’s rights, or that is meant to deceive or harm.</li>
         <li>Do not attack, probe or overload other systems, or try to get around the limits the platform sets on an app.</li>
       </ul>
-      <p>Anyone can report an app to us with “Report a problem”. We look at every report.</p>
+      <p>Anyone can report an app to us with “Report an App”. We look at every report.</p>
 
-      <h2 id="operator">Operator agreement</h2>
+      <h2 id="operator">POPIA Operator Agreement (Privacy Rules)</h2>
       <p>
         Your apps hold personal information about your customers. Under the Protection of Personal Information Act (POPIA) you are the responsible party for that information, and BMS Lab is your operator: we
         process it only for you.
       </p>
       <ul>
         <li>We process your customers’ personal information only to run your apps as you have set them up, and for nothing else.</li>
-        <li>We treat it as confidential. Our team does not look at your Live data. We open your Test version only when you allow it on a help request, or to fix a build that failed.</li>
+        <li>We treat it as confidential. Our team does not look at your Online data. We open your Test version only when you allow it on a help request, or to fix a build that failed.</li>
         <li>We keep it secure: each app has its own database and storage, secrets are encrypted, and access by our team needs a second factor and is recorded.</li>
         <li>We tell you as soon as we reasonably can if we believe your customers’ information has been accessed by someone who should not have it.</li>
         <li>We store it in South Africa. The companies that carry your messages and payments for us handle only what each message or payment needs.</li>

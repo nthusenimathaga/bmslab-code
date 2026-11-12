@@ -112,13 +112,13 @@ function activityOf(appDir: string, block: { type: string; text?: string; name?:
     case 'Bash':
       return /^pnpm (\S+ \S+ )?(install|add|remove)/.test(args.command ?? '') ? 'Installing packages…' : null
     case 'mcp__platform__run_checks':
-      return 'Running the checks…'
+      return 'Running safety checks…'
     case 'mcp__platform__set_manifest':
-      return 'Updating the app’s settings…'
+      return 'Updating settings…'
     case 'mcp__platform__query':
-      return 'Looking at your Test data…'
+      return 'Checking your Test data…'
     case 'Skill':
-      return 'Looking up how to build this…'
+      return 'Planning this change…'
     default:
       return null
   }

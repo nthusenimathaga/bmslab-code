@@ -7,10 +7,10 @@ import { useDismiss } from '../../../lib/hooks'
 import { SharePopup } from '../../workspace/components/ShareMenu'
 import { PublishDialog } from './PublishDialog'
 
-const waiting = { review: 'In review', rolling: 'Going live…' } as const
+const waiting = { review: 'Being checked', rolling: 'Publishing…' } as const
 
 /**
- * Publish, and beside it the menu that holds Share and Restore a version. While a release is
+ * Publish, and beside it the menu that holds Share and Restore. While a release is
  * waiting on someone or going out, the button leads to it instead.
  */
 export function PublishButton({ appId, name, env, live, canEdit }: { appId: string; name: string; env: Env; live: WorkspaceView['live']; canEdit: boolean }) {
@@ -25,6 +25,7 @@ export function PublishButton({ appId, name, env, live, canEdit }: { appId: stri
       {env === 'live' ? (
         <span className="pub-main" aria-disabled="true" title="Switch to Test to publish changes">
           Publish
+
         </span>
       ) : live.release ? (
         <Link className="pub-main" to="/apps/$appId/release" params={{ appId }}>
@@ -33,6 +34,7 @@ export function PublishButton({ appId, name, env, live, canEdit }: { appId: stri
       ) : (
         <button className="pub-main" disabled={!canEdit} onClick={() => setOpen('publish')}>
           Publish
+
         </button>
       )}
       <button className="pub-more" aria-haspopup="menu" aria-expanded={open === 'menu'} aria-label="More publish options" onClick={() => setOpen(open === 'menu' ? null : 'menu')}>
@@ -46,12 +48,12 @@ export function PublishButton({ appId, name, env, live, canEdit }: { appId: stri
           </button>
           <Link role="menuitem" to="/apps/$appId/history" params={{ appId }}>
             <Icon name="history" size={15} />
-            Restore a version
+            Restore
           </Link>
           {(live.version !== null || live.release) && (
             <Link role="menuitem" to="/apps/$appId/release" params={{ appId }}>
               <Icon name="globe" size={15} />
-              Latest release
+              Current online version
             </Link>
           )}
         </div>

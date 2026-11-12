@@ -4,6 +4,8 @@ import { useState } from 'react'
 import { Icon } from '../components/Icon'
 import { Problem } from '../components/Problem'
 import { TopBar } from '../components/TopBar'
+import { Tabs } from '../features/dashboard/components/parts'
+import { Popup } from '../features/workspace/components/Popup'
 import { api } from '../lib/api'
 import { credits, rand } from '../lib/format'
 import { useAction } from '../lib/hooks'
@@ -25,11 +27,16 @@ function Billing() {
   const { me } = Route.useRouteContext()
   const { paid } = Route.useSearch()
   const billing = Route.useLoaderData()
-  const [pack, setPack] = useState(billing.packs[0]!.credits)
+  const [topping, setTopping] = useState(false)
+  // The bundle ticked in Top up: the middle one to start with.
+  const [pick, setPick] = useState<number | null>(null)
+  const picked = billing.packs.find((p) => p.credits === pick) ?? billing.packs[Math.floor((billing.packs.length - 1) / 2)]
+  const [tab, setTab] = useState<'usage' | 'invoices'>('usage')
   const [notice, setNotice] = useState<string | null>(null)
   const action = useAction()
   const month = new Date().toLocaleDateString('en-ZA', { month: 'long' })
   const most = Math.max(1, ...billing.usage.map((u) => u.credits))
+  const showing = billing.usage.length ? tab : 'invoices'
 
   /** Pay for something: it is paid on the saved card, or the owner goes to PayFast's page. */
   const pay = (path: string, body: object | undefined, done: string) =>
@@ -38,6 +45,7 @@ function Billing() {
       const result = await api<Paid>(path, { method: 'POST', body })
       if (!result.paid) return window.location.assign(result.redirect)
       await router.invalidate()
+      setTopping(false)
       setNotice(done)
     })
 
@@ -47,130 +55,109 @@ function Billing() {
   return (
     <div className="page">
       <TopBar me={me} current="billing" />
-      <main className="main w-1040">
-        <h1>Credits and billing</h1>
-
-        {waiting && (
-          <p className="note note-ok" role="status" style={{ marginTop: 16 }}>
-            Thank you. Your payment shows here as soon as PayFast confirms it, usually within a minute.{' '}
-            <button className="linkish" onClick={() => router.invalidate()}>
-              Check now
-            </button>
-          </p>
-        )}
-        {billing.due && (
-          <div className={`note ${billing.due.paused ? 'note-bad' : 'note-ok'}`} role="alert" style={{ marginTop: 16, display: 'flex', alignItems: 'center', gap: 12 }}>
-            <span>
-              {billing.due.paused
-                ? 'Building is paused because this month’s plan has not been paid. Your published apps keep running.'
-                : `This month’s plan (${rand(billing.due.amountCents)}) could not be charged. Building pauses on ${day(billing.due.pausesOn)} unless it is paid. Your published apps keep running.`}
-            </span>
-            {billing.canManage && (
-              <button className="b bp" style={{ marginLeft: 'auto' }} disabled={action.busy} onClick={() => pay(`/billing/invoices/${billing.due!.invoiceId}/pay`, undefined, 'Paid. Thank you.')}>
-                Pay now
+      <div className="scroll">
+        <main className="main w-1040">
+          <div className="row between wrap">
+            <h1>Credits & Billing</h1>
+            {billing.canManage ? (
+              <button className="b bp" onClick={() => setTopping(true)}>
+                <Icon name="plus" size={15} stroke={2} />
+                Top up
               </button>
-            )}
-          </div>
-        )}
-
-        <div className="figures">
-          <div>
-            <p className="sub">Balance</p>
-            <p className="fig" data-testid="balance">
-              {credits(billing.balance)}
-            </p>
-            <p className="sub">credits</p>
-          </div>
-          <div>
-            <p className="sub">Used in {month}</p>
-            <p className="fig">{credits(billing.used)}</p>
-            <p className="sub">
-              across {billing.usage.length} {billing.usage.length === 1 ? 'app' : 'apps'}
-            </p>
-          </div>
-          <div>
-            <p className="sub">Monthly allowance</p>
-            <p className="fig">{credits(billing.allowance)}</p>
-            <p className="sub">resets {day(billing.resetsOn)}</p>
-          </div>
-        </div>
-
-        <div className="row" style={{ marginTop: 32, alignItems: 'baseline', justifyContent: 'space-between' }}>
-          <h2 className="h2">Top up</h2>
-          <span className="sub">Top-up credits don’t expire</span>
-        </div>
-        <div className="packs" role="radiogroup" aria-label="Top-up pack">
-          {billing.packs.map((p) => (
-            <button key={p.credits} role="radio" aria-checked={p.credits === pack} onClick={() => setPack(p.credits)}>
-              <b>{credits(p.credits)} credits</b>
-              <span>{rand(p.priceCents)}</span>
-            </button>
-          ))}
-        </div>
-        <div className="row wrap" style={{ marginTop: 12 }}>
-          <span className="mut" style={{ fontSize: 13 }}>
-            {billing.card.saved ? (
-              <>
-                Paid with the card PayFast has saved for you
-                {billing.card.changeUrl && (
-                  <>
-                    {' · '}
-                    <a href={billing.card.changeUrl}>Change</a>
-                  </>
-                )}
-              </>
             ) : (
-              'You pay by card on PayFast’s page. BMS Lab never sees your card number.'
+              <span className="sub">Only an Owner can buy credits.</span>
             )}
-          </span>
-          {billing.canManage ? (
-            <button className="b bp" style={{ marginLeft: 'auto' }} disabled={action.busy} onClick={() => pay('/billing/topup', { credits: pack }, `${credits(pack)} credits added.`)}>
-              Buy {credits(pack)} credits
-            </button>
-          ) : (
-            <span className="sub" style={{ marginLeft: 'auto' }}>
-              Only an owner can buy credits.
-            </span>
+          </div>
+
+          {waiting && (
+            <p className="note note-ok" role="status" style={{ marginTop: 16 }}>
+              Thank you. Your payment shows here as soon as PayFast confirms it, usually within a minute.{' '}
+              <button className="linkish" onClick={() => router.invalidate()}>
+                Check payment
+              </button>
+            </p>
           )}
-        </div>
-        <Problem>{action.error}</Problem>
-        {notice && (
-          <p className="note note-ok" role="status" style={{ marginTop: 12 }}>
-            {notice}
-          </p>
-        )}
+          {billing.due && (
+            <div className={`note ${billing.due.paused ? 'note-bad' : 'note-ok'}`} role="alert" style={{ marginTop: 16, display: 'flex', alignItems: 'center', gap: 12 }}>
+              <span>
+                {billing.due.paused
+                  ? 'Building paused until this month’s package is paid. Your online apps keep running.'
+                  : `Monthly payment (${rand(billing.due.amountCents)}) failed. Pay before  ${day(billing.due.pausesOn)}  or building pauses (your online apps stay open).`}
+              </span>
+              {billing.canManage && (
+                <button className="b bp" style={{ marginLeft: 'auto' }} disabled={action.busy} onClick={() => pay(`/billing/invoices/${billing.due!.invoiceId}/pay`, undefined, 'Paid. Thank you!')}>
+                  Pay now
+                </button>
+              )}
+            </div>
+          )}
+          {!topping && <Problem>{action.error}</Problem>}
+          {notice && (
+            <p className="note note-ok" role="status" style={{ marginTop: 16 }}>
+              {notice}
+            </p>
+          )}
 
-        <div className="halves">
-          <section>
-            <h2 className="h2">Usage by app · {month}</h2>
-            {billing.usage.length ? (
-              <div className="tw" style={{ marginTop: 10 }}>
-                <table className="t" data-testid="usage">
-                  <tbody>
-                    {billing.usage.map((u) => (
-                      <tr key={u.app}>
-                        <td style={{ fontWeight: 500 }}>{u.app}</td>
-                        <td style={{ width: '40%' }}>
-                          <span className="meter">
-                            <span style={{ width: `${Math.round((u.credits / most) * 100)}%` }} />
-                          </span>
-                        </td>
-                        <td className="num">{credits(u.credits)}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            ) : (
-              <p className="sub" style={{ marginTop: 10 }}>
-                No credits used yet this month.
+          <div className="figures">
+            <div>
+              <p className="sub">Credits Left</p>
+              <p className="fig" data-testid="balance">
+                {credits(billing.balance)}
               </p>
-            )}
-          </section>
-          <section>
-            <h2 className="h2">Invoices</h2>
-            {billing.invoices.length ? (
-              <div className="tw" style={{ marginTop: 10 }}>
+              <p className="sub">credits</p>
+            </div>
+            <div>
+              <p className="sub">Used in {month}</p>
+              <p className="fig">{credits(billing.used)}</p>
+              <p className="sub">
+                across {billing.usage.length} {billing.usage.length === 1 ? 'app' : 'apps'}
+              </p>
+            </div>
+            <div>
+              <p className="sub">Monthly Credits</p>
+              <p className="fig">{credits(billing.allowance)}</p>
+              <p className="sub">resets {day(billing.resetsOn)}</p>
+            </div>
+          </div>
+
+          {billing.usage.length ? (
+            <Tabs
+              label="Usage & invoices"
+              options={[
+                { id: 'usage', label: `Usage · ${month}` },
+                { id: 'invoices', label: 'Invoices' },
+              ]}
+              value={showing}
+              onPick={setTab}
+            />
+          ) : (
+            <h2 className="h2" style={{ marginTop: 36 }}>
+              Invoices
+            </h2>
+          )}
+
+          <div style={{ marginTop: 14 }}>
+            {showing === 'usage' ? (
+              <ul className="usage" data-testid="usage">
+                {billing.usage.map((u) => (
+                  <li key={u.app}>
+                    <span className="letter">{u.app.slice(0, 1).toUpperCase()}</span>
+                    <div>
+                      <div className="row between">
+                        <b>{u.app}</b>
+                        <span>
+                          <b>{credits(u.credits)}</b> <span className="sub">credits · {Math.round((u.credits / Math.max(1, billing.used)) * 100)}% of all use</span>
+                        </span>
+                      </div>
+                      <span className="track">
+                        <span style={{ width: `${Math.max(2, Math.round((u.credits / most) * 100))}%` }} />
+                      </span>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            ) : billing.invoices.length ? (
+              <div className="tw">
                 <table className="t" data-testid="invoices">
                   <tbody>
                     {billing.invoices.map((i) => (
@@ -180,13 +167,68 @@ function Billing() {
                 </table>
               </div>
             ) : (
-              <p className="sub" style={{ marginTop: 10 }}>
+              <p className="sub">
                 Nothing has been charged yet. {billing.plan.priceCents > 0 && `The ${billing.plan.name} plan is ${rand(billing.plan.priceCents)} a month, charged on the 1st.`}
               </p>
             )}
-          </section>
-        </div>
-      </main>
+          </div>
+        </main>
+      </div>
+
+      {topping && (
+        <Popup title="Top up credits" wide onClose={() => setTopping(false)}>
+          <div className="packs" role="radiogroup" aria-label="Credit bundles">
+            {billing.packs.map((p) => {
+              const first = billing.packs[0]!
+              const saving = Math.round((1 - p.priceCents / p.credits / (first.priceCents / first.credits)) * 100)
+              const on = picked?.credits === p.credits
+              return (
+                <button key={p.credits} type="button" role="radio" aria-checked={on} className="pack" disabled={action.busy} onClick={() => setPick(p.credits)}>
+                  <span className="dot">{on && <Icon name="check" size={12} stroke={3} />}</span>
+                  <span className="amt">{credits(p.credits)}</span>
+                  <span className="unit">credits</span>
+                  <span className="cost">{rand(p.priceCents)}</span>
+                  <span className="rate">
+                    {rand(Math.round(p.priceCents / p.credits))} a credit
+                    {saving > 0 && <span className="save">Save {saving}%</span>}
+                  </span>
+                </button>
+              )
+            })}
+          </div>
+          <Problem>{action.error}</Problem>
+          <div className="pay-foot">
+            <p className="secure">
+              <Icon name="lock" size={15} />
+              <span>
+                Secure payments are powered by{' '}
+                <a href="https://payfast.io" target="_blank" rel="noreferrer">
+                  PayFast
+                </a>
+                {billing.card.saved && billing.card.changeUrl && (
+                  <>
+                    {' · '}
+                    <a href={billing.card.changeUrl}>Change card</a>
+                  </>
+                )}
+              </span>
+            </p>
+            <div className="row">
+              <button type="button" className="b" onClick={() => setTopping(false)}>
+                Cancel
+              </button>
+              <button
+                type="button"
+                className="b bp"
+                disabled={action.busy || !picked}
+                onClick={() => picked && pay('/billing/topup', { credits: picked.credits }, `${credits(picked.credits)} credits added.`)}
+              >
+                {action.busy ? 'Paying…' : picked ? `Pay ${rand(picked.priceCents)}` : 'Pay'}
+              </button>
+            </div>
+          </div>
+        </Popup>
+      )}
     </div>
   )
 }
@@ -197,7 +239,7 @@ function InvoiceRow({ invoice, workspace }: { invoice: Invoice; workspace: strin
       <td className="mut nowrap">{short(invoice.at)}</td>
       <td>
         {invoice.description}
-        {invoice.status !== 'paid' && <span className="sub"> · not paid</span>}
+        {invoice.status !== 'paid' && <span className="sub"> · Unpaid</span>}
       </td>
       <td className="num">{rand(invoice.amountCents)}</td>
       <td className="num">

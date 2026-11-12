@@ -22,7 +22,7 @@ import { readSecret, tenantOf, type Tenant } from './tenant'
 export const PAYFAST_SECRET = 'pay:payfast'
 
 const checkoutBody = z.object({
-  amountCents: z.number().int().min(500, 'The smallest payment is R5.00').max(100_000_000),
+  amountCents: z.number().int().min(500, 'Minimum payment is R5.00').max(100_000_000),
   reference: z.string().min(1).max(100),
   description: z.string().min(1).max(100),
   returnUrl: z.url({ protocol: /^https$/ }),
@@ -59,7 +59,7 @@ export function createPayments(deps: { db: Db; config: GatewayConfig; events: Ap
       if (tenant.stopped) return refuse(403, 'stopped', tenant.stopped)
       if (!tenant.manifest?.capabilities.some((c) => c === 'payments')) return refuse(403, 'not_declared', 'This app has not declared that it takes payments.')
       if (!(await keysOf(tenant))) {
-        return refuse(409, 'not_connected', `Payments are not connected yet. Add your PayFast ${tenant.env === 'test' ? 'test' : 'live'} keys on the dashboard’s Payments page.`)
+        return refuse(409, 'not_connected', `PayFast is not linked yet. Add your PayFast ${tenant.env === 'test' ? 'Test' : 'Online'} codes on the dashboard’s Payments page.`)
       }
       const { returnUrl, cancelUrl, ...rest } = body.data
       const [payment] = await db
@@ -95,7 +95,7 @@ export function createPayments(deps: { db: Db; config: GatewayConfig; events: Ap
       const keys = payment && (await keysOf(payment))
       const urls = z.object({ return: z.url({ protocol: /^https$/ }), cancel: z.url({ protocol: /^https$/ }) }).safeParse(req.query)
       if (!payment || !keys || !urls.success || payment.status !== 'waiting') {
-        return reply.code(404).type('text/plain; charset=utf-8').send('This payment link is no longer open. Go back to the app and try again.')
+        return reply.code(404).type('text/plain; charset=utf-8').send('This payment link has expired. Go back to the app and try again.')
       }
       const form = payfastForm(
         keys,

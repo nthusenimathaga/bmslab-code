@@ -39,9 +39,9 @@ export type Billing = {
 export type Paid = { paid: true } | { paid: false; redirect: string }
 
 export const helpTopics = [
-  { id: 'build', label: 'A build is stuck' },
+  { id: 'build', label: 'Build is stuck' },
   { id: 'payments', label: 'Payments' },
-  { id: 'domain', label: 'My domain' },
+  { id: 'domain', label: 'Web address' },
   { id: 'billing', label: 'Billing' },
   { id: 'other', label: 'Something else' },
 ] as const

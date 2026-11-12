@@ -19,7 +19,7 @@ export function SectionForm(props: { section: BriefSection['key']; brief: Brief;
       <input
         className="in in-sm"
         maxLength={240}
-        placeholder="What is sent and when, or “none”"
+        placeholder="What is sent and when (or “none”)"
         value={services[key] ?? ''}
         onChange={(e) => setServices({ ...services, [key]: e.target.value || null })}
       />
@@ -28,9 +28,9 @@ export function SectionForm(props: { section: BriefSection['key']; brief: Brief;
   )
 
   const body = {
-    users: <Pairs rows={users} onChange={setUsers} what="a kind of user" label="Who" value="What they can do" labelMax={40} />,
-    features: <Pairs rows={features} onChange={setFeatures} what="something it does" label="Name" value="What happens" labelMax={60} />,
-    rules: <Pairs rows={rules} onChange={setRules} what="a rule" label="Rule" value="What it says" labelMax={60} />,
+    users: <Pairs rows={users} onChange={setUsers} what="type of user (e.g. Driver, Client)" label="Who" value="What they can do" labelMax={40} />,
+    features: <Pairs rows={features} onChange={setFeatures} what="feature" label="Feature" value="What it does" labelMax={60} />,
+    rules: <Pairs rows={rules} onChange={setRules} what="a rule" label="Rule" value="Details" labelMax={60} />,
     services: (
       <>
         <label className="edit-row">

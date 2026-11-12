@@ -67,7 +67,7 @@ const fieldsOf = (html: string) => [...html.matchAll(/<input type="hidden" name=
 async function newOwner(page: Page, email: string, business: string) {
   const invite = ops<{ code: string }>('invite:create', '--email', email, '--business', business)
   await signIn(page, email, invite.code)
-  await page.getByLabel('What you do').selectOption('Hair and beauty')
+  await page.getByLabel('What you do').fill('Hair salon & barber')
   await page.getByLabel('Town or city').fill('Soshanguve')
   await page.getByLabel('Business phone').fill('82 555 0142')
   await page.getByRole('checkbox').check()
@@ -156,11 +156,11 @@ test('the salon takes a PayFast sandbox deposit and records it from the verified
 
   // The owner saves their PayFast sandbox keys as the app's Test keys.
   await dashboard('payments')
-  await expect(panel().getByRole('heading', { name: 'PayFast keys' })).toBeVisible()
+  await expect(panel().getByRole('heading', { name: 'PayFast', exact: true })).toBeVisible()
   await panel().getByLabel('Merchant ID').fill(SANDBOX.merchantId)
   await panel().getByLabel('Merchant key').fill(SANDBOX.merchantKey)
   await panel().getByLabel('Passphrase').fill(SANDBOX.passphrase)
-  await panel().getByRole('button', { name: 'Save and verify' }).click()
+  await panel().getByRole('button', { name: 'Save & verify' }).click()
   await expect(panel().getByText(`Merchant ${SANDBOX.merchantId} · verified with PayFast`)).toBeVisible()
   // Live keys are a separate set, and still missing: Publish says so.
   const preflight = await getJson<{ checks: { id: string; state: string; text: string }[] }>(owner, `/apps/${appId}/publish`)
@@ -244,8 +244,8 @@ test('STOP opts a number out', async ({ request }) => {
   // From now on a text to that number is refused, and the app is told why.
   const again = await remind(testerBooking)
   expect(again.status()).toBe(409)
-  expect((await again.json()) as Refusal).toMatchObject({ code: 'opted_out', message: 'This person asked not to be contacted.' })
-  expect(smsTo(TESTER)[0]).toMatchObject({ status: 'refused', detail: 'This person asked not to be contacted.' })
+  expect((await again.json()) as Refusal).toMatchObject({ code: 'opted_out', message: 'Unsubscribed' })
+  expect(smsTo(TESTER)[0]).toMatchObject({ status: 'refused', detail: 'Unsubscribed' })
 
   // A delivery report from the network lands on the text it is about.
   const report = [{ id: reminder.providerId, type: 'SENT', to: TESTER.slice(1), status: { id: 'DELIVERED.null', type: 'DELIVERED', subtype: null } }]
@@ -254,7 +254,7 @@ test('STOP opts a number out', async ({ request }) => {
 
   await dashboard('messages')
   const log = panel().getByTestId('messages')
-  await expect(log.getByRole('row').nth(1)).toContainText('Not sent · This person asked not to be contacted.')
+  await expect(log.getByRole('row').nth(1)).toContainText('Not sent · Unsubscribed')
   await expect(log.getByRole('row', { name: /Reminder: Wash and blow-dry/ }).filter({ hasText: 'Delivered' })).toHaveCount(1)
 })
 
@@ -289,7 +289,7 @@ test('the owner adds a staff member from the dashboard', async () => {
   await invite.getByLabel('Name').fill('Zanele Khumalo')
   await invite.getByLabel('Phone number or email').fill(staff.replace('+27', '0'))
   await expect(invite.getByLabel('Role')).toHaveValue('staff')
-  await invite.getByRole('button', { name: 'Send invitation' }).click()
+  await invite.getByRole('button', { name: 'Send invite' }).click()
   await expect(panel().getByRole('status')).toContainText('Zanele Khumalo was added')
   const row = panel().getByTestId('users').getByRole('row', { name: /Zanele Khumalo/ })
   await expect(row).toContainText('Staff')
@@ -375,13 +375,15 @@ test('a top-up adds credits', async ({ request }) => {
   // With the card saved, the next top-up is one click.
   await owner.goto('/billing')
   await expect(owner.getByTestId('balance')).toHaveText((before + 500).toLocaleString('en-US'))
-  await owner.getByRole('radio', { name: /1,500 credits/ }).click()
-  await owner.getByRole('button', { name: 'Buy 1,500 credits' }).click()
+  await owner.getByRole('button', { name: 'Top up' }).click()
+  await owner.getByRole('dialog').getByRole('button', { name: /Buy for R700/ }).click()
   await expect(owner.getByRole('status')).toContainText('1,500 credits added.')
   await expect(owner.getByTestId('balance')).toHaveText((before + 2000).toLocaleString('en-US'))
   await expect(owner.getByTestId('credits')).toContainText((before + 2000).toLocaleString('en-US'))
 
-  // Each charge has an invoice, which downloads as a PDF.
+  // Each charge has an invoice, which downloads as a PDF. With usage this month, invoices are the second tab.
+  const tab = owner.getByRole('tab', { name: 'Invoices' })
+  if (await tab.isVisible()) await tab.click()
   const invoices = owner.getByTestId('invoices')
   await expect(invoices.getByRole('row')).toHaveCount(2)
   await expect(invoices).toContainText('1,500 credit top-up')
@@ -414,20 +416,20 @@ test('the monthly plan is charged, and a failed charge gives a week before build
   const phone = `+2782${tail}`
   await second.request.patch('/api/me', { headers: secondOrigin, data: { name: 'Thabo Sithole', phone } })
   ops('billing:run', '--workspace', SECOND, '--date', firstOfNext)
-  expect(lastMail(SECOND)?.subject).toBe('This month’s plan could not be charged')
-  expect(lastMail(phone)?.body).toContain('BMS Lab: This month’s plan could not be charged.')
+  expect(lastMail(SECOND)?.subject).toBe('Monthly payment failed')
+  expect(lastMail(phone)?.body).toContain('BMS Lab: Monthly payment failed.')
   const unpaid = await getJson<Billing>(second, '/billing')
   expect(unpaid.due).toMatchObject({ paused: false })
   await second.goto('/billing')
-  await expect(second.getByRole('alert')).toContainText('could not be charged. Building pauses on')
+  await expect(second.getByRole('alert')).toContainText('failed. Pay before')
 
   // Eight days on and still unpaid: building is paused, and they are told once more.
   const me = await getJson<{ workspace: { id: string } }>(second, '/me')
   sql(`update billing set failed_at = now() - interval '8 days', reminded_at = now() - interval '3 days' where workspace_id = '${me.workspace.id}'`)
   ops('billing:run', '--workspace', SECOND)
-  expect(lastMail(SECOND)?.subject).toBe('Building is paused until your plan is paid')
+  expect(lastMail(SECOND)?.subject).toBe('Building paused until your package is paid')
   await second.reload()
-  await expect(second.getByRole('alert')).toContainText('Building is paused')
+  await expect(second.getByRole('alert')).toContainText('Building paused')
   const paused = await getJson<Billing>(second, '/billing')
   expect(paused.due).toMatchObject({ paused: true })
 
@@ -444,6 +446,7 @@ test('the monthly plan is charged, and a failed charge gives a week before build
 test('a help request reaches the team, and the answer comes back', async () => {
   test.setTimeout(3 * MINUTE)
   await owner.goto('/help')
+  await owner.getByRole('button', { name: 'New help request' }).click()
   await owner.getByLabel('What’s it about?').selectOption({ label: 'Payments' })
   await owner.getByLabel('Which app?').selectOption({ label: 'Lerato Bookings' })
   await owner.getByLabel('Message').fill('How do I find my PayFast passphrase?')

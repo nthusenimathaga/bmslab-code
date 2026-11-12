@@ -14,7 +14,7 @@ function Builds() {
     <>
       <h1>Builds</h1>
       <p className="mut small" style={{ margin: '4px 0 24px' }}>
-        Everything under way, and what failed in the last day. Open one to see its steps and its log.
+        Active builds and failures from the last 24h. Open one to see its build steps and log.
       </p>
       <BuildsTable builds={builds} />
     </>

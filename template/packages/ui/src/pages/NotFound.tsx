@@ -24,7 +24,7 @@ function browserBack() {
 /** The app's own "page not found": what happened in plain words, a way back and a way home. */
 export function NotFound({
   code = '404',
-  title = "We can't find that page",
+  title = "Page not found",
   description = 'The link may be old or mistyped.',
   homeHref = '/',
   homeLabel = 'Home',

@@ -24,10 +24,10 @@ export function InReview({ appId, release, reload }: Props) {
   const action = useAction()
   const gates = release.checks.find((c) => c.id === 'gates')
   const steps = [
-    { title: 'Submitted', detail: `${when(release.submittedAt)} · version ${release.version}`, state: 'done' },
-    { title: gates?.state === 'pass' ? 'Automatic checks passed' : 'Automatic checks done', detail: gates?.text ?? 'Nothing stops this version', state: 'done' },
-    { title: 'Team review', detail: 'In progress', state: 'now' },
-    { title: 'Live', detail: release.address, state: 'next' },
+    { title: 'Sent', detail: `${when(release.submittedAt)} · version ${release.version}`, state: 'done' },
+    { title: gates?.state === 'pass' ? 'Safety checks passed' : 'Safety checks done', detail: gates?.text ?? 'Ready for team', state: 'done' },
+    { title: 'Team check', detail: 'In progress', state: 'now' },
+    { title: 'Online', detail: release.address, state: 'next' },
   ]
   return (
     <div className="rel-box">
@@ -37,8 +37,8 @@ export function InReview({ appId, release, reload }: Props) {
           <path d="M12 7v5l3 2" />
         </svg>
       </Badge>
-      <h1>Submitted for review</h1>
-      <p className="lead">Someone on the BMS Lab team checks every first publish. We’ll email you when it’s live.</p>
+      <h1>Being Checked by Our Team</h1>
+      <p className="lead">We check every app before it goes online the first time, and we’ll email you when it’s ready.</p>
       <ol className="trail" data-testid="review-trail">
         {steps.map((s) => (
           <li key={s.title} className={s.state}>
@@ -54,13 +54,13 @@ export function InReview({ appId, release, reload }: Props) {
         ))}
       </ol>
       <Thread release={release} />
-      <p className="rel-note">You can keep building in Test while you wait. New changes don’t affect this review.</p>
+      <p className="rel-note">Keep building in Test while you wait. New changes don’t affect this check.</p>
       <Problem>{action.error}</Problem>
       <div className="rel-acts">
         <Back appId={appId} primary />
         {release.canEdit && (
           <button className="b bq mut" disabled={action.busy} onClick={() => action.run(async () => void (await api(`/apps/${appId}/release/cancel`, { method: 'POST' }), await reload()))}>
-            Cancel submission
+            Cancel check
           </button>
         )}
       </div>
@@ -96,7 +96,7 @@ export function ReviewerSaid({ appId, release, reload }: Props) {
   const fix = () =>
     action.run(async () => {
       const chat = await api<{ id: string }>(`/apps/${appId}/chats`, { method: 'POST' })
-      const ask = [`The BMS Lab reviewer asked for changes before this app can go live:`, release.note ?? '', ...release.items.map((i) => `- ${i}`)].filter(Boolean).join('\n')
+      const ask = [`The BMS Lab team asked for these fixes before this app can go online:`, release.note ?? '', ...release.items.map((i) => `- ${i}`)].filter(Boolean).join('\n')
       await api(`/apps/${appId}/chats/${chat.id}/messages`, { body: { text: ask, mode: 'build' } })
       await router.navigate({ to: '/apps/$appId', params: { appId }, search: { chat: chat.id } })
     })
@@ -115,13 +115,13 @@ export function ReviewerSaid({ appId, release, reload }: Props) {
       <Badge tone="orange">
         <Icon name="warning" size={18} />
       </Badge>
-      <h1>{rejected ? 'Not approved' : 'Changes requested'}</h1>
-      <p className="lead">{rejected ? 'Your app isn’t live, and this submission is closed.' : 'Your app isn’t live yet. Fix the items below and publish again.'}</p>
+      <h1>{rejected ? 'Not Approved' : 'Fixes Needed'}</h1>
+      <p className="lead">{rejected ? 'Your app is not online and this check is closed.' : 'Please fix these items, then publish again.'}</p>
       <section className="rel-said">
         <header>
           <span className="who">BL</span>
           <span>
-            <b>{release.reviewer ?? 'BMS Lab review'}</b>
+            <b>{release.reviewer ?? 'BMS Lab team'}</b>
             <small>{release.decidedAt && when(release.decidedAt)}</small>
           </span>
         </header>
@@ -158,18 +158,18 @@ export function ReviewerSaid({ appId, release, reload }: Props) {
       <div className="rel-acts">
         {!rejected && release.canEdit && (
           <button className="b bp" disabled={action.busy} onClick={fix}>
-            Fix it with the builder
+            Fix with the builder
           </button>
         )}
         {!rejected && release.canEdit && !replying && (
           <button className="b" onClick={() => setReplying(true)}>
-            Reply to reviewer
+            Reply to team
           </button>
         )}
         <Back appId={appId} primary={rejected} />
       </div>
       <p className="sub rel-foot">
-        Submitted {when(release.submittedAt)} · reviewed {release.decidedAt && when(release.decidedAt)} · version {release.version}
+        Sent {when(release.submittedAt)} · checked {release.decidedAt && when(release.decidedAt)} · version {release.version}
       </p>
     </div>
   )
@@ -197,8 +197,8 @@ export function Published({ appId, name, release }: Props) {
       <Badge tone="green">
         <Icon name="check" size={18} stroke={2.4} />
       </Badge>
-      <h1>{release.rollback ? `Live is back on version ${release.version}` : 'You’re live'}</h1>
-      <p className="lead">{release.rollback ? 'Customers see the earlier version again.' : 'Customers can use your app now.'}</p>
+      <h1>{release.rollback ? `Online is back on version ${release.version}` : 'You’re Online!'}</h1>
+      <p className="lead">{release.rollback ? 'Customers see the earlier version now.' : 'Customers can use your app now.'}</p>
       <div className="rel-addr">
         <a href={release.url} target="_blank" rel="noreferrer" data-testid="live-address">
           {release.address}
@@ -222,7 +222,7 @@ export function Published({ appId, name, release }: Props) {
             {code.flatMap((row, y) => row.map((dark, x) => dark && <rect key={`${x}.${y}`} x={x} y={y} width="1" height="1" />))}
           </svg>
           <div>
-            <b>QR code for your front desk</b>
+            <b>QR code for your desk</b>
             <button className="link" onClick={poster}>
               Download poster
             </button>
@@ -230,7 +230,7 @@ export function Published({ appId, name, release }: Props) {
         </div>
       )}
       <p className="sub rel-foot">
-        Version {release.version} · {release.rollback ? 'rolled back' : release.reviewed ? 'approved' : 'published'} {release.liveAt && when(release.liveAt).replace(/^Today/, 'today')} · roll back anytime from
+        Version {release.version} · {release.rollback ? 'restored' : release.reviewed ? 'approved' : 'published'} {release.liveAt && when(release.liveAt).replace(/^Today/, 'today')} · restore an earlier version anytime from
         History
       </p>
     </div>
@@ -241,10 +241,10 @@ export function Published({ appId, name, release }: Props) {
 export function Outcome({ appId, release }: Props) {
   const said =
     release.status === 'rolling'
-      ? { tone: 'navy' as const, title: `Version ${release.version} is going live`, text: 'This takes a minute. Your live app keeps running on its current version until the new one is ready.' }
+      ? { tone: 'navy' as const, title: `Version ${release.version} is going online`, text: 'Takes a minute. Your online app stays running while it updates.' }
       : release.status === 'failed'
-        ? { tone: 'red' as const, title: `Version ${release.version} did not go live`, text: release.error ?? 'Live was left as it was.' }
-        : { tone: 'navy' as const, title: 'Submission cancelled', text: `Version ${release.version} was taken back before it was reviewed. Publish again when you are ready.` }
+        ? { tone: 'red' as const, title: `Version ${release.version} did not go online`, text: release.error ?? 'Your Online app was not changed.' }
+        : { tone: 'navy' as const, title: 'Cancelled', text: `Version ${release.version} taken back before check. Publish it again when you are ready.` }
   return (
     <div className="rel-box">
       <Badge tone={said.tone}>{release.status === 'rolling' ? <span className="spin-ring" /> : <Icon name={release.status === 'failed' ? 'warning' : 'close'} size={18} />}</Badge>

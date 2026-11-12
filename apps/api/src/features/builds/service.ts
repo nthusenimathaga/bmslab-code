@@ -71,7 +71,7 @@ export async function appStatus(db: Db, appId: string, plan: { id: string; statu
     .where(and(eq(schema.planSteps.planId, plan.id), eq(schema.planSteps.status, 'failed'), eq(schema.planSteps.removed, false)))
     .limit(1)
   if (failed) return 'attention'
-  // Steps are left and nothing is running: the build is waiting for a key from the owner.
+  // Steps are left and nothing is running: the build is waiting for a service code from the owner.
   const [pending] = await db
     .select({ key: schema.planSteps.key })
     .from(schema.planSteps)
@@ -234,7 +234,7 @@ export function createRunService(deps: {
       if (!claimed.length) continue
       await launch(run).catch(async (err: Error) => {
         log.error(err)
-        await fail({ ...run, status: 'running' }, 'We couldn’t start the builder. Nothing was changed; please try again.', [])
+        await fail({ ...run, status: 'running' }, 'Builder couldn’t start. Nothing changed—please try again.', [])
       })
       room--
     }
@@ -286,7 +286,7 @@ export function createRunService(deps: {
       if ((await sandboxState(kube, jobName(run))) === 'running') continue
       // Give a report that is on its way a moment to land.
       await new Promise((r) => setTimeout(r, 5000))
-      await fail(run, 'The builder stopped unexpectedly. Nothing was charged and your last working version is still in place.', [])
+      await fail(run, 'Builder stopped early. No credits were used and your last working version is safe.', [])
     }
   }
 
@@ -427,10 +427,10 @@ export function createRunService(deps: {
     const plan = await approvedPlan(done.appId)
     if (keys.length && plan?.steps.some((s) => s.status === 'pending')) {
       const names = keys.join(', ')
-      await say(done, 'text', `The next step needs a key from you: ${names}. Add it under Connections on the dashboard and I’ll carry on from here.`, { keys })
+      await say(done, 'text', `The next build step needs a service code from you: ${names}. Add it under Linked Services on the dashboard and I’ll carry on from here.`, { keys })
       // Any event makes the studio read the chat again, where the request for the key now is.
       await events.emit(run.appId, run.id, 'question')
-      await tell(done, 'question', 'the build is waiting for a key', `The builder needs a key only you have (${names}) before it can carry on. Add it under Connections on the dashboard.`)
+      await tell(done, 'question', 'the build is waiting for a service code', `The builder needs a service code only you have (${names}) before it can carry on. Add it under Linked Services on the dashboard.`)
       return
     }
     await nextStep(done.appId, done.chatId, done.createdBy)
@@ -603,7 +603,7 @@ export function createRunService(deps: {
       if (choice === 'stop') {
         const [stopped] = await db
           .update(schema.runs)
-          .set({ status: 'failed', summary: 'Stopped before it finished.', charged: 0, finishedAt: new Date() })
+          .set({ status: 'failed', summary: 'Stopped early.', charged: 0, finishedAt: new Date() })
           .where(and(eq(schema.runs.id, run.id), eq(schema.runs.status, 'paused')))
           .returning()
         if (!stopped) return false

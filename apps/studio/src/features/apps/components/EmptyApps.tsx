@@ -16,9 +16,9 @@ export function EmptyApps({ canBuild }: { canBuild: boolean }) {
         </div>
         <h1>No apps yet</h1>
         <p className="mut" style={{ marginTop: 8, lineHeight: 1.6 }}>
-          Describe what your business needs.
+          Tell us what your business needs.
           <br />
-          We’ll plan it with you before anything is built.
+          We’ll plan it with you before building.
         </p>
         {canBuild && (
           <>
@@ -29,7 +29,7 @@ export function EmptyApps({ canBuild }: { canBuild: boolean }) {
               </Link>
             </div>
             <p className="small" style={{ margin: '40px 0 10px', color: 'var(--subtle)' }}>
-              Popular with businesses like yours
+              Popular ideas
             </p>
             <div className="chips">
               {ideas.map((idea) => (
@@ -43,7 +43,7 @@ export function EmptyApps({ canBuild }: { canBuild: boolean }) {
         <p className="small" style={{ marginTop: 32 }}>
           Not sure where to start?{' '}
           <Link to="/help" search={{ topic: 'other' }}>
-            Talk to a person
+            Chat to our team
           </Link>
         </p>
       </div>

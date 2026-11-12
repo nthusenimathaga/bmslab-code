@@ -20,7 +20,7 @@ export function invoicePdf(invoice: Invoice, workspace: string): Blob {
     text(date(invoice.at), 12, right, 684, { right: true }),
 
     rule(640),
-    text('Description', 9, left, 622, { grey: 0.4 }),
+    text('Item', 9, left, 622, { grey: 0.4 }),
     text('Amount', 9, right, 622, { right: true, grey: 0.4 }),
     rule(612),
     text(invoice.description, 12, left, 590),
@@ -29,7 +29,7 @@ export function invoicePdf(invoice: Invoice, workspace: string): Blob {
     text('Total', 12, left, 548, { bold: true }),
     text(amount(invoice.amountCents), 12, right, 548, { right: true, bold: true }),
 
-    text(invoice.status === 'paid' ? `Paid by card through PayFast on ${date(invoice.at)}.` : 'Not paid yet.', 10, left, 500, { grey: 0.4 }),
+    text(invoice.status === 'paid' ? `Paid via PayFast on ${date(invoice.at)}.` : 'Unpaid', 10, left, 500, { grey: 0.4 }),
     text('Thank you.', 10, left, 484, { grey: 0.4 }),
     text('build.bmslab.co.za', 9, left, 60, { grey: 0.5 }),
   ])

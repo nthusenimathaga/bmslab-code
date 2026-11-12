@@ -10,7 +10,7 @@ const marks = {
 export function CheckMark({ state, size = 16 }: { state: Check['state']; size?: number }) {
   const mark = marks[state]
   return (
-    <svg width={size} height={size} viewBox="0 0 24 24" role="img" aria-label={state === 'pass' ? 'Passed' : state === 'warn' ? 'Worth knowing' : 'Stops the publish'} style={{ flex: 'none' }}>
+    <svg width={size} height={size} viewBox="0 0 24 24" role="img" aria-label={state === 'pass' ? 'Passed' : state === 'warn' ? 'Good to know' : 'Must fix first'} style={{ flex: 'none' }}>
       <circle cx="12" cy="12" r="10" fill={mark.fill} />
       <path d={mark.path} fill="none" stroke="#fff" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" />
     </svg>

@@ -4,6 +4,12 @@ dialog.pop::backdrop { background: rgba(10, 15, 26, 0.4); }
 dialog.pop h2 { font-size: 18px; font-weight: 600; letter-spacing: -0.01em; }
 dialog.pop form { margin-top: 18px; display: flex; flex-direction: column; gap: 16px; }
 dialog.pop.slim { width: 480px; border-radius: 14px; }
+dialog.pop.wide { width: 640px; padding: 28px; }
+.pop-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
+.pop-head > div { min-width: 0; }
+.pop-lead { margin-top: 4px; color: var(--muted); line-height: 1.5; }
+.pop-x { flex: none; margin: -6px -8px 0 0; }
+.pop-x:hover { color: var(--ink); }
 .facts { margin: 18px 0 0; padding: 0 14px; border: 1px solid var(--line); border-radius: 10px; font-size: 13px; }
 .facts > div { display: flex; justify-content: space-between; padding: 10px 0; }
 .facts > div + div { border-top: 1px solid var(--line); }
@@ -17,3 +23,6 @@ dialog.pop.slim { width: 480px; border-radius: 14px; }
 .gates .ok { color: var(--success); }
 .gates .bad { color: var(--danger); font-weight: 500; }
 .out { margin: 8px 0 0; max-height: 220px; overflow: auto; padding: 10px 12px; border-radius: 8px; background: var(--surface); font-family: ui-monospace, Menlo, monospace; font-size: 12px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
+dialog.pop.invite { width: 760px; }
+.side-cards .cards { flex-direction: row; flex-wrap: wrap; }
+.side-cards .cards button { flex: 1 1 200px; }

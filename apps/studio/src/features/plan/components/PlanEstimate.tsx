@@ -21,25 +21,25 @@ export function PlanEstimate({
   return (
     <aside className="estimate">
       <p className="small" style={{ color: 'var(--subtle)' }}>
-        {approved ? 'Budget' : 'Estimate'}
+        {approved ? 'Credit Limit' : 'Estimated Credits'}
       </p>
       <p className="total" data-testid="plan-total">
         {credits(plan.total)} <span>credits</span>
       </p>
       <p className="small" style={{ marginTop: 4, color: 'var(--subtle)' }}>
-        Balance {credits(plan.balance)}
+        Credits left {credits(plan.balance)}
       </p>
-      <p className="rule">If a step needs more, we ask first.</p>
+      <p className="rule">If a build step needs more credits, we ask you first.</p>
       {approved ? (
         <Link className="b bp b-lg" style={{ marginTop: 16 }} to="/apps/$appId" params={{ appId }}>
-          Open the builder
+          Open builder
         </Link>
       ) : (
         canEdit &&
         (short ? (
           <>
             <p className="note note-bad" style={{ marginTop: 16 }}>
-              This plan needs {credits(plan.total - plan.balance)} more credits than you have. Top up, or remove a step you can do without.
+              These build steps need {credits(plan.total - plan.balance)} more credits than you have. Top up, or remove a build step you can do without.
             </p>
             <Link className="b bp b-lg" style={{ marginTop: 12 }} to="/billing">
               Top up
@@ -47,13 +47,13 @@ export function PlanEstimate({
           </>
         ) : (
           <button className="b bp b-lg" style={{ marginTop: 16 }} disabled={busy} onClick={onApprove}>
-            Approve and build
+            Approve & Build
           </button>
         ))
       )}
       <p className="small" style={{ marginTop: 12, textAlign: 'center' }}>
         <Link className="mut" to="/apps/$appId" params={{ appId }} search={{ mode: 'plan' }}>
-          Ask about the plan
+          Ask a question
         </Link>
       </p>
     </aside>

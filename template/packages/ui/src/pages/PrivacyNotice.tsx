@@ -58,7 +58,7 @@ export function PrivacyNotice({ business, notice, signedIn, signInHref, onReques
       <section className="k-privacy-requests">
         <h2 className="k-privacy-heading">Your information</h2>
         {sent ? (
-          <Alert tone="success" title={sent === 'copy' ? 'We have your request for a copy' : 'We have your request to delete your information'}>
+          <Alert tone="success" title="We got your request!">
             {business} will answer you.
           </Alert>
         ) : signedIn ? (
@@ -67,10 +67,12 @@ export function PrivacyNotice({ business, notice, signedIn, signInHref, onReques
             {error != null && <Alert tone="danger">{error}</Alert>}
             <div className="k-privacy-actions">
               <Button variant="secondary" loading={loading} onClick={() => onRequest('copy')}>
-                Ask for a copy
+                Ask for a copy of my info
+
               </Button>
               <Button variant="secondary" loading={loading} onClick={() => onRequest('delete')}>
-                Ask to delete it
+                Ask to delete my info
+
               </Button>
             </div>
           </>

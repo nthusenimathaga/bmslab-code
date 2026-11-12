@@ -70,6 +70,8 @@ spec:
               valueFrom: { secretKeyRef: { name: bms-secrets, key: AI_DRIVER, optional: true } }
             - name: ANTHROPIC_API_KEY
               valueFrom: { secretKeyRef: { name: bms-secrets, key: ANTHROPIC_API_KEY, optional: true } }
+            - name: ASSEMBLYAI_API_KEY
+              valueFrom: { secretKeyRef: { name: bms-secrets, key: ASSEMBLYAI_API_KEY, optional: true } }
             # How a client app's pod reaches the platform from its own namespace.
             - name: TENANT_PGBOUNCER
               value: pgbouncer.$(PLATFORM_NAMESPACE).svc.cluster.local:6432

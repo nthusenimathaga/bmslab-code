@@ -1,11 +1,12 @@
 import type { ChatMessage } from '@bms/shared/workspace'
+import { Markdown } from '../../../components/Markdown'
 import { picked, type ChatActions } from '../chat'
 import { FailedCard } from './FailedCard'
 import { OverrunCard } from './OverrunCard'
 import { Question } from './Question'
 import { VersionCard } from './VersionCard'
 
-const worked = (ms: number) => (ms < 60_000 ? 'Worked for under a minute' : `Worked for ${Math.floor(ms / 60_000)} min`)
+const worked = (ms: number) => (ms < 60_000 ? 'Worked for under 1 min' : `Worked for ${Math.floor(ms / 60_000)} min`)
 
 /** One entry in the chat. */
 export function Message({ m, on }: { m: ChatMessage; on: ChatActions }) {
@@ -23,8 +24,8 @@ export function Message({ m, on }: { m: ChatMessage; on: ChatActions }) {
       return (
         <div className="bot" data-kind="text" data-role="assistant">
           {m.workedMs !== undefined && <p className="sub">{worked(m.workedMs)}</p>}
-          <p>{m.text}</p>
-          {m.readOnly && <p className="sub">Answered from your data · nothing changed</p>}
+          <Markdown text={m.text} />
+          {m.readOnly && <p className="sub">Answered from your Test data · nothing changed</p>}
         </div>
       )
     case 'version':

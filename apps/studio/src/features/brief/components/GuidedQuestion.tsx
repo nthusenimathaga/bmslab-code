@@ -1,7 +1,7 @@
 import type { BriefMessage } from '@bms/shared/brief'
 import { OptionCards } from '../../../components/OptionCards'
 
-const OPENING = 'What business do you run?'
+const OPENING = 'What business do you run, or what is your app idea?'
 
 /** One question of the guide: the answers on offer, and a box for the owner's own. */
 export function GuidedQuestion({
@@ -30,16 +30,10 @@ export function GuidedQuestion({
         </p>
       ))}
       <h1>{question}</h1>
-      {asked?.hint ? (
+      {asked?.hint && (
         <p className="mut" style={{ marginTop: 6 }}>
           {asked.hint}
         </p>
-      ) : (
-        !asked && (
-          <p className="mut" style={{ marginTop: 6 }}>
-            or what innovative idea do you have in mind?
-          </p>
-        )
       )}
 
       {asked?.options && (
@@ -47,7 +41,7 @@ export function GuidedQuestion({
           <OptionCards options={asked.options} multi={asked.multi ?? false} picked={typed.trim() ? [] : picked} onPick={onPick} />
           {asked.multi && (
             <p className="sub" style={{ marginTop: 8 }}>
-              Choose any that apply.
+              Pick as many as you like.
             </p>
           )}
         </div>
@@ -62,7 +56,7 @@ export function GuidedQuestion({
         rows={asked?.options ? 1 : 3}
         maxLength={2000}
         autoFocus={!asked?.options}
-        placeholder={asked?.options ? 'Or type your own answer…' : 'Type your answer…'}
+        placeholder={asked?.options ? 'Or type your own…' : 'Type your answer…'}
         value={typed}
         onChange={(e) => onType(e.target.value)}
       />

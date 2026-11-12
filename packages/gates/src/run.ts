@@ -48,14 +48,14 @@ export async function runGates(options: GateOptions): Promise<{ ok: boolean; gat
 
   const gates: [string, () => Promise<GateOutcome>][] = [
     [
-      'Typecheck',
+      'Code check',
       async () => {
         const result = await tool(appDir, 'tsc', '--noEmit')
         return result.code === 0 ? pass() : fail(result.output)
       },
     ],
     [
-      'Lint and UI rules',
+      'Screen & design rules',
       async () => {
         // --no-inline-config: a comment in the code cannot switch a rule off.
         const result = await tool(appDir, 'eslint', '.', '--no-inline-config', '--max-warnings', '0')
@@ -63,7 +63,7 @@ export async function runGates(options: GateOptions): Promise<{ ok: boolean; gat
       },
     ],
     [
-      'Dependencies',
+      'Safe add-ons',
       async () => {
         const problems: string[] = []
         const packageFiles = ['package.json', ...(await appFiles(appDir)).filter((f) => f.endsWith('package.json'))]
@@ -78,7 +78,7 @@ export async function runGates(options: GateOptions): Promise<{ ok: boolean; gat
       },
     ],
     [
-      'Secret scan',
+      'Password scan',
       async () => {
         const findings = []
         for (const file of await appFiles(appDir)) {
@@ -91,7 +91,7 @@ export async function runGates(options: GateOptions): Promise<{ ok: boolean; gat
       },
     ],
     [
-      'Schema guard',
+      'Data protection',
       async () => {
         const exported = await tool(
           appDir,
@@ -120,11 +120,11 @@ export async function runGates(options: GateOptions): Promise<{ ok: boolean; gat
         // Leave the scratch database on the new schema for the gates that follow.
         for (const statement of plan) await runSql(dbUrl, statement.ddl)
         const count = (c: string) => plan.filter((s) => s.class === c).length
-        return pass(plan.length ? `${count('safe')} safe, ${count('risky')} risky statements` : 'no schema changes')
+        return pass(plan.length ? `${count('safe')} safe, ${count('risky')} risky statements` : 'no data changes')
       },
     ],
     [
-      'Manifest',
+      'App settings check',
       async () => {
         const checked = validateManifest(JSON.parse(await readFile(join(appDir, 'manifest.json'), 'utf8')))
         if (!checked.ok) return fail(checked.errors.join('\n'))
@@ -160,7 +160,7 @@ export async function runGates(options: GateOptions): Promise<{ ok: boolean; gat
       },
     ],
     [
-      'Tests',
+      'Feature tests',
       async () => {
         gateway = await startFakeGateway(manifest!.name)
         const result = await exec('pnpm', ['exec', 'vitest', 'run'], {
@@ -171,14 +171,14 @@ export async function runGates(options: GateOptions): Promise<{ ok: boolean; gat
       },
     ],
     [
-      'Build',
+      'App packaging',
       async () => {
         const built = await buildBundle(appDir, schemaSql)
         return built.ok ? pass() : fail(built.output)
       },
     ],
     [
-      'Boot test',
+      'Start-up check',
       async () => {
         const booted = await bootCheck({ appDir, databaseUrl: dbUrl!, gatewayUrl: gateway!.url })
         return booted.ok ? pass() : fail(booted.output)

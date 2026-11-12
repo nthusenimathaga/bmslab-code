@@ -57,7 +57,7 @@ export function Files({ appId, env, canChange }: SectionProps) {
       {data ? (
         <>
           <div className="bar-row">
-            <div className="meter">
+            <div className="quota">
               <div>
                 <span className="mut">Storage</span>
                 <span>
@@ -70,7 +70,7 @@ export function Files({ appId, env, canChange }: SectionProps) {
             </div>
             <span className="right">
               <Segments
-                label="Filter by type"
+                label="Filter"
                 value={kind}
                 onPick={setKind}
                 options={[
@@ -124,7 +124,7 @@ export function Files({ appId, env, canChange }: SectionProps) {
               </tbody>
             </table>
           </div>
-          <p className="sub foot">{shown.length ? 'Files are stored in South Africa. Test and Live have separate storage.' : 'No files here yet. Test and Live have separate storage.'}</p>
+          <p className="sub foot">{shown.length ? 'Stored in SA. Test and Online files are kept separate.' : 'No files here yet. Test and Online files are kept separate.'}</p>
         </>
       ) : (
         <Waiting refusal={refusal} />

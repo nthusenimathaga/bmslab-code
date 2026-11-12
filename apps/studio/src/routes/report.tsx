@@ -5,11 +5,11 @@ import { Problem } from '../components/Problem'
 import { api } from '../lib/api'
 import { useAction } from '../lib/hooks'
 
-// "Report a problem": anyone can tell BMS Lab about an app it hosts. No sign-in.
+// "Report an App": anyone can tell BMS Lab about an app it hosts. No sign-in.
 export const Route = createFileRoute('/report')({
   ssr: false,
   validateSearch: (search): { address?: string } => (typeof search.address === 'string' ? { address: search.address } : {}),
-  head: () => ({ meta: [{ title: 'Report a problem · BMS Lab' }] }),
+  head: () => ({ meta: [{ title: 'Report an App · BMS Lab' }] }),
   component: Report,
 })
 
@@ -33,7 +33,7 @@ function Report() {
           <img src="/logo.png" alt="BMS Lab" style={{ height: 24, width: 'auto', display: 'block' }} />
         </a>
       </header>
-      <h1>Report a problem</h1>
+      <h1>Report an App</h1>
       {sent ? (
         <p role="status">Thank you. A person at BMS Lab will look at your report.</p>
       ) : (
@@ -41,11 +41,12 @@ function Report() {
           <p>BMS Lab hosts apps for small businesses. If one of them is misleading, is sending you messages you did not ask for, or is doing something it should not, tell us here.</p>
           <form onSubmit={send}>
             <label className="lab">
-              Address of the app
+              App web address
               <input className="in" required maxLength={300} placeholder="name.bmslab.site" value={address} onChange={(e) => setAddress(e.target.value)} />
             </label>
             <label className="lab">
-              What is wrong
+              What is wrong?
+
               <textarea className="in" required rows={5} minLength={10} maxLength={REPORT_MAX} value={what} onChange={(e) => setWhat(e.target.value)} />
             </label>
             <label className="lab">

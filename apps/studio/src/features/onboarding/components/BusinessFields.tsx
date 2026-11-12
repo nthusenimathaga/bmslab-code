@@ -1,5 +1,6 @@
 import { businessTypes } from '@bms/shared/studio'
 import type { CountryCode } from 'libphonenumber-js/min'
+import { Combobox } from '../../../components/Combobox'
 import { PhoneInput } from '../../../components/PhoneInput'
 
 type Phone = { iso: CountryCode; national: string }
@@ -21,15 +22,17 @@ export function BusinessFields(props: {
         Business name
         <input className="in" required maxLength={120} value={props.name} onChange={(e) => props.onName(e.target.value)} />
       </label>
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: 14 }}>
-        <label className="lab">
-          What you do
-          <select className="in" value={props.type} onChange={(e) => props.onType(e.target.value)}>
-            {businessTypes.map((t) => (
-              <option key={t}>{t}</option>
-            ))}
-          </select>
-        </label>
+      <div
+        style={{
+          display: 'grid',
+          gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))',
+          gap: 14,
+        }}
+      >
+        <div className="lab">
+          <label htmlFor="what">What you do</label>
+          <Combobox id="what" required maxLength={60} placeholder="Search or type" value={props.type} options={businessTypes} onChange={props.onType} />
+        </div>
         <label className="lab">
           Town or city
           <input className="in" required maxLength={80} value={props.town} onChange={(e) => props.onTown(e.target.value)} />

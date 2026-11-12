@@ -3,7 +3,7 @@ import { Icon } from '../../../components/Icon'
 import type { Preview } from '../usePreview'
 
 const devices: { id: Device; label: string }[] = [
-  { id: 'desktop', label: 'Desktop' },
+  { id: 'desktop', label: 'Computer' },
   { id: 'tablet', label: 'Tablet' },
   { id: 'phone', label: 'Phone' },
 ]
@@ -27,7 +27,7 @@ export function AddressBar({ preview }: { preview: Preview }) {
           <button className="mini" aria-label="Reload" onClick={preview.reload}>
             <Icon name="reload" size={14} />
           </button>
-          <a className="mini" aria-label="Open in a new tab" href={preview.address} target="_blank" rel="noreferrer">
+          <a className="mini" aria-label="Open in new tab" href={preview.address} target="_blank" rel="noreferrer">
             <Icon name="open" size={14} />
           </a>
         </>

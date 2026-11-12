@@ -32,7 +32,7 @@ export function SharePopup({ appId, name, onClose }: { appId: string; name: stri
   const copy = async () => {
     if (!share?.testLink) return
     await navigator.clipboard.writeText(share.testLink).catch(() => undefined)
-    setNote('Link copied.')
+    setNote('Link copied!')
   }
 
   const invite = async (e: FormEvent) => {
@@ -56,9 +56,9 @@ export function SharePopup({ appId, name, onClose }: { appId: string; name: stri
         <div className="row" style={{ gap: 12 }}>
           <span className="grow">
             <b>Test link</b>
-            <span className="sub">Anyone with the link can try the test version</span>
+            <span className="sub">Anyone with this link can try your Test app</span>
           </span>
-          <button className="switch" role="switch" aria-checked={Boolean(share?.testLink)} aria-label="Turn test link on or off" disabled={!share || action.busy} onClick={toggle}>
+          <button className="switch" role="switch" aria-checked={Boolean(share?.testLink)} aria-label="Turn Test link on or off" disabled={!share || action.busy} onClick={toggle}>
             <span />
           </button>
         </div>
@@ -77,7 +77,7 @@ export function SharePopup({ appId, name, onClose }: { appId: string; name: stri
 
       {share?.canManage && (
         <>
-          <p className="label">Invite someone to work on this app</p>
+          <p className="label">Invite a team member</p>
           <form className="row" style={{ gap: 6 }} onSubmit={invite}>
             <label htmlFor="share-email" className="sr">
               Email
@@ -116,7 +116,7 @@ export function SharePopup({ appId, name, onClose }: { appId: string; name: stri
         ))}
       </ul>
       <Link to="/team" className="sub" style={{ display: 'inline-block', marginTop: 6, textDecoration: 'none', color: 'var(--navy)' }}>
-        Manage your whole team
+        Manage team members
       </Link>
     </section>
   )

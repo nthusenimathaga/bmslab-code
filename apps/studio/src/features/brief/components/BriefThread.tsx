@@ -1,4 +1,5 @@
 import type { BriefMessage } from '@bms/shared/brief'
+import { Markdown } from '../../../components/Markdown'
 import { Answers } from './Answers'
 import { Typing } from './Typing'
 
@@ -27,7 +28,7 @@ export function BriefThread({
           <div key={i} className="asked">
             <img src="/icon.png" alt="BMS Lab" />
             <div className="grow" style={{ minWidth: 0 }}>
-              <p>{m.text}</p>
+              <Markdown text={m.text} />
               {m.hint && <p className="hint">{m.hint}</p>}
               {m.options && m === last && canEdit && (
                 <Answers key={i} options={m.options} multi={m.multi ?? false} busy={busy} onAnswer={onAnswer} />

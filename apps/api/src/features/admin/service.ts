@@ -310,7 +310,7 @@ export function createAdmin(deps: {
 
     async cancelBuild(req: FastifyRequest, id: string) {
       const { run, row } = await findRun(id)
-      if (!(await runs.cancel(run, 'BMS Lab stopped this build. Nothing was charged and your last working version is still in place.'))) {
+      if (!(await runs.cancel(run, 'BMS Lab stopped this build. No credits were used and your last working version is safe.'))) {
         throw refuse(409, 'finished', 'That build has already finished.')
       }
       await audit.team(req, `Cancelled the build of ${row.app} · “${row.title}”`, { workspaceId: row.workspaceId, appId: run.appId })
@@ -360,11 +360,11 @@ function eventText(type: string, data: Record<string, unknown>): string {
   const said = [data.title, data.text, data.label, data.detail, data.name].find((v) => typeof v === 'string' && v) as string | undefined
   const labels: Record<string, string> = {
     queued: 'Queued',
-    started: 'Started in a sandbox',
+    started: 'Running in isolated box',
     activity: 'Working',
-    question: 'Asked the owner a question',
-    paused: 'Paused: the step needs more credits',
-    version: 'Saved a version',
+    question: 'Waiting for Owner’s answer',
+    paused: 'Paused (needs credits)',
+    version: 'Saved version',
     done: 'Finished',
     failed: 'Failed',
   }

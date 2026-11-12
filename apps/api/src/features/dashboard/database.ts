@@ -21,7 +21,7 @@ type Cell = string | number | boolean | null
 /** Turn what Postgres refused into something the owner can act on. */
 function explain(err: unknown): never {
   const { code = '', column, detail, message } = err as { code?: string; column?: string; detail?: string; message?: string }
-  if (code === '42501' || code === '25006') throw refuse(403, 'view_only', 'Live is view only. Switch to Test to make changes.')
+  if (code === '42501' || code === '25006') throw refuse(403, 'view_only', 'Online data is view-only here. Switch to Test to edit test records.')
   if (code === '23502') throw refuse(400, 'invalid', `“${column}” needs a value.`)
   if (code === '23505') throw refuse(400, 'invalid', `Another row already has that value. ${detail ?? ''}`.trim())
   if (code === '23503') throw refuse(400, 'invalid', `That points at a row that does not exist, or one that other rows still use. ${detail ?? ''}`.trim())
@@ -112,7 +112,7 @@ export async function addRow(db: pg.Client, name: string, values: RowValues) {
 export async function changeRow(db: pg.Client, name: string, id: string, values: RowValues) {
   const table = await tableOf(db, name)
   const key = table.columns.find((c) => c.name === table.key)
-  if (!key) throw refuse(409, 'no_key', 'Rows of this table cannot be told apart, so they cannot be edited here.')
+  if (!key) throw refuse(409, 'no_key', 'Records in this list have no unique ID, so they can’t be edited here.')
   const given = table.columns.filter((c) => c.name !== key.name && values[c.name] !== undefined)
   if (!given.length) return
   const changed = await db.query(
@@ -208,7 +208,7 @@ export async function inviteUser(db: pg.Client, person: { name: string; email: s
     ])
     .catch((err: unknown) => {
       if ((err as { code?: string }).code === '23505') throw refuse(409, 'exists', 'Someone with that phone number or email address is already on the list.')
-      if (noSuchTable(err)) throw refuse(409, 'no_sign_in', 'This app has no sign-in yet.')
+      if (noSuchTable(err)) throw refuse(409, 'no_sign_in', 'This app doesn’t use logins yet.')
       throw err
     })
 }
@@ -221,7 +221,7 @@ export async function changeUser(db: pg.Client, id: string, change: { role?: str
   }
   if (change.blocked !== undefined) {
     const changed = await db.query('update auth_users set blocked = $1, updated_at = now() where id = $2', [change.blocked, id]).catch((err: unknown) => {
-      if ((err as { code?: string }).code === '42703') throw refuse(409, 'old_version', 'This version of the app cannot block people yet. It can after its next build.')
+      if ((err as { code?: string }).code === '42703') throw refuse(409, 'old_version', 'Run a new build to unlock user blocking.')
       throw err
     })
     if (!changed.rowCount) throw refuse(404, 'not_found', 'We can’t find that person.')

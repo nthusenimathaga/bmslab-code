@@ -32,7 +32,7 @@ function SettingsForm(props: { path: string; env: 'test' | 'live'; canEdit: bool
   const action = useAction()
   const [deleting, setDeleting] = useState(false)
   const exported = settings.export
-  const envName = env === 'live' ? 'Live' : 'Test'
+  const envName = env === 'live' ? 'Online' : 'Test'
 
   // An export takes a moment to write; look again until it is ready.
   useEffect(() => {
@@ -73,7 +73,7 @@ function SettingsForm(props: { path: string; env: 'test' | 'live'; canEdit: bool
               <input className="in" required maxLength={60} disabled={!props.canEdit} value={name} onChange={(e) => setName(e.target.value)} />
             </label>
             <label className="lab">
-              Business name on messages and receipts
+              Business name on messages & receipts
               <input className="in" required maxLength={60} disabled={!props.canEdit} value={businessName} onChange={(e) => setBusinessName(e.target.value)} />
             </label>
             <label className="lab">
@@ -92,7 +92,7 @@ function SettingsForm(props: { path: string; env: 'test' | 'live'; canEdit: bool
           <Problem>{general.error}</Problem>
           {props.canEdit && (
             <div className="row end" style={{ marginTop: 16 }}>
-              {saved && <span className="sub">Saved. Messages use the new name now; the app shows it from its next version.</span>}
+              {saved && <span className="sub">Saved! Messages use the new name now; your app shows it after your next build.</span>}
               <button className="b bp" disabled={general.busy}>
                 Save
               </button>
@@ -110,7 +110,7 @@ function SettingsForm(props: { path: string; env: 'test' | 'live'; canEdit: bool
           <span>
             <b>Export all data</b>
             <span className="sub">
-              Every table as CSV, plus uploaded files, in one download. This exports your {envName} data. {exportNote(exported)}
+              Every table as CSV, plus uploaded files, in one download. This exports your {envName} data.{env === 'test' && ' For real data, publish your app first and switch to Online mode.'} {exportNote(exported)}
             </span>
           </span>
           {exported?.status === 'done' && exported.expiresAt && (
@@ -132,9 +132,9 @@ function SettingsForm(props: { path: string; env: 'test' | 'live'; canEdit: bool
           <section className="card narrow rows risky" style={{ marginTop: 10 }}>
             <div className="srow">
               <span>
-                <b>{settings.paused ? 'The app is paused' : 'Pause the app'}</b>
+                <b>{settings.paused ? 'App is paused' : 'Pause app'}</b>
                 <span className="sub">
-                  {settings.paused ? 'Customers see a “taking a break” page. Your data is kept.' : 'Customers see a “taking a break” page. Data is kept. Resume any time.'}
+                  {settings.paused ? 'Users see a “taking a break” page. Your data stays safe.' : 'Users see a “taking a break” page. Your data stays safe. Resume any time.'}
                 </span>
               </span>
               <button className="b" disabled={action.busy} onClick={() => act(() => api(`${path}/pause`, { body: { paused: !settings.paused } }))}>
@@ -143,9 +143,9 @@ function SettingsForm(props: { path: string; env: 'test' | 'live'; canEdit: bool
             </div>
             <div className="srow">
               <span>
-                <b>Delete the app</b>
+                <b>Delete app</b>
                 <span className="sub">
-                  It goes offline at once. Its data is kept for {settings.purgeDays} days, then removed for good. Export first if you want a copy.
+                  It goes offline at once. Its data is kept for {settings.purgeDays} days, then removed for good. Export first if you want a copy, and make sure you export your Online data, not just Test.
                 </span>
               </span>
               <button className="b bad" onClick={() => setDeleting(true)}>
@@ -175,10 +175,10 @@ function PrivacyNotice(props: { path: string; canEdit: boolean; privacy: Setting
   }
   return (
     <section className="card narrow" style={{ padding: '18px 20px' }}>
-      <h2 className="h2">Privacy notice</h2>
+      <h2 className="h2">Privacy notice (POPIA)</h2>
       <p className="sub" style={{ marginTop: 4, lineHeight: 1.6 }}>
         The law (POPIA) asks every app to tell people what it keeps about them and why. Your app shows this at /privacy.{' '}
-        {props.privacy.saved ? 'Change it whenever what your app does changes.' : 'This is a first draft, written from what your app does. Read it, change what does not fit, and save it. You need it before you publish.'}
+        {props.privacy.saved ? 'Update this whenever your app’s features change.' : 'This is a first draft, written from what your app does. Read it, change what does not fit, and save it. You need it before you publish your app.'}
       </p>
       <form onSubmit={save}>
         <label className="lab" style={{ marginTop: 12 }}>
@@ -200,7 +200,7 @@ function PrivacyNotice(props: { path: string; canEdit: boolean; privacy: Setting
   )
 }
 
-const requestState: Record<DataRequest['status'], string> = { open: 'Waiting for you', done: 'Done', declined: 'Declined', failed: 'Could not be done' }
+const requestState: Record<DataRequest['status'], string> = { open: 'Waiting for you', done: 'Done', declined: 'Declined', failed: 'Could not complete' }
 
 /** What the app's own users asked about their data. Only an owner decides; an approved request is carried out at once. */
 function DataRequests(props: { path: string; canManage: boolean; requests: DataRequest[]; reload: () => Promise<void> }) {
@@ -215,8 +215,7 @@ function DataRequests(props: { path: string; canManage: boolean; requests: DataR
         <span>
           <b>Data requests</b>
           <span className="sub">
-            People who use your app can ask, on its privacy page, for a copy of what it holds about them or for it to be deleted. The law gives them this right. A copy is a download for you to pass on to
-            them; deleting removes their account and their records from the app. Files they uploaded are not removed with it: delete those under Files.
+            By SA law, users can ask for a copy of their personal info or ask to delete it. Files they uploaded are not deleted with it: remove those under Files.
           </span>
         </span>
       </div>
@@ -233,7 +232,7 @@ function DataRequests(props: { path: string; canManage: boolean; requests: DataR
               {r.name ?? r.contact} · {r.kind === 'copy' ? 'a copy of their data' : 'delete their data'}
             </b>
             <span className="sub">
-              {r.contact} · {r.env === 'live' ? 'Live' : 'Test'} · asked {ago(r.at).toLowerCase()} · {requestState[r.status]}
+              {r.contact} · {r.env === 'live' ? 'Online' : 'Test'} · asked {ago(r.at).toLowerCase()} · {requestState[r.status]}
               {r.detail && `. ${r.detail}`}
             </span>
           </span>
@@ -248,7 +247,7 @@ function DataRequests(props: { path: string; canManage: boolean; requests: DataR
                 Decline
               </button>
               <button className="b bp" disabled={action.busy} onClick={() => decide(r, 'approve')}>
-                {r.kind === 'copy' ? 'Approve' : 'Approve and delete'}
+                {r.kind === 'copy' ? 'Approve' : 'Approve & delete'}
               </button>
             </>
           )}
@@ -279,7 +278,7 @@ function DeleteApp({ path, name, days, onClose }: { path: string; name: string; 
           Customers lose the app straight away, at every address it has. Its data is kept for {days} days and then removed for good.
         </p>
         <label className="lab">
-          Type the app’s name to confirm
+          Type the app’s name to delete permanently
           <input className="in" autoComplete="off" value={typed} onChange={(e) => setTyped(e.target.value)} />
         </label>
         <Problem>{action.error}</Problem>
@@ -298,10 +297,10 @@ function DeleteApp({ path, name, days, onClose }: { path: string; name: string; 
 
 function exportNote(exported: ExportState | null): string {
   if (!exported) return ''
-  if (exported.status === 'running') return 'Your export is being prepared.'
+  if (exported.status === 'running') return 'Preparing your download…'
   if (exported.status === 'failed') return 'The last export did not finish. Try again.'
   const until = exported.expiresAt ? new Date(exported.expiresAt) : null
   if (!until || until.getTime() < Date.now()) return ''
-  const env = exported.env === 'live' ? 'Live' : 'Test'
-  return `Your ${env} export is ready until ${until.toLocaleString('en-ZA', { weekday: 'short', hour: '2-digit', minute: '2-digit', hour12: false })}.`
+  const env = exported.env === 'live' ? 'Online' : 'Test'
+  return `Your ${env} download is ready until ${until.toLocaleString('en-ZA', { weekday: 'short', hour: '2-digit', minute: '2-digit', hour12: false })}.`
 }

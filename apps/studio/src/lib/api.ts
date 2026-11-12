@@ -21,7 +21,7 @@ export async function api<T>(path: string, { method, body, file }: Options = {})
     headers: file ? { 'content-type': file.type } : body !== undefined ? { 'content-type': 'application/json' } : undefined,
     body: file ?? (body !== undefined ? JSON.stringify(body) : undefined),
   }).catch(() => {
-    throw new ApiError(0, 'offline', 'We can’t reach BMS Lab. Check your connection and try again.')
+    throw new ApiError(0, 'offline', 'Cannot reach BMS Lab. Check your internet connection.')
   })
   const data = (await res.json().catch(() => null)) as { code?: string; message?: string } | null
   if (!res.ok) throw new ApiError(res.status, data?.code ?? 'error', data?.message ?? 'Something went wrong. Please try again.')

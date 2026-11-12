@@ -4,12 +4,12 @@ import { Icon } from '../../../components/Icon'
 /** Test or Live. Everything on the screen follows it. */
 export function EnvSwitch({ env, onPick }: { env: Env; onPick: (env: Env) => void }) {
   return (
-    <div className="envs" role="group" aria-label="Environment">
+    <div className="envs" role="group" aria-label="Viewing">
       <button aria-pressed={env === 'test'} onClick={() => onPick('test')}>
         Test
       </button>
       <button className="live" aria-pressed={env === 'live'} onClick={() => onPick('live')}>
-        Live
+        Online
       </button>
     </div>
   )
@@ -21,7 +21,7 @@ export function LiveStrip({ onTest }: { onTest: () => void }) {
     <div className="live-strip" role="status">
       <span>
         <Icon name="lock" size={12} stroke={2.4} />
-        You’re viewing Live — real customers and data. Editing is off.
+        Viewing Online — real users and data. Switch to Test to make changes.
       </span>
       <button onClick={onTest}>Back to Test</button>
     </div>
@@ -36,7 +36,7 @@ export function LiveNotice({ onTest }: { onTest: () => void }) {
         <Icon name="lock" />
       </span>
       <span>
-        <b>Editing is off in Live</b>
+        <b>Online is view only</b>
         <small>Switch to Test to make changes.</small>
       </span>
       <button className="b bp" onClick={onTest}>

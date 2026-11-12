@@ -88,7 +88,7 @@ const refusal = (s: ClassifiedStatement) => {
 function dataProblem(err: Error & { code?: string; table?: string; detail?: string }) {
   const table = err.table ? `“${err.table}”` : 'one of your tables'
   const columns = /Key \(([^)]+)\)/.exec(err.detail ?? '')?.[1]
-  const fix = 'Put those records right in your live app, then publish again.'
+  const fix = 'Fix the clashing records in your Online app, then try again.'
   switch (err.code) {
     case '23505':
       return `Live has records in ${table} that share the same ${columns ?? 'value'}, and this version needs each one to be different. ${fix}`
@@ -99,7 +99,7 @@ function dataProblem(err: Error & { code?: string; table?: string; detail?: stri
       return `Live has records in ${table} that this version’s rules do not allow. ${fix}`
     case '55P03':
     case '57014':
-      return 'Live was too busy to check this change. Nothing was changed; try again in a minute.'
+      return 'Your Online app was too busy to check this change. Nothing changed—try again in a minute.'
     default:
       return `Live’s records do not fit this version: ${err.message}.`
   }
@@ -279,7 +279,7 @@ export function createAppService(db: Db, config: AppsConfig) {
       await applyMigration(config.POSTGRES_ADMIN_URL, shadow, await planMigration({ fromUrl: withDatabase(config.POSTGRES_ADMIN_URL, shadow), toUrl: database }))
       await applyMigration(config.POSTGRES_ADMIN_URL, shadow, plan)
     } catch (err) {
-      return { plan, problems: [`This version’s change to your data did not run on a copy of Live’s structure: ${(err as Error).message}.`] }
+      return { plan, problems: [`This version’s change to your data did not work on a copy of your Online data: ${(err as Error).message}.`] }
     } finally {
       await dropAppDatabase(config.POSTGRES_ADMIN_URL, { database: shadow, roles: [] })
     }
@@ -323,7 +323,7 @@ export function createAppService(db: Db, config: AppsConfig) {
       const change = await liveChange(app.id, schemaSql)
       if (change.problems.length) throw new NotPublished(change.problems)
       await applyMigration(config.POSTGRES_ADMIN_URL, names(app.id, 'live').database, change.plan).catch((err: Error) => {
-        throw new NotPublished([`Live’s data could not be changed for this version, so Live was left as it was: ${err.message}.`])
+        throw new NotPublished([`Your Online data could not be updated for this version, so your Online app was not changed: ${err.message}.`])
       })
 
       // The version to go back to. Publishing the same version again changes nothing here.
@@ -332,13 +332,13 @@ export function createAppService(db: Db, config: AppsConfig) {
         await pointLive(app, version, manifest, previous)
       } catch (err) {
         if (before.version && before.version !== version) await runWorkload(kube, workload(app, 'live', before.version)).catch(() => undefined)
-        throw new NotPublished([`Version ${version} did not start in Live, so Live was left as it was. (${(err as Error).message})`])
+        throw new NotPublished([`Version ${version} did not start Online, so your Online app was not changed. (${(err as Error).message})`])
       }
 
       if (before.version && before.version !== version && !(await staysUp(kube, app.id, 'live', WATCH_MS))) {
         const old = validateManifest(before.manifest)
         await pointLive(app, before.version, old.ok ? old.manifest : manifest, null)
-        throw new NotPublished([`Version ${version} stopped working just after it went live, so Live was put back on version ${before.version}.`])
+        throw new NotPublished([`Version ${version} stopped working just after it went online, so Online was put back on version ${before.version}.`])
       }
       return { version, url: liveUrl(app.slug), migration: change.plan.map((s) => ({ class: s.class, ddl: s.ddl })) }
     })
@@ -579,7 +579,7 @@ export function createAppService(db: Db, config: AppsConfig) {
     async rollback(appId: string) {
       const app = await byId(appId)
       const live = await envRow(app.id, 'live')
-      if (!live?.version || !live.previous) throw new NotPublished(['There is no earlier version in Live to go back to.'])
+      if (!live?.version || !live.previous) throw new NotPublished(['There is no earlier Online version to go back to.'])
       const manifest = await withBundle(await storedBundle(app.id, live.previous), async (bundle) => bundle.manifest)
       await pointLive(app, live.previous, manifest, null)
       return { version: live.previous, from: live.version }

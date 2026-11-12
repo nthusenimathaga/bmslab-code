@@ -5,8 +5,8 @@
 .pub-more { width: 30px; height: 32px; padding: 0; border: 0; border-left: 1px solid rgba(255, 255, 255, 0.35); border-radius: 0 8px 8px 0; background: #c84a00; color: #fff; display: flex; align-items: center; justify-content: center; }
 .pub.off .pub-main { background: var(--well); color: var(--subtle); opacity: 1; }
 .pub.off .pub-more { border-left-color: var(--line-strong); background: var(--well); color: var(--subtle); }
-.pub .menu { top: 40px; left: auto; right: 0; width: 220px; min-width: 0; padding: 4px; border-radius: 10px; z-index: 30; box-shadow: 0 12px 32px rgba(10, 15, 26, 0.12); }
-.pub .menu > * { width: 100%; height: 34px; padding: 0 10px; border: 0; border-radius: 6px; background: transparent; color: var(--ink); font-size: 13px; text-decoration: none; display: flex; align-items: center; gap: 10px; }
+.pub .menu { top: 40px; left: auto; right: 0; width: max-content; min-width: 0; padding: 4px; border-radius: 10px; z-index: 30; box-shadow: 0 12px 32px rgba(10, 15, 26, 0.12); }
+.pub .menu > * { width: 100%; height: 34px; padding: 0 12px 0 10px; white-space: nowrap; border: 0; border-radius: 6px; background: transparent; color: var(--ink); font-size: 13px; text-decoration: none; display: flex; align-items: center; gap: 10px; }
 .pub .menu > *:hover { background: var(--surface); }
 .pub .menu .ico { color: var(--muted); }
 .pub-wait { margin-top: 16px; font-size: 13px; }
@@ -93,14 +93,14 @@
 .order .sum { margin-top: 8px; padding: 10px 0 0; font-weight: 600; }
 
 /* The reviewer's page */
-.adm { min-height: 100vh; display: flex; flex-wrap: wrap; }
-.adm > nav { flex: 1 1 220px; max-width: 232px; min-width: 0; padding: 20px 12px; background: #002a4d; display: flex; flex-direction: column; gap: 24px; }
+.adm { height: 100vh; height: 100dvh; display: flex; overflow: hidden; }
+.adm > nav { flex: 0 0 232px; overflow-y: auto; min-width: 0; padding: 20px 12px; background: #002a4d; display: flex; flex-direction: column; gap: 24px; }
 .adm > nav .brand { padding: 0 8px; display: flex; align-items: center; gap: 10px; font-size: 13px; color: #a9bdd1; }
 .adm > nav .brand b { font-size: 15px; font-weight: 600; color: #fff; }
 .adm > nav a { height: 34px; padding: 0 10px; border-radius: 6px; color: #c9d8e8; font-size: 13px; text-decoration: none; display: flex; align-items: center; justify-content: space-between; }
 .adm > nav a[aria-current='page'] { background: rgba(255, 255, 255, 0.08); color: #fff; font-weight: 500; }
 .adm > nav a small { font-size: 12px; color: #ffb27a; }
-.adm > main { flex: 999 1 640px; min-width: 0; padding: 32px clamp(16px, 3vw, 40px); }
+.adm > main { flex: 1; min-width: 0; overflow-y: auto; scrollbar-gutter: stable; padding: 32px clamp(16px, 3vw, 40px); }
 .adm h1 { font-size: 22px; font-weight: 600; letter-spacing: -0.02em; }
 .adm .cols { margin-top: 24px; display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start; }
 .queue { flex: 1 1 260px; max-width: 300px; min-width: 0; list-style: none; margin: 0; padding: 0; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }

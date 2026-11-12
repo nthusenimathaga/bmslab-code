@@ -32,7 +32,7 @@ export async function suspension(db: Pick<Db, 'select'>, workspaceId: string): P
     .from(schema.workspaces)
     .where(eq(schema.workspaces.id, workspaceId))
     .limit(1)
-  if (workspace?.at) return { reason: workspace.reason ?? 'BMS Lab has suspended this workspace.', byFlag: false }
+  if (workspace?.at) return { reason: workspace.reason ?? 'BMS Lab has frozen this workspace.', byFlag: false }
   const [flag] = await db
     .select({ reason: schema.safetyFlags.reason })
     .from(schema.safetyFlags)
@@ -91,7 +91,7 @@ export function createSafety(deps: { db: Db; apps: AppService; audit: Audit; not
     async checkPublish(app: typeof schema.apps.$inferSelect, version: number, addresses: string[]): Promise<{ blocked: string | null; flagged: boolean }> {
       const pages = await apps.webText(app.id, version)
       const hits = checkVersion([app.name, app.businessName ?? '', ...addresses].filter(Boolean), pages)
-      await raise(app, 'publish', hits, (hit) => (hit.severity === 'high' ? 'Publishing blocked. Workspace on hold until a person has looked.' : 'Publish sent to review.'))
+      await raise(app, 'publish', hits, (hit) => (hit.severity === 'high' ? 'Blocked. Your workspace is on hold until our team checks it.' : 'Sent for a team check.'))
       const open = await db
         .select({ severity: schema.safetyFlags.severity, reason: schema.safetyFlags.reason })
         .from(schema.safetyFlags)
@@ -225,7 +225,7 @@ export function createSafety(deps: { db: Db; apps: AppService; audit: Audit; not
           .returning({ id: schema.safetyFlags.id })
         if (!mine) continue
         await notify.tell(app.workspaceId, 'attention', {
-          subject: `${app.name} has stopped sending`,
+          subject: `Messaging paused for ${app.name}`,
           text: `${flag.reason} We stopped ${app.name} sending email and SMS so that the mail service every app shares stays safe. The app itself still works.\n\nWrite to us from the Help page and we will look at it with you.`,
           path: '/help',
         })

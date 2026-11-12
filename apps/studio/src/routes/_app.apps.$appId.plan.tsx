@@ -27,6 +27,7 @@ function BuildPlan() {
   const router = useRouter()
   const { appId } = Route.useParams()
   const loaded = Route.useLoaderData()
+  const { me } = Route.useRouteContext()
   const [plan, setPlan] = useState(loaded.plan)
   const action = useAction()
   const approved = plan.status === 'approved'
@@ -46,28 +47,31 @@ function BuildPlan() {
   return (
     <div className="page">
       <FlowBar
+        deletable={me.role === 'owner' && loaded.app.stage !== 'approved' ? { id: loaded.app.id, name: loaded.app.name } : null}
         title={loaded.app.name}
         step="plan"
         back={
-          <Link to="/apps/$appId/brief" params={{ appId }} className="back" aria-label="Back to the brief">
+          <Link to="/apps/$appId/brief" params={{ appId }} className="back" aria-label="Back to summary">
             <BackIcon />
           </Link>
         }
       />
-      <div className="plan">
-        <main>
-          <h1>Build plan</h1>
-          <p className="mut" style={{ marginTop: 6 }}>
-            {approved ? 'Approved. Each step has its credit budget.' : 'Built in this order. Remove anything you don’t need.'}
-          </p>
+      <div className="scroll">
+        <div className="plan">
+          <main>
+            <h1>Build Steps</h1>
+            <p className="mut" style={{ marginTop: 6 }}>
+              {approved ? 'Approved! Each build step has its credit limit.' : 'Built in this order. Remove build steps you don’t need to save credits.'}
+            </p>
 
-          <PlanSteps steps={plan.steps} canEdit={canEdit} busy={action.busy} onToggle={toggle} />
-          <div style={{ marginTop: 16 }}>
-            <Problem>{action.error}</Problem>
-          </div>
-        </main>
+            <PlanSteps steps={plan.steps} canEdit={canEdit} busy={action.busy} onToggle={toggle} />
+            <div style={{ marginTop: 16 }}>
+              <Problem>{action.error}</Problem>
+            </div>
+          </main>
 
-        <PlanEstimate appId={appId} plan={plan} canEdit={canEdit} busy={action.busy} onApprove={approve} />
+          <PlanEstimate appId={appId} plan={plan} canEdit={canEdit} busy={action.busy} onApprove={approve} />
+        </div>
       </div>
     </div>
   )

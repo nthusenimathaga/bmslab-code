@@ -1,5 +1,5 @@
 import type { AppUser, AppUsers } from '@bms/shared/dashboard'
-import { useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import { Icon } from '../../../components/Icon'
 import { Problem } from '../../../components/Problem'
 import { api } from '../../../lib/api'
@@ -35,7 +35,7 @@ export function Users({ appId, env, canChange }: SectionProps) {
           </button>
         )}
       </Head>
-      <p className="lead">People who sign in to your app. Not your BMS Lab team.</p>
+      <p className="lead">Users who sign in to your app (not your BMS Lab team members).</p>
       {inviting && data && (
         <InviteUser
           path={`${path}?env=${env}`}
@@ -129,7 +129,7 @@ function InviteUser(props: { path: string; roles: string[]; onClose: () => void;
     e.preventDefault()
     await action.run(async () => {
       const result = await api<{ sent: boolean; reason: string | null }>(props.path, { body: person })
-      await props.onDone(result.sent ? `${person.name} was added and sent the app’s address.` : `${person.name} was added. The invitation was not sent: ${result.reason}`)
+      await props.onDone(result.sent ? `${person.name} was added and sent the app link.` : `${person.name} was added. The invitation was not sent: ${result.reason}`)
     })
   }
   return (
@@ -159,7 +159,7 @@ function InviteUser(props: { path: string; roles: string[]; onClose: () => void;
           Cancel
         </button>
         <button className="b bp" disabled={action.busy}>
-          Send invitation
+          Send invite
         </button>
       </div>
     </form>
@@ -167,19 +167,35 @@ function InviteUser(props: { path: string; roles: string[]; onClose: () => void;
 }
 
 function UserMenu(props: { user: AppUser; roles: string[]; busy: boolean; onChange: (body: { role?: string; blocked?: boolean }) => void }) {
-  const [open, setOpen] = useState(false)
-  const ref = useDismiss(open, () => setOpen(false))
+  // The menu is placed against the window, so the table's scrolling edge cannot cut it off.
+  const [open, setOpen] = useState<{ top: number; right: number } | null>(null)
+  const ref = useDismiss(Boolean(open), () => setOpen(null))
+  useEffect(() => {
+    if (!open) return
+    const close = () => setOpen(null)
+    window.addEventListener('scroll', close, true)
+    window.addEventListener('resize', close)
+    return () => {
+      window.removeEventListener('scroll', close, true)
+      window.removeEventListener('resize', close)
+    }
+  }, [open])
+  const toggle = (button: HTMLButtonElement) => {
+    if (open) return setOpen(null)
+    const box = button.getBoundingClientRect()
+    setOpen({ top: box.bottom + 4, right: window.innerWidth - box.right })
+  }
   const choose = (body: { role?: string; blocked?: boolean }) => {
-    setOpen(false)
+    setOpen(null)
     props.onChange(body)
   }
   return (
     <div ref={ref} style={{ position: 'relative', display: 'inline-block' }}>
-      <button className="b bq ib" aria-haspopup="menu" aria-expanded={open} aria-label={`More actions for ${props.user.name || props.user.contact}`} disabled={props.busy} onClick={() => setOpen(!open)}>
+      <button className="b bq ib" aria-haspopup="menu" aria-expanded={Boolean(open)} aria-label={`More actions for ${props.user.name || props.user.contact}`} disabled={props.busy} onClick={(e) => toggle(e.currentTarget)}>
         <Icon name="more" />
       </button>
       {open && (
-        <div className="menu" role="menu" style={{ left: 'auto', right: 0, top: 32 }}>
+        <div className="menu" role="menu" style={{ position: 'fixed', left: 'auto', top: open.top, right: open.right }}>
           {props.roles
             .filter((r) => r !== props.user.role)
             .map((r) => (

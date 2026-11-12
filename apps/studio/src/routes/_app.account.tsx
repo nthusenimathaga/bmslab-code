@@ -24,29 +24,20 @@ function Account() {
     if (await other.run(fn)) await router.invalidate()
   }
 
-  const signOut = async () => {
-    await api('/auth/signout', { method: 'POST' })
-    await router.navigate({ to: '/signin' })
-  }
-
   return (
     <div className="page">
       <TopBar me={me} current="account" />
-      <main className="main w-720" style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-        <h1 style={{ marginBottom: 4 }}>Account</h1>
+      <div className="scroll">
+        <main className="main w-720" style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+          <h1 style={{ marginBottom: 4 }}>My account</h1>
 
-        <ProfileSection user={me.user} />
+          <ProfileSection user={me.user} />
 
-        <NotificationsSection loaded={notifications} run={other.run} />
+          <NotificationsSection loaded={notifications} run={other.run} />
 
-        <DevicesSection devices={devices} busy={other.busy} error={other.error} change={change} />
-
-        <div>
-          <button className="b" onClick={signOut}>
-            Sign out
-          </button>
-        </div>
-      </main>
+          <DevicesSection devices={devices} busy={other.busy} error={other.error} change={change} />
+        </main>
+      </div>
     </div>
   )
 }
