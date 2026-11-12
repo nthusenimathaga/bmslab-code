@@ -15,6 +15,7 @@ resources:
   - logs.yaml
   - metrics.yaml
   - setup-job.yaml
+  - backup.yaml
   - rbac.yaml
   - api.yaml
   - gateway.yaml

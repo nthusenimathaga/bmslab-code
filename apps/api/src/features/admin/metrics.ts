@@ -55,6 +55,19 @@ export function createMetrics(url: string, log: FastifyBaseLogger) {
         return null
       }
     },
+
+    /** How full each node's main disk is, 0 to 1, or null when the metrics cannot be read. */
+    async disks(): Promise<{ node: string; used: number }[] | null> {
+      try {
+        const samples = await query(
+          '(1 - node_filesystem_avail_bytes{mountpoint="/"} / node_filesystem_size_bytes{mountpoint="/"}) * on (instance) group_left (nodename) node_uname_info',
+        )
+        return samples.map((s) => ({ node: s.metric.nodename ?? s.metric.instance ?? 'a server', used: Number(s.value[1]) }))
+      } catch (err) {
+        log.warn({ err }, 'the metrics could not be read')
+        return null
+      }
+    },
   }
 }
 

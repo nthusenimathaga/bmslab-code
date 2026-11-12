@@ -40,12 +40,24 @@ spec:
   ports:
     - port: 10000
 ---
+# Which apps are awake and until when, so a restart still puts them to sleep on time.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: sablier-state
+spec:
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests: { storage: 64Mi }
+---
 apiVersion: apps/v1
 kind: Deployment
 metadata:
   name: sablier
 spec:
   replicas: 1
+  # The state volume belongs to one pod at a time.
+  strategy: { type: Recreate }
   selector:
     matchLabels: { app: sablier }
   template:
@@ -58,7 +70,7 @@ spec:
       containers:
         - name: sablier
           image: sablierapp/sablier:1.20.0
-          args: ["start", "--provider.name=kubernetes"]
+          args: ["start", "--provider.name=kubernetes", "--storage.file=/data/state.json"]
           ports:
             - containerPort: 10000
           readinessProbe:
@@ -68,3 +80,9 @@ spec:
             requests: { cpu: 25m, memory: 64Mi }
             limits: { memory: 128Mi }
           securityContext: { allowPrivilegeEscalation: false, readOnlyRootFilesystem: true }
+          volumeMounts:
+            - name: state
+              mountPath: /data
+      volumes:
+        - name: state
+          persistentVolumeClaim: { claimName: sablier-state }

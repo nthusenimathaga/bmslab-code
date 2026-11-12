@@ -14,6 +14,7 @@ import {
   type ExportState,
   type FileEntry,
   type Files,
+  type HealthLine,
   type LogEntry,
   type Messages,
   type Overview,
@@ -36,6 +37,11 @@ import type { RunService } from '../builds/service'
 import { addRow, changeRow, changeUser, figure, inviteUser, listTables, listUsers, readRows, series, tableCsv, withDatabase } from './database'
 import type { Logs, LogType } from './logs'
 import type { Privacy } from '../privacy/service'
+import { certificateLine, uptimeLine, type Health } from '../health/service'
+import { BACKUP_DUE_HOURS, lastBackups } from '../watch/service'
+
+/** Every version is checked by the nine build checks before it can run. */
+const CHECKS = 9
 
 /**
  * The dashboard: an app's own data as the studio shows it, in Test or in Live.
@@ -82,7 +88,17 @@ const viewOnly = (err: unknown): never => {
   throw err
 }
 
-export function createDashboard(deps: { db: Db; apps: AppService; runs: RunService; logs: Logs; privacy: Privacy; config: AppsConfig & { PAYFAST_ONLINE: boolean }; storage: S3Client; log: FastifyBaseLogger }) {
+export function createDashboard(deps: {
+  db: Db
+  apps: AppService
+  runs: RunService
+  logs: Logs
+  privacy: Privacy
+  health: Health
+  config: AppsConfig & { PAYFAST_ONLINE: boolean }
+  storage: S3Client
+  log: FastifyBaseLogger
+}) {
   const { db, apps, logs, config } = deps
 
   /**
@@ -183,13 +199,38 @@ export function createDashboard(deps: { db: Db; apps: AppService; runs: RunServi
         ] as const
       })
       const [version] = await db
-        .select({ createdAt: schema.versions.createdAt })
+        .select({ createdAt: schema.versions.createdAt, checks: schema.versions.checks })
         .from(schema.versions)
         .where(and(eq(schema.versions.appId, at.app.id), eq(schema.versions.n, at.version)))
         .limit(1)
       const state = await apps.state(at.app.id, env)
       const paused = env === 'live' && Boolean(at.app.pausedAt)
       const host = new URL(env === 'live' ? await apps.primaryUrl(at.app) : apps.previewUrl(at.app.slug)).host
+      const [certificate, backups, uptime] = await Promise.all([
+        deps.health.certificate(host),
+        lastBackups(db),
+        env === 'live' ? deps.health.uptime(at.app.id) : null,
+      ])
+      // The records and the files are backed up apart; the older of the two is what counts.
+      const backedUp = backups.database && backups.files ? new Date(Math.min(backups.database.getTime(), backups.files.getTime())) : null
+      const health: HealthLine[] = [
+        {
+          name: 'Checks',
+          ...(version === undefined
+            ? { text: 'Not known', ok: null }
+            : version.checks >= CHECKS
+              ? { text: `All ${CHECKS} passed`, ok: true }
+              : { text: `${version.checks} of ${CHECKS} passed`, ok: false }),
+        },
+        { name: 'Certificate', ...certificateLine(certificate) },
+        {
+          name: 'Last backup',
+          ...(backedUp
+            ? { text: 'Every night', at: backedUp.toISOString(), ok: Date.now() - backedUp.getTime() < BACKUP_DUE_HOURS * HOUR }
+            : { text: 'Tonight, the first one', ok: null }),
+        },
+        ...(env === 'live' ? [{ name: 'Uptime', ...uptimeLine(uptime) }] : []),
+      ]
       return {
         visits: await logs.visits(config.PLATFORM_NAMESPACE, host),
         visitors: await logs.visitors(config.PLATFORM_NAMESPACE, host),
@@ -207,6 +248,7 @@ export function createDashboard(deps: { db: Db; apps: AppService; runs: RunServi
         figures,
         series: metrics?.series && points ? { label: metrics.series.label, points } : null,
         activity: await logs.activity(at.app.id, env),
+        health,
       }
     },
 

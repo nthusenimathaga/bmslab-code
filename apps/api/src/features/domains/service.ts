@@ -74,6 +74,8 @@ export function createDomainService(deps: { db: Db; config: AppsConfig; apps: Ap
   }
   const dns = dnsDriver(config.DNS_DRIVER, store)
   const registrar = registrarDriver(config.REGISTRAR_DRIVER, store)
+  const selling = registrar.name !== 'none'
+  const notSelling = () => refuse(409, 'not_selling', 'Buying a web address here is not available yet. Link one you already have.')
 
   const ownHost = (slug: string) => `${slug}.${config.APPS_DOMAIN}`
   const clean = (name: string) => name.toLowerCase().replace(/\.$/, '')
@@ -115,7 +117,7 @@ export function createDomainService(deps: { db: Db; config: AppsConfig; apps: Ap
     async list(viewer: Member, appId: string): Promise<Domains> {
       const app = await findApp(db, viewer, appId)
       const canEdit = viewer.role !== 'viewer'
-      if (!app.slug) return { addresses: [], pending: [], canEdit, canBuy: viewer.role === 'owner' }
+      if (!app.slug) return { addresses: [], pending: [], canEdit, canBuy: selling && viewer.role === 'owner' }
       const live = await apps.running(app.id, 'live')
       const test = await apps.running(app.id, 'test')
       const domains = await db.select().from(schema.domains).where(eq(schema.domains.appId, app.id)).orderBy(schema.domains.createdAt)
@@ -139,7 +141,7 @@ export function createDomainService(deps: { db: Db; config: AppsConfig; apps: Ap
         ],
         pending: domains.filter((d) => !d.verifiedAt).map((d) => ({ host: d.host, registrable: registrable(d.host), record: d.record, lastCheckedAt: d.lastCheckedAt?.toISOString() ?? null })),
         canEdit,
-        canBuy: viewer.role === 'owner',
+        canBuy: selling && viewer.role === 'owner',
       }
     },
 
@@ -191,6 +193,7 @@ export function createDomainService(deps: { db: Db; config: AppsConfig; apps: Ap
     /** Names that could be bought for what the owner typed, with what a year of each costs. */
     async search(viewer: Member, appId: string, query: string): Promise<DomainOffer[]> {
       await built(viewer, appId)
+      if (!selling) throw notSelling()
       const names = suggestions(query)
       if (!names.length) return []
       const free = await registrar.available(names)
@@ -204,6 +207,7 @@ export function createDomainService(deps: { db: Db; config: AppsConfig; apps: Ap
      */
     async buy(viewer: Member, appId: string, wanted: string[]): Promise<Paid> {
       const app = await built(viewer, appId)
+      if (!selling) throw notSelling()
       const names = [...new Set(wanted.map((d) => hostOf(d)))]
       if (!names.length || names.some((d) => !d || registrable(d) !== d || priceOf(d) === null)) throw refuse(400, 'invalid', 'Choose from the domains in the list.')
       const free = await registrar.available(names as string[])

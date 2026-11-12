@@ -1,0 +1,180 @@
+{
+	email help@bmslab.co.za
+	# A client's own domain gets its certificate the first time someone visits it, and only
+	# once the platform confirms the domain belongs to a live app.
+	on_demand_tls {
+		ask http://api:3001/api/edge/tls
+	}
+	# The platform loads this file again through this port, with the apps' routes filled in at
+	# the two marked places below. Only the API's pods can reach it (see base/caddy.yaml), and
+	# Caddy takes a config only from a caller that names itself as this origin.
+	admin :2019 {
+		origins caddy-admin:2019
+	}
+}
+
+# BMS Lab's own names get their certificates through Cloudflare DNS, so both public nodes can
+# hold them, wildcards included.
+(own_tls) {
+	tls {
+		dns cloudflare {env.CLOUDFLARE_API_TOKEN}
+	}
+}
+
+# What is kept of each request to an app: enough to count visits and see errors, and nothing
+# that names the visitor. Headers and cookies are dropped, the address is cut to its network,
+# and a test link's token is taken out of the address.
+(access_log) {
+	log {
+		format filter {
+			request>headers delete
+			request>tls delete
+			request>remote_ip ip_mask 16 32
+			request>client_ip ip_mask 16 32
+			request>uri query {
+				delete t
+			}
+			resp_headers>Set-Cookie delete
+		}
+	}
+}
+
+# A published app's web files, which a publish puts in storage under <app>/<version>/.
+(web_files) {
+	reverse_proxy garage:3902 {
+		# Garage's web endpoint picks the bucket by this name.
+		header_up Host {$S3_WEB_BUCKET:bms-web}
+	}
+}
+
+# A published app. {args[0]} is its id and {args[1]} the version Live runs.
+# Pages and files come from storage, so they load whether or not the app's pod is awake.
+# Only calls to the app's API need the pod: Sablier wakes it for the first call and puts it
+# back to sleep when none has come for a while.
+(live_app) {
+	@api path /api/*
+	handle @api {
+		route {
+			sablier http://sablier:10000 {
+				group app-{args[0]}
+				session_duration {$APP_SLEEP_AFTER:30m}
+				blocking {
+					timeout 60s
+				}
+			}
+			reverse_proxy live.app-{args[0]}.svc.cluster.local:8080 {
+				lb_try_duration 5s
+				lb_try_interval 250ms
+			}
+		}
+	}
+	# The web app routes in the browser, so every address that is not a file gets index.html.
+	@page not path_regexp \.[A-Za-z0-9]+$
+	handle @page {
+		# The studio shows the app in a frame. No other site may.
+		header >Content-Security-Policy "frame-ancestors 'self' {$STUDIO_URL}"
+		header >Cache-Control no-cache
+		rewrite * /{args[0]}/{args[1]}/index.html
+		import web_files
+	}
+	handle {
+		# Built files carry a hash in their name, so they can be kept for good.
+		@built path /assets/*
+		header @built >Cache-Control "public, max-age=31536000, immutable"
+		rewrite * /{args[0]}/{args[1]}{path}
+		import web_files
+	}
+}
+
+# An address with no running app behind it: the platform answers with the page that fits
+# (taking a break, or nothing here yet).
+(platform_page) {
+	rewrite * /api/edge/page
+	reverse_proxy api:3001
+}
+
+# What every client's own domain gets, including its certificate on demand.
+(client_site) {
+	tls {
+		on_demand
+	}
+	encode zstd gzip
+	import access_log
+}
+
+# The website.
+bmslab.co.za, www.bmslab.co.za {
+	import own_tls
+	encode zstd gzip
+	@www host www.bmslab.co.za
+	redir @www https://bmslab.co.za{uri} 308
+	# "Book a free demo" leaves an email address with the platform.
+	handle /api/auth/waitlist {
+		reverse_proxy api:3001
+	}
+	handle {
+		root * /srv/site
+		file_server
+	}
+}
+
+{$STUDIO_HOST} {
+	import own_tls
+	encode zstd gzip
+
+	# The admin console answers only through the admin tunnel.
+	@outside_admin {
+		path /admin /admin/* /api/admin /api/admin/*
+		not remote_ip 10.99.0.0/24
+	}
+	respond @outside_admin 404
+
+	handle /api/* {
+		reverse_proxy api:3001
+	}
+	# What the outside world tells the gateway: a provider's webhook (PayFast, Resend, BulkSMS),
+	# a payer on their way to PayFast's page, someone unsubscribing from an app's mail.
+	handle /hooks/* {
+		reverse_proxy gateway:3002
+	}
+	handle {
+		reverse_proxy studio:3000
+	}
+}
+
+# An app's Test version. It is private: the platform is asked before every request, and lets
+# in the app's team and anyone holding its test link. The first label is the app's name; each
+# app has a Service called preview-<name> that points at its Test pod.
+*.preview.{$APPS_DOMAIN} {
+	import own_tls
+	encode zstd gzip
+	import access_log
+	forward_auth api:3001 {
+		uri /api/edge/preview
+	}
+	reverse_proxy preview-{labels.3}:8080 {
+		# Keep trying for a few seconds if the pod is not accepting connections yet.
+		lb_try_duration 5s
+		lb_try_interval 250ms
+	}
+}
+
+{$APPS_DOMAIN} {
+	import own_tls
+	redir https://bmslab.co.za 308
+}
+
+# Published apps. The platform writes one route here for each app that is live, from its
+# database; any other name under the apps domain gets the platform's page.
+*.{$APPS_DOMAIN} {
+	import own_tls
+	encode zstd gzip
+	import access_log
+	# <apps>
+	handle {
+		import platform_page
+	}
+}
+
+# Clients' own domains, one site each, written by the platform once a domain is verified.
+# <domains>

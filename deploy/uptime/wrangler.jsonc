@@ -1,0 +1,18 @@
+// The uptime monitor. Deployed by deploy/uptime/deploy.sh, which fills in the database id.
+{
+  "name": "bms-uptime",
+  "main": "src/index.js",
+  "compatibility_date": "2026-09-28",
+  "workers_dev": false,
+  "routes": [{ "pattern": "uptime.bmslab.co.za", "custom_domain": true }],
+  "triggers": { "crons": ["*/5 * * * *"] },
+  "d1_databases": [{ "binding": "DB", "database_name": "bms-uptime", "database_id": "DATABASE_ID" }],
+  "vars": {
+    "STUDIO_URL": "https://build.bmslab.co.za",
+    "SITE_URL": "https://bmslab.co.za",
+    "MAIL_FROM": "BMS uptime <no-reply@bmslab.co.za>"
+  },
+  // UPTIME_SECRET, BULKSMS_TOKEN, RESEND_KEY, ALERT_PHONE and ALERT_EMAIL are secrets, from the
+  // servers' encrypted secrets.
+  "observability": { "enabled": true }
+}

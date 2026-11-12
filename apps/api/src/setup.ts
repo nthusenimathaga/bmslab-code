@@ -58,6 +58,13 @@ async function main() {
   const webId = await garage.ensureBucket(cfg.S3_WEB_BUCKET)
   await garage.allow(webId, cfg.S3_ACCESS_KEY_ID, { read: true, write: true, owner: true })
   await garage.serveAsWebsite(webId)
+  // Locally, backups go to a bucket in this same storage instead of off-site.
+  if (cfg.LOCAL_BACKUP_BUCKET) {
+    const backupId = await garage.ensureBucket(cfg.LOCAL_BACKUP_BUCKET)
+    await garage.allow(backupId, cfg.S3_ACCESS_KEY_ID, { read: true, write: true })
+  }
+  // The nightly file backup reads every bucket, client apps' included, with the platform's key.
+  for (const id of await garage.listBuckets()) await garage.allow(id, cfg.S3_ACCESS_KEY_ID, { read: true })
   console.log('garage: layout, platform and web buckets and key ready')
 }
 

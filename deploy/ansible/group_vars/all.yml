@@ -1,0 +1,25 @@
+# Settings for every node. The inventory (written by deploy/servers/<provider>.sh) adds each
+# node's public_ip and private_ip; on HostAfrica the two are the same.
+
+k3s_version: v1.35.5+k3s1
+
+# false for the first run, while SSH still comes straight from this machine. Once the admin
+# tunnel is up and `aws.sh lock` has run, every run is `-e admin_tunnel=true`.
+admin_tunnel: false
+# Your admin tunnel's public key. The private half is ~/.config/bmslab/wg-admin.key on your Mac,
+# and setup writes ~/.config/bmslab/bmslab.conf for the WireGuard app to import.
+admin_wg_pubkey: "QOG52QPISkDXsVa8l8Wet+8GYwEmyNfsGcNfzZAQl3Y="
+admin_wg_port: 51900
+
+# The platform node is reached directly; the others through it, by their private address.
+jump: "{{ '10.99.0.1' if admin_tunnel | bool else hostvars['platform'].public_ip }}"
+ansible_host: "{{ jump if inventory_hostname == 'platform' else private_ip }}"
+ansible_ssh_common_args: >-
+  {{ '' if inventory_hostname == 'platform' else
+     '-o ProxyCommand="ssh -o StrictHostKeyChecking=accept-new -W %h:%p ' ~ ansible_user ~ '@' ~ jump ~ '"' }}
+
+# Every address a node can be reached at, for the firewall.
+node_ips: "{{ (groups['all'] | map('extract', hostvars, 'public_ip') | list) + (groups['all'] | map('extract', hostvars, 'private_ip') | list) | unique }}"
+
+# The prod secrets, decrypted on this machine with SOPS. Only the registry login is used here.
+secrets: "{{ lookup('pipe', 'sops -d --output-type json ' ~ playbook_dir ~ '/../overlays/prod/secrets.enc.env') | from_json }}"

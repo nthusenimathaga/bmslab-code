@@ -1,0 +1,2 @@
+# The decrypted secrets, which exist only while scripts/deploy.sh runs.
+secrets.env

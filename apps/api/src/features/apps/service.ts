@@ -491,6 +491,8 @@ export function createAppService(db: Db, config: AppsConfig) {
     const bucketId = await garage.ensureBucket(n.bucket)
     await garage.allow(bucketId, key.accessKeyId, { read: true, write: true })
     await garage.setQuota(bucketId, { maxBytes: BUCKET_BYTES, maxObjects: BUCKET_OBJECTS })
+    // The nightly file backup reads every bucket with the platform's key.
+    await garage.allow(bucketId, config.S3_ACCESS_KEY_ID, { read: true })
     if (env === 'live') {
       // The studio looks at Live files with a key that cannot change them.
       const readKey = await bucketKey(app.id, env, 'bucket_ro_key')

@@ -50,3 +50,24 @@ spec:
         # Certificates live on the node, so they survive restarts.
         - name: data
           hostPath: { path: /var/lib/bmslab/caddy, type: DirectoryOrCreate }
+---
+# Anyone may reach the web ports. Only the API's pods may reach the admin port, where the
+# API loads the apps' routes.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: caddy
+spec:
+  podSelector:
+    matchLabels: { app: caddy }
+  policyTypes: [Ingress]
+  ingress:
+    - ports:
+        - { port: 80, protocol: TCP }
+        - { port: 443, protocol: TCP }
+        - { port: 443, protocol: UDP }
+    - from:
+        - podSelector:
+            matchLabels: { app: api }
+      ports:
+        - { port: 2019, protocol: TCP }

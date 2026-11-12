@@ -28,6 +28,16 @@ export const serverConfig = () => {
     // Where people open the studio, such as https://build.bmslab.co.za. Used in emailed links
     // and to check that a change came from the studio's own pages.
     STUDIO_URL: z.string().url(),
+    // The website, such as https://bmslab.co.za. Its "Book a free demo" form may join the waitlist.
+    SITE_URL: z.string().url().optional(),
+    // Who hears about a problem on the servers (a node down, a disk full, a backup missed): a
+    // phone for texts and an address for email. Either may be left out.
+    ALERT_PHONE: z.string().optional(),
+    ALERT_EMAIL: z.string().email().optional(),
+    // The uptime monitor outside the hosting provider (deploy/uptime), and the secret it and the
+    // platform share. Without them the Health card says uptime is not measured.
+    UPTIME_URL: z.string().url().optional(),
+    UPTIME_SECRET: z.string().min(32).optional(),
     // Sign-in codes, invites and notices. Kept apart from the mail client apps send.
     PLATFORM_EMAIL_DRIVER: z.string().default('fake'),
     PLATFORM_MAIL_FROM: z.string().email(),
@@ -60,6 +70,8 @@ export const setupConfig = () =>
     PGBOUNCER_AUTH_PASSWORD: z.string().min(1),
     MIGRATIONS_DIR: z.string().min(1),
     GARAGE_CAPACITY_GB: z.coerce.number().positive(),
+    // Set only on the local cluster, where backups go to a bucket in the same storage.
+    LOCAL_BACKUP_BUCKET: z.string().optional(),
     ...storage,
   })
 
@@ -92,6 +104,9 @@ export const appsConfig = () =>
     EDGE_ADMIN: z.string().default('caddy-admin:2019'),
     // Where a bare domain's A record must point: the public address of the edge.
     EDGE_IP: z.string().default('127.0.0.1'),
+    // Where the edge answers HTTPS from inside the cluster, to read an app's certificate. Only the
+    // edge is asked: another Caddy would try to fetch a certificate it cannot get.
+    EDGE_TLS_HOST: z.string().optional(),
     DNS_DRIVER: z.string().default('fake'),
     REGISTRAR_DRIVER: z.string().default('fake'),
   })

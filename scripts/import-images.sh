@@ -23,7 +23,7 @@ pull() {
 }
 
 # Our own images change on every build, so they always go in.
-IMAGES=(bmslab/platform:dev bmslab/app-runner:dev bmslab/sandbox:dev bmslab/caddy:dev bmslab/pgbouncer:dev)
+IMAGES=(bmslab/platform:dev bmslab/app-runner:dev bmslab/sandbox:dev bmslab/caddy:dev bmslab/pgbouncer:dev bmslab/postgres:dev)
 
 # Third-party images are pulled once and only imported if the cluster lacks them.
 PRESENT="$(docker exec "$NODE" crictl images 2>/dev/null | awk 'NR>1 {print $1":"$2}')"

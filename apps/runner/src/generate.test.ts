@@ -36,7 +36,8 @@ describe('inputFor', () => {
   })
 })
 
-describe('readColumns', () => {
+// Each read starts its own tsx process, which takes well over five seconds on a busy machine.
+describe('readColumns', { timeout: 30_000 }, () => {
   // The template is a real app in this workspace, so its schema loads without a database.
   const template = fileURLToPath(new URL('../../../template', import.meta.url))
 

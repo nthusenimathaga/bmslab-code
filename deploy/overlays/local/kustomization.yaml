@@ -51,5 +51,12 @@ configMapGenerator:
       - MAIL_DOMAIN=mail.bmslab.localhost
       - APP_RUNNER_IMAGE=bmslab/app-runner:dev
       - SANDBOX_IMAGE=bmslab/sandbox:dev
+      # Backups go to a bucket in the local storage; real servers send them to Backblaze B2.
+      - BACKUP_S3_ENDPOINT=http://garage:3900
+      - BACKUP_S3_REGION=garage
+      - BACKUP_S3_BUCKET=bms-backups
+      - LOCAL_BACKUP_BUCKET=bms-backups
+      # The one Caddy here is the edge; the Health card reads certificates from it.
+      - EDGE_TLS_HOST=caddy-admin
   - name: caddyfile
     files: [Caddyfile]

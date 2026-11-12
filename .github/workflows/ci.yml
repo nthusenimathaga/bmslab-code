@@ -19,7 +19,15 @@ jobs:
   images:
     runs-on: ubuntu-latest
     needs: check
+    permissions:
+      contents: read
+      packages: write
+    env:
+      TAG: ${{ github.sha }}
+      IMAGE_PREFIX: ghcr.io/bmsventurelabs/bmslab
     steps:
       - uses: actions/checkout@v4
-      # Builds only. Pushing to the registry starts in phase 9.
-      - run: TAG=${{ github.sha }} ./scripts/build-images.sh
+      # A pull request only builds. A commit on main is pushed for the servers to pull.
+      - if: github.event_name == 'push'
+        run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+      - run: PUSH=${{ github.event_name == 'push' && '1' || '' }} ./scripts/build-images.sh

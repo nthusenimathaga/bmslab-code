@@ -14,6 +14,9 @@ export type LogEntry = { at: string; type: string; text: string }
 
 export type Figure = { label: string; value: number | null; format: 'number' | 'rand' }
 
+/** One line of the Health card. ok is null when there is nothing to judge yet; at, when it last happened. */
+export type HealthLine = { name: string; text: string; ok: boolean | null; at?: string }
+
 /** The dashboard's front page, in words a business owner reads at a glance. */
 export type Overview = {
   /** Pages people opened in the last 7 days. Null while the logs cannot be read. */
@@ -33,6 +36,8 @@ export type Overview = {
   /** The app's one daily series, over the last 14 days. */
   series: { label: string; points: { day: string; value: number }[] } | null
   activity: LogEntry[]
+  /** The checks it passed, its certificate, its last backup and, once Online, its uptime. */
+  health: HealthLine[]
 }
 
 export type DataTables = { tables: { name: string; rows: number }[] }

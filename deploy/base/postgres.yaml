@@ -24,13 +24,37 @@ spec:
       nodeSelector: { bmslab.co.za/data: "true" }
       containers:
         - name: postgres
-          image: postgres:17
-          args: ["-c", "max_connections=200", "-c", "shared_buffers=256MB"]
-          env:
+          image: bmslab/postgres:dev
+          args:
+            - -c
+            - max_connections=200
+            - -c
+            - shared_buffers=256MB
+            # Every finished change file goes off-site at once, and at least every five minutes,
+            # so a lost server loses at most five minutes of changes.
+            - -c
+            - archive_mode=on
+            - -c
+            - archive_command=bms-backup wal %p
+            - -c
+            - archive_timeout=300
+          env: &backup-env
             - name: POSTGRES_PASSWORD
               valueFrom: { secretKeyRef: { name: bms-secrets, key: POSTGRES_PASSWORD } }
             - name: PGDATA
               value: /var/lib/postgresql/data/pgdata
+            - name: BACKUP_S3_ENDPOINT
+              valueFrom: { configMapKeyRef: { name: bms-config, key: BACKUP_S3_ENDPOINT } }
+            - name: BACKUP_S3_REGION
+              valueFrom: { configMapKeyRef: { name: bms-config, key: BACKUP_S3_REGION } }
+            - name: BACKUP_S3_BUCKET
+              valueFrom: { configMapKeyRef: { name: bms-config, key: BACKUP_S3_BUCKET } }
+            - name: BACKUP_KEY_ID
+              valueFrom: { secretKeyRef: { name: bms-secrets, key: BACKUP_KEY_ID } }
+            - name: BACKUP_KEY
+              valueFrom: { secretKeyRef: { name: bms-secrets, key: BACKUP_KEY } }
+            - name: BACKUP_ENCRYPTION_KEY
+              valueFrom: { secretKeyRef: { name: bms-secrets, key: BACKUP_ENCRYPTION_KEY } }
           ports:
             - containerPort: 5432
           readinessProbe:
@@ -39,6 +63,19 @@ spec:
           resources:
             requests: { cpu: 250m, memory: 512Mi }
             limits: { memory: 1Gi }
+          volumeMounts:
+            - name: data
+              mountPath: /var/lib/postgresql/data
+        # A full copy of the database when there is none, then every night. It reads the same
+        # data folder Postgres writes, which is why it runs beside it.
+        - name: backup
+          image: bmslab/postgres:dev
+          command: ["bms-backup", "database"]
+          env: *backup-env
+          securityContext: { runAsUser: 999, runAsGroup: 999 }
+          resources:
+            requests: { cpu: 50m, memory: 64Mi }
+            limits: { memory: 512Mi }
           volumeMounts:
             - name: data
               mountPath: /var/lib/postgresql/data

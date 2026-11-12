@@ -104,6 +104,24 @@ export function Overview({ appId, env }: SectionProps) {
           </p>
         )}
       </section>
+
+      <section className="card" data-testid="health">
+        <h2 className="h2">Health</h2>
+        <ul className="lines">
+          {data.health.map((h) => (
+            <li key={h.name}>
+              <span>
+                <Dot tone={h.ok === null ? 'grey' : h.ok ? 'green' : 'orange'} />
+                {h.name}
+              </span>
+              <span className="sub">
+                {h.text}
+                {h.at && ` · ${ago(h.at)}`}
+              </span>
+            </li>
+          ))}
+        </ul>
+      </section>
     </>
   )
 }

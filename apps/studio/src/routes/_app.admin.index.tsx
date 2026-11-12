@@ -61,6 +61,7 @@ function Overview() {
     ['Bad email % (Bounce)', percent(o.bounceRate)],
     ['Spam report %', percent(o.complaintRate, 2)],
     ['Security log exported', o.auditExported ?? 'Not yet'],
+    ['Last backup', o.lastBackup ? ago(o.lastBackup) : 'Not yet'],
   ] as const
   return (
     <>

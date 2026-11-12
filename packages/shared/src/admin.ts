@@ -75,6 +75,8 @@ export type Overview = {
   complaintRate: number | null
   /** The last day the audit log was exported for, as YYYY-MM-DD. */
   auditExported: string | null
+  /** When the database and the stored files were both last copied off-site. Null before the first of each. */
+  lastBackup: string | null
   builds: BuildRow[]
 }
 

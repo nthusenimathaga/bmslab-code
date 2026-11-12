@@ -1,0 +1,51 @@
+# Every night, a copy of every storage bucket goes off-site: client apps' files, published
+# web files, and the platform's own bucket with the audit log's daily export. Nothing is
+# deleted off-site; the database has its own backup beside Postgres.
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: backup-files
+spec:
+  schedule: "30 1 * * *"
+  timeZone: Africa/Johannesburg
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 2
+      template:
+        spec:
+          restartPolicy: Never
+          enableServiceLinks: false
+          nodeSelector: { bmslab.co.za/platform: "true" }
+          containers:
+            - name: backup
+              image: bmslab/postgres:dev
+              command: ["bms-backup", "files"]
+              env:
+                - name: PGHOST
+                  value: postgres
+                - name: POSTGRES_PASSWORD
+                  valueFrom: { secretKeyRef: { name: bms-secrets, key: POSTGRES_PASSWORD } }
+                - name: S3_ENDPOINT
+                  value: http://garage:3900
+                - name: S3_ACCESS_KEY_ID
+                  valueFrom: { secretKeyRef: { name: bms-secrets, key: S3_ACCESS_KEY_ID } }
+                - name: S3_SECRET_ACCESS_KEY
+                  valueFrom: { secretKeyRef: { name: bms-secrets, key: S3_SECRET_ACCESS_KEY } }
+                - name: BACKUP_S3_ENDPOINT
+                  valueFrom: { configMapKeyRef: { name: bms-config, key: BACKUP_S3_ENDPOINT } }
+                - name: BACKUP_S3_REGION
+                  valueFrom: { configMapKeyRef: { name: bms-config, key: BACKUP_S3_REGION } }
+                - name: BACKUP_S3_BUCKET
+                  valueFrom: { configMapKeyRef: { name: bms-config, key: BACKUP_S3_BUCKET } }
+                - name: BACKUP_KEY_ID
+                  valueFrom: { secretKeyRef: { name: bms-secrets, key: BACKUP_KEY_ID } }
+                - name: BACKUP_KEY
+                  valueFrom: { secretKeyRef: { name: bms-secrets, key: BACKUP_KEY } }
+                - name: BACKUP_ENCRYPTION_KEY
+                  valueFrom: { secretKeyRef: { name: bms-secrets, key: BACKUP_ENCRYPTION_KEY } }
+              resources:
+                requests: { cpu: 100m, memory: 128Mi }
+                limits: { memory: 512Mi }

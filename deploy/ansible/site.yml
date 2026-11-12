@@ -1,0 +1,238 @@
+# Set up the four nodes. The same playbook for AWS and HostAfrica: only the inventory differs.
+#   make setup                      first run, over SSH straight from this machine
+#   make setup TUNNEL=true          every run after `make lock`
+
+- name: Every node
+  hosts: all
+  become: true
+  tasks:
+    - name: Packages
+      ansible.builtin.apt:
+        name: [wireguard-tools, nftables, unattended-upgrades, curl, ca-certificates, gnupg]
+        update_cache: true
+
+    - name: Security updates install themselves
+      ansible.builtin.copy:
+        dest: /etc/apt/apt.conf.d/20auto-upgrades
+        content: |
+          APT::Periodic::Update-Package-Lists "1";
+          APT::Periodic::Unattended-Upgrade "1";
+        mode: "0644"
+
+    - name: SSH takes keys only
+      ansible.builtin.copy:
+        dest: /etc/ssh/sshd_config.d/10-bmslab.conf
+        content: |
+          PasswordAuthentication no
+          KbdInteractiveAuthentication no
+          PermitRootLogin {{ 'prohibit-password' if ansible_user == 'root' else 'no' }}
+        mode: "0644"
+      notify: Reload SSH
+
+    - name: Firewall
+      ansible.builtin.template:
+        src: nftables.conf.j2
+        dest: /etc/nftables.conf
+        mode: "0755"
+      vars:
+        setup_ip: "{{ lookup('url', 'https://checkip.amazonaws.com') | trim }}"
+      notify: Reload firewall
+
+    - name: Firewall starts at boot
+      ansible.builtin.systemd:
+        name: nftables
+        enabled: true
+        state: started
+
+    - name: Folders k3s reads its settings from
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: directory
+        mode: "0755"
+      loop: [/etc/rancher/k3s, /var/lib/rancher/k3s/agent/etc/containerd]
+
+    - name: Registry login for the platform's images
+      ansible.builtin.copy:
+        dest: /etc/rancher/k3s/registries.yaml
+        content: |
+          configs:
+            ghcr.io:
+              auth:
+                username: {{ secrets.GHCR_USER }}
+                password: {{ secrets.GHCR_TOKEN }}
+        mode: "0600"
+      no_log: true
+
+  handlers:
+    - name: Reload SSH
+      ansible.builtin.systemd:
+        name: ssh
+        state: reloaded
+    - name: Reload firewall
+      ansible.builtin.command: nft -f /etc/nftables.conf
+      changed_when: true
+
+- name: Admin tunnel
+  hosts: platform
+  become: true
+  tasks:
+    - name: The admin tunnel needs your WireGuard public key
+      ansible.builtin.assert:
+        that: admin_wg_pubkey | length > 0
+        fail_msg: Set admin_wg_pubkey in group_vars/all.yml to the public half of ~/.config/bmslab/wg-admin.key.
+
+    - name: The node's tunnel key
+      ansible.builtin.shell: umask 077 && wg genkey > /etc/wireguard/admin.key
+      args:
+        creates: /etc/wireguard/admin.key
+
+    - name: Read the node's public key
+      ansible.builtin.shell: wg pubkey < /etc/wireguard/admin.key
+      register: tunnel_key
+      changed_when: false
+
+    - name: Tunnel settings
+      ansible.builtin.copy:
+        dest: /etc/wireguard/wg-admin.conf
+        content: |
+          [Interface]
+          Address = 10.99.0.1/24
+          ListenPort = {{ admin_wg_port }}
+          PostUp = wg set %i private-key /etc/wireguard/admin.key
+
+          [Peer]
+          PublicKey = {{ admin_wg_pubkey }}
+          AllowedIPs = 10.99.0.2/32
+        mode: "0600"
+      register: tunnel_conf
+
+    - name: Tunnel runs
+      ansible.builtin.systemd:
+        name: wg-quick@wg-admin
+        enabled: true
+        state: "{{ 'restarted' if tunnel_conf.changed else 'started' }}"
+
+    - name: Your side of the tunnel
+      become: false
+      delegate_to: localhost
+      ansible.builtin.copy:
+        dest: "{{ lookup('env', 'HOME') }}/.config/bmslab/bmslab.conf"
+        content: |
+          # Import into the WireGuard app: Import Tunnel(s) from File.
+          [Interface]
+          PrivateKey = {{ lookup('file', lookup('env', 'HOME') ~ '/.config/bmslab/wg-admin.key') }}
+          Address = 10.99.0.2/32
+
+          [Peer]
+          PublicKey = {{ tunnel_key.stdout }}
+          Endpoint = {{ public_ip }}:{{ admin_wg_port }}
+          AllowedIPs = 10.99.0.0/24
+          PersistentKeepalive = 25
+        mode: "0600"
+
+- name: gVisor on the nodes that run client apps
+  hosts: runtime:sandbox
+  become: true
+  tasks:
+    - name: gVisor's signing key
+      ansible.builtin.shell: curl -fsSL https://gvisor.dev/archive.key | gpg --dearmor -o /usr/share/keyrings/gvisor-archive-keyring.gpg
+      args:
+        creates: /usr/share/keyrings/gvisor-archive-keyring.gpg
+
+    - name: gVisor's package source
+      ansible.builtin.apt_repository:
+        repo: deb [arch=amd64 signed-by=/usr/share/keyrings/gvisor-archive-keyring.gpg] https://storage.googleapis.com/gvisor/releases release main
+        filename: gvisor
+
+    - name: gVisor
+      ansible.builtin.apt:
+        name: runsc
+
+    # k3s fills in its own settings at "base"; this adds gVisor as a runtime called runsc,
+    # which the prod overlay's RuntimeClass "sandboxed" names.
+    - name: containerd knows gVisor
+      ansible.builtin.copy:
+        dest: /var/lib/rancher/k3s/agent/etc/containerd/config-v3.toml.tmpl
+        content: |
+          {% raw %}{{ template "base" . }}{% endraw %}
+
+          [plugins.'io.containerd.cri.v1.runtime'.containerd.runtimes.'runsc']
+            runtime_type = "io.containerd.runsc.v1"
+        mode: "0644"
+      notify: Restart k3s agent
+
+  handlers:
+    - name: Restart k3s agent
+      ansible.builtin.systemd:
+        name: k3s-agent
+        state: restarted
+      failed_when: false
+
+- name: k3s server
+  hosts: platform
+  become: true
+  tasks:
+    - name: k3s settings
+      ansible.builtin.copy:
+        dest: /etc/rancher/k3s/config.yaml
+        content: |
+          node-external-ip: {{ public_ip }}
+          flannel-backend: wireguard-native
+          flannel-external-ip: true
+          disable: [traefik, servicelb]
+          secrets-encryption: true
+          tls-san: [{{ public_ip }}, 10.99.0.1]
+          node-label: [bmslab.co.za/platform=true, bmslab.co.za/edge=true]
+        mode: "0600"
+
+    - name: Install k3s
+      ansible.builtin.shell: curl -sfL https://get.k3s.io | INSTALL_K3S_VERSION={{ k3s_version }} sh -s - server
+      args:
+        creates: /usr/local/bin/k3s
+
+    - name: k3s has started
+      ansible.builtin.wait_for:
+        path: /var/lib/rancher/k3s/server/node-token
+        timeout: 300
+
+    - name: Join token
+      ansible.builtin.slurp:
+        src: /var/lib/rancher/k3s/server/node-token
+      register: node_token
+
+    - name: Cluster login
+      ansible.builtin.slurp:
+        src: /etc/rancher/k3s/k3s.yaml
+      register: kubeconfig
+
+    - name: Cluster login on this machine, through the admin tunnel
+      become: false
+      delegate_to: localhost
+      ansible.builtin.copy:
+        dest: "{{ lookup('env', 'HOME') }}/.kube/bmslab-prod.yaml"
+        content: "{{ kubeconfig.content | b64decode | replace('https://127.0.0.1:6443', 'https://10.99.0.1:6443') | regex_replace('\\bdefault\\b', 'bmslab-prod') }}"
+        mode: "0600"
+
+- name: k3s agents
+  hosts: runtime:data:sandbox
+  become: true
+  tasks:
+    - name: k3s settings
+      ansible.builtin.copy:
+        dest: /etc/rancher/k3s/config.yaml
+        content: |
+          server: https://{{ hostvars['platform'].public_ip }}:6443
+          token: {{ hostvars['platform'].node_token.content | b64decode | trim }}
+          node-external-ip: {{ public_ip }}
+          node-label:
+            - bmslab.co.za/{{ group_names[0] }}=true
+          {% if 'runtime' in group_names %}
+            - bmslab.co.za/edge=true
+          {% endif %}
+        mode: "0600"
+      no_log: true
+
+    - name: Install k3s
+      ansible.builtin.shell: curl -sfL https://get.k3s.io | INSTALL_K3S_VERSION={{ k3s_version }} sh -s - agent
+      args:
+        creates: /usr/local/bin/k3s

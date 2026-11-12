@@ -43,6 +43,12 @@ export class GarageAdmin {
     return created.id
   }
 
+  /** The id of every bucket. */
+  async listBuckets(): Promise<string[]> {
+    const buckets = await this.call<{ id: string }[]>('GET', '/v2/ListBuckets')
+    return (buckets ?? []).map((b) => b.id)
+  }
+
   /** Register a key whose ID and secret we already hold, so no secret has to be read back. */
   async ensureKey(key: { accessKeyId: string; secretAccessKey: string; name: string }) {
     const query = `?id=${encodeURIComponent(key.accessKeyId)}`

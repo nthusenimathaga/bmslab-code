@@ -8,6 +8,7 @@ import type { BuildConfig } from '../../core/config'
 import { refuse } from '../../core/http'
 import type { Mailer } from '../../core/mail'
 import type { AppService } from '../apps/service'
+import { lastBackups } from '../watch/service'
 import type { Audit } from '../audit/service'
 import type { RunService } from '../builds/service'
 import { balance, creditsFor } from '../credits/service'
@@ -80,7 +81,7 @@ export function createAdmin(deps: {
   return {
     async overview(): Promise<Overview> {
       const one = async <T>(query: Promise<T[]>) => (await query)[0]!
-      const [live, fresh, running, queued, reviews, credits, email, rates, nodes, builds, auditExported] = await Promise.all([
+      const [live, fresh, running, queued, reviews, credits, email, rates, nodes, builds, auditExported, backups] = await Promise.all([
         one(
           db
             .select({ n: count })
@@ -118,6 +119,7 @@ export function createAdmin(deps: {
         metrics.nodes(),
         currentBuilds(),
         audit.lastExport(),
+        lastBackups(db),
       ])
       return {
         liveApps: live.n,
@@ -134,6 +136,8 @@ export function createAdmin(deps: {
         bounceRate: rates.total ? rates.bounced / rates.total : null,
         complaintRate: rates.total ? rates.complained / rates.total : null,
         auditExported,
+        // Everything is copied off-site only as of the older of the two nightly backups.
+        lastBackup: backups.database && backups.files ? new Date(Math.min(backups.database.getTime(), backups.files.getTime())).toISOString() : null,
         builds,
       }
     },

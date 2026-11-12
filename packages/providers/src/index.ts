@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto'
+import { Resolver } from 'node:dns/promises'
 import { bulksmsDriver } from './bulksms'
 import { payfastApi, type PayfastKeys } from './payfast'
 import { resendDriver } from './resend'
@@ -149,5 +150,31 @@ const fakeRegistrar = (store: FakeDnsStore): RegistrarDriver => ({
   },
 })
 
-export const dnsDriver = (name: string, store: FakeDnsStore) => pick('DNS', { fake: () => fakeDns(store) }, name)
-export const registrarDriver = (name: string, store: FakeDnsStore) => pick('registrar', { fake: () => fakeRegistrar(store) }, name)
+/** Where a name points on the public internet, asked of public resolvers so no cache on the node is in the way. */
+const publicDns = (): DnsDriver => {
+  const resolver = new Resolver({ timeout: 5000, tries: 2 })
+  resolver.setServers(['1.1.1.1', '8.8.8.8'])
+  // A name with no record of that type is an empty answer, not a failure.
+  const none = (err: { code?: string }) => {
+    if (err.code === 'ENODATA' || err.code === 'ENOTFOUND') return [] as string[]
+    throw err
+  }
+  return {
+    name: 'public',
+    async resolve(host) {
+      const [cname, a] = await Promise.all([resolver.resolveCname(host).catch(none), resolver.resolve4(host).catch(none)])
+      return { cname, a }
+    },
+  }
+}
+
+/** No registrar: owners connect a domain they already have, and buying one is switched off. */
+const noRegistrar = (): RegistrarDriver => {
+  const off = async (): Promise<never> => {
+    throw new Error('Buying domains is switched off (REGISTRAR_DRIVER=none)')
+  }
+  return { name: 'none', available: off, register: off, renew: off, setRecords: off }
+}
+
+export const dnsDriver = (name: string, store: FakeDnsStore) => pick('DNS', { fake: () => fakeDns(store), public: publicDns }, name)
+export const registrarDriver = (name: string, store: FakeDnsStore) => pick('registrar', { fake: () => fakeRegistrar(store), none: noRegistrar }, name)

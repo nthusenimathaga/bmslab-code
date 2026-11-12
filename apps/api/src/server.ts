@@ -9,6 +9,9 @@ import { createStorage, storageRoundTrip } from './core/storage'
 import { accountRoutes } from './features/account/routes'
 import { createAdminAccess } from './features/admin/access'
 import { createMetrics } from './features/admin/metrics'
+import { createWatch } from './features/watch/service'
+import { healthRoutes } from './features/health/routes'
+import { createHealth } from './features/health/service'
 import { adminRoutes } from './features/admin/routes'
 import { createAdmin } from './features/admin/service'
 import { createAudit } from './features/audit/service'
@@ -107,9 +110,18 @@ const domains = createDomainService({ db, config: building, apps, log: app.log, 
 billing.onPaid('domain', domains.registerPaid)
 const views = createWorkspaceViews({ db, runs, apps, share, publish })
 const privacy = createPrivacy({ db, apps, notify, storage: s3, bucket: config.S3_PLATFORM_BUCKET, log: app.log })
-const dashboard = createDashboard({ db, apps, runs, logs, privacy, config: { ...building, PAYFAST_ONLINE: paying.PAYFAST_ONLINE }, storage: s3, log: app.log })
+const health = createHealth({
+  edge: apps.edge,
+  edgeHost: building.EDGE_TLS_HOST ?? building.EDGE_IP,
+  uptimeUrl: config.UPTIME_URL,
+  uptimeSecret: config.UPTIME_SECRET,
+  log: app.log,
+})
+const dashboard = createDashboard({ db, apps, runs, logs, privacy, health, config: { ...building, PAYFAST_ONLINE: paying.PAYFAST_ONLINE }, storage: s3, log: app.log })
 const access = createAdminAccess({ db, secretsKey: building.SECRETS_KEY })
-const admin = createAdmin({ db, config: { ...building, STUDIO_URL: config.STUDIO_URL }, apps, runs, share, help, mail: context.mail, audit, metrics: createMetrics(building.METRICS_URL, app.log) })
+const metrics = createMetrics(building.METRICS_URL, app.log)
+const admin = createAdmin({ db, config: { ...building, STUDIO_URL: config.STUDIO_URL }, apps, runs, share, help, mail: context.mail, audit, metrics })
+const watch = createWatch({ db, mail: context.mail, metrics, alertPhone: config.ALERT_PHONE, alertEmail: config.ALERT_EMAIL, log: app.log })
 
 handleErrors(app)
 guardRequests(app, context)
@@ -130,6 +142,7 @@ helpRoutes(app, help)
 voiceRoutes(app, config.ASSEMBLYAI_API_KEY)
 adminRoutes(app, context, { access, admin, safety, audit })
 edgeRoutes(app, { db, config: building, edge: apps.edge, domains })
+healthRoutes(app, health, config.UPTIME_SECRET)
 
 let stopQueue = () => {}
 dashboard
@@ -143,11 +156,12 @@ dashboard
   })
 
 // Housekeeping that follows the clock: the edge's routes, domains waiting for their DNS record,
-// owners to tell about a Safety stop or a data request, deleted apps whose 30 days are up, the
-// monthly charge with its reminders, domain renewals, and the audit log's nightly export.
+// owners to tell about a Safety stop or a data request, the servers' own health, deleted apps
+// whose 30 days are up, the monthly charge with its reminders, domain renewals, and the audit
+// log's nightly export.
 const stopEdge = apps.edge.start(app.log)
 const everyMinute = () => {
-  for (const job of [() => domains.tick(), () => safety.tick(), () => privacy.tick()]) void job().catch((err: unknown) => app.log.error(err))
+  for (const job of [() => domains.tick(), () => safety.tick(), () => privacy.tick(), () => watch.tick()]) void job().catch((err: unknown) => app.log.error(err))
 }
 const minutely = setInterval(everyMinute, 60_000)
 const everyHour = () => {

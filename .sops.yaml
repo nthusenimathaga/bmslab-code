@@ -1,0 +1,3 @@
+creation_rules:
+  - path_regex: deploy/overlays/prod/secrets\.enc\.env$
+    age: age18vc7nfxcwse6fjxn0nqtvs05afu6m58s4vxq7pm90s70xe2ug49s7shjvu

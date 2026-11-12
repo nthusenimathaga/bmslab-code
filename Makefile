@@ -1,5 +1,8 @@
 # BMS Lab. Local: `make up`. Real servers: `make deploy ENV=prod`.
-.PHONY: up down reset deploy trust status logs check e2e gates gallery invite operator mail builds build-log release
+.PHONY: up down reset deploy servers setup lock secrets trust status logs check e2e gates gallery invite operator mail builds build-log release drill uptime
+
+# The age key that opens the prod secrets. SOPS's own default on macOS is ~/Library/Application Support.
+export SOPS_AGE_KEY_FILE ?= $(HOME)/.config/sops/age/keys.txt
 
 up:        ## Create or start the local cluster, build images and deploy
 	./scripts/local-up.sh
@@ -13,6 +16,24 @@ reset:     ## Delete the local cluster and all its data, then bring it up again
 
 deploy:    ## Deploy an overlay: make deploy ENV=prod
 	./scripts/deploy.sh $(ENV)
+
+servers:   ## Create the real servers (AWS for the beta) and write the Ansible inventory
+	./deploy/servers/aws.sh
+
+setup:     ## Set up the servers: make setup, then make setup TUNNEL=true once make lock has run
+	cd deploy/ansible && ansible-playbook site.yml -e admin_tunnel=$(if $(TUNNEL),true,false)
+
+lock:      ## Close SSH from outside once the admin tunnel works
+	./deploy/servers/aws.sh lock
+
+secrets:   ## Fill in the real servers' encrypted secrets, one key at a time; SET=NAME to change one
+	./scripts/prod-secrets.sh $(SET)
+
+drill:     ## Restore the newest database backup into a throwaway Postgres and compare: make drill ENV=prod
+	./scripts/restore-drill.sh $(or $(ENV),local)
+
+uptime:    ## Put the uptime monitor on Cloudflare, or update it (after the first make deploy ENV=prod)
+	./deploy/uptime/deploy.sh
 
 trust:     ## Trust the local certificate authority (once per machine)
 	./scripts/trust-local-ca.sh
