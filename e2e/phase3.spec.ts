@@ -130,7 +130,9 @@ test('the owner completes a brief in chat', async () => {
   await does.getByRole('button', { name: 'Save' }).click()
   await expect(does).toContainText('Up to 24 hours before')
 
-  await owner.getByRole('button', { name: 'Create build steps' }).click()
+  await owner.getByRole('link', { name: 'Next: Design' }).click()
+
+  await owner.getByRole('button', { name: 'Skip' }).click()
   await expect(owner.getByRole('heading', { name: 'Build Steps' })).toBeVisible()
   const steps = await planSteps(owner)
   expect(steps.map((s) => s.title)).toEqual([
@@ -255,7 +257,9 @@ test('the owner completes a brief one question at a time', async () => {
   await expect(owner.getByRole('region', { name: 'Users' })).toContainText('Staff')
   await expect(owner.getByRole('region', { name: 'What it does' })).toContainText('Booking page')
 
-  await owner.getByRole('button', { name: 'Create build steps' }).click()
+  await owner.getByRole('link', { name: 'Next: Design' }).click()
+
+  await owner.getByRole('button', { name: 'Skip' }).click()
   await expect(owner.getByRole('heading', { name: 'Build Steps' })).toBeVisible()
   // An ordinary salon brief costs what the recipes cost.
   expect(await planTotal(owner)).toBe(420)
@@ -283,7 +287,8 @@ test('a brief for something that needs a licence is stopped before planning', as
   await expect(owner.getByTestId('brief-progress')).toHaveText('6 of 6')
 
   await owner.getByRole('link', { name: 'Check summary' }).click()
-  await owner.getByRole('button', { name: 'Create build steps' }).click()
+  await owner.getByRole('link', { name: 'Next: Design' }).click()
+  await owner.getByRole('button', { name: 'Skip' }).click()
   await expect(owner.getByRole('alert')).toContainText('National Credit Regulator')
   await expect(owner.getByRole('heading', { name: 'Build Steps' })).toHaveCount(0)
 
@@ -293,7 +298,8 @@ test('a brief for something that needs a licence is stopped before planning', as
 
   // Once a person has looked and dismissed the flag, the plan can be made.
   expect(ops<{ dismissed: boolean }>('flag:dismiss', flag!.id)).toEqual({ dismissed: true })
-  await owner.getByRole('button', { name: 'Create build steps' }).click()
+  await owner.getByRole('link', { name: 'Next: Design' }).click()
+  await owner.getByRole('button', { name: 'Skip' }).click()
   await expect(owner.getByRole('heading', { name: 'Build Steps' })).toBeVisible()
 })
 

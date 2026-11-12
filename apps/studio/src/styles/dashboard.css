@@ -61,8 +61,8 @@
 .dash .t .nowrap { white-space: nowrap; }
 .dash .t .cut { max-width: 360px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .dash .t tr.bad { background: #fff8f7; }
-.dash .t tr.pick { cursor: pointer; }
-.dash .t tr.pick:hover { background: var(--surface-2); }
+.dash .t tr.choose { cursor: pointer; }
+.dash .t tr.choose:hover { background: var(--surface-2); }
 .dash .mono { font-family: ui-monospace, Menlo, monospace; font-size: 12px; }
 .dash .dot { display: inline-block; width: 6px; height: 6px; border-radius: 3px; margin-right: 8px; vertical-align: middle; }
 .dash .tag { height: 22px; padding: 0 8px; border-radius: 6px; font-size: 12px; }
@@ -88,9 +88,11 @@
 .tabs button[aria-selected='true'] { border-bottom-color: var(--ink); color: var(--ink); }
 
 /* Overview */
-.kpis { margin-top: 18px; display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
-.kpis > div { padding: 14px 16px; box-shadow: -1px 0 0 var(--line), 0 -1px 0 var(--line); }
-.kpis b { display: block; margin-top: 6px; font-size: 22px; font-weight: 600; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+/* Each tile draws the lines on its right and bottom, and the box clips the ones on its edge, so a
+   short last row still closes neatly. */
+.dash .kpis { margin-top: 18px; display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+.dash .kpis > div { padding: 14px 16px; box-shadow: 1px 0 0 var(--line), 0 1px 0 var(--line); }
+.dash .kpis b { display: block; margin-top: 6px; font-size: 22px; font-weight: 600; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
 .dash section.card { margin-top: 16px; padding: 16px 18px; }
 .chart { margin-top: 14px; height: 120px; display: flex; align-items: flex-end; gap: 6px; }
 .chart span { flex: 1; min-height: 2px; border-radius: 3px 3px 0 0; background: #c9d6e3; }

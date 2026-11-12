@@ -1,5 +1,5 @@
 import { missing } from '@bms/shared/brief'
-import { Link, createFileRoute, redirect, useRouter } from '@tanstack/react-router'
+import { Link, createFileRoute, redirect } from '@tanstack/react-router'
 import { useEffect, useRef, useState } from 'react'
 import { BackIcon } from '../components/BackIcon'
 import { FlowBar } from '../components/FlowBar'
@@ -10,7 +10,6 @@ import { BriefSoFar } from '../features/brief/components/BriefSoFar'
 import { BriefThread } from '../features/brief/components/BriefThread'
 import { useBriefChat } from '../features/brief/useBriefChat'
 import { api, type AppDetail } from '../lib/api'
-import { useAction } from '../lib/hooks'
 
 export const Route = createFileRoute('/_app/apps/$appId/brief/chat')({
   loader: async ({ params }) => {
@@ -37,11 +36,6 @@ function BriefChat() {
   // Once nothing the plan needs is missing, the next step is offered instead of more questions.
   const ready = missing(chat.brief).length === 0 && !chat.busy
   const [adding, setAdding] = useState(false)
-  const planning = useAction()
-  const router = useRouter()
-  const createPlan = async () => {
-    if (await planning.run(() => api(`/apps/${appId}/plan`, { method: 'POST' }))) await router.navigate({ to: '/apps/$appId/plan', params: { appId } })
-  }
 
   return (
     <div className="page">
@@ -66,7 +60,7 @@ function BriefChat() {
                 <div className="ready" data-testid="brief-ready">
                   <div>
                     <b>Summary ready!</b>
-                    <span className="sub">We have everything needed to set up your build steps.</span>
+                    <span className="sub">Next, choose how your app looks.</span>
                   </div>
                   <div className="row wrap">
                     <button className="b bq" onClick={() => setAdding(true)}>
@@ -75,12 +69,11 @@ function BriefChat() {
                     <Link className="b" to="/apps/$appId/brief" params={{ appId }}>
                       Review
                     </Link>
-                    <button className="b bp" disabled={planning.busy} onClick={createPlan}>
-                      Create build steps
+                    <Link className="b bp" to="/apps/$appId/design" params={{ appId }}>
+                      Next: Design
                       <Icon name="chevronRight" size={15} stroke={2} />
-                    </button>
+                    </Link>
                   </div>
-                  <Problem>{planning.error}</Problem>
                 </div>
               ) : (
                 <BriefComposer placeholder={last?.options ? 'Or type your own answer…' : 'Type an answer…'} busy={chat.busy} onSend={chat.send} />

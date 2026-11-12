@@ -16,10 +16,10 @@
 .adm .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; }
 .adm .num { font-variant-numeric: tabular-nums; }
 
-.kpis { margin-top: 24px; display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
-.kpis > div { padding: 16px 18px; border-left: 1px solid var(--line); margin-left: -1px; }
-.kpis p:nth-child(1), .kpis p:nth-child(3) { font-size: 12px; color: var(--subtle); }
-.kpis p:nth-child(2) { margin: 6px 0 2px; font-size: 24px; font-weight: 600; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.adm .kpis { margin-top: 24px; display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+.adm .kpis > div { padding: 16px 18px; box-shadow: 1px 0 0 var(--line), 0 1px 0 var(--line); }
+.adm .kpis p:nth-child(1), .adm .kpis p:nth-child(3) { font-size: 12px; color: var(--subtle); }
+.adm .kpis p:nth-child(2) { margin: 6px 0 2px; font-size: 24px; font-weight: 600; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
 
 .adm .cols > section { min-width: 0; }
 .tw { border: 1px solid var(--line); border-radius: 10px; overflow-x: auto; }

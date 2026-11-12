@@ -60,7 +60,8 @@ async function briefAndApprove(describe: string, features: string): Promise<{ id
   await expect(progress).toHaveText('6 of 6')
 
   await owner.getByRole('link', { name: 'Check summary' }).click()
-  await owner.getByRole('button', { name: 'Create build steps' }).click()
+  await owner.getByRole('link', { name: 'Next: Design' }).click()
+  await owner.getByRole('button', { name: 'Skip' }).click()
   await expect(owner.getByRole('heading', { name: 'Build Steps' })).toBeVisible()
   await owner.getByRole('button', { name: 'Approve & Build' }).click()
   await expect(owner).toHaveURL(new RegExp(`/apps/${id}(\\?|$)`), { timeout: MINUTE })

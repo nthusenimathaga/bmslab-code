@@ -108,13 +108,13 @@ export function Data({ appId, env, canChange }: SectionProps) {
                   return (
                     <tr
                       key={page.key ? String(row[page.key]) : i}
-                      className={canOpen ? 'pick' : undefined}
+                      className={canOpen ? 'choose' : undefined}
                       tabIndex={canOpen ? 0 : undefined}
                       onClick={canOpen ? () => setEditing(row) : undefined}
                       onKeyDown={canOpen ? (e) => e.key === 'Enter' && setEditing(row) : undefined}
                     >
                       {page.columns.map((c, n) => (
-                        <td key={c.name} className={n === 0 ? 'strong' : 'mut'} title={row[c.name] === null ? undefined : String(row[c.name])}>
+                        <td key={c.name} className={n === 0 ? 'strong cut' : 'mut cut'} title={row[c.name] === null ? undefined : String(row[c.name])}>
                           {cellText(row[c.name] ?? null)}
                         </td>
                       ))}
