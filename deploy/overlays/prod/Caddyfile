@@ -108,8 +108,10 @@ bmslab.co.za, www.bmslab.co.za {
 	encode zstd gzip
 	@www host www.bmslab.co.za
 	redir @www https://bmslab.co.za{uri} 308
-	# The "Build" box & "Book a free demo" leave an email address with the platform.
-	handle /api/auth/waitlist {
+	# The "Build" box & "Book a free demo" leave an email address with the platform, and the
+	# box's voice typing asks it for a one-use AssemblyAI token.
+	@site_api path /api/auth/waitlist /api/voice/site-token
+	handle @site_api {
 		reverse_proxy api:3001
 	}
 	handle {

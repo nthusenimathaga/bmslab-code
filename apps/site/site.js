@@ -69,22 +69,15 @@ const show = (name) => {
 const typed = () => box.classList.toggle('typed', idea.value.length > 0)
 idea.addEventListener('input', typed)
 
-// While the box is empty an example types itself, its key words in bold. The switch picks
-// examples of apps for staff or for customers.
-const examples = {
-  team: [
-    ['A ', 'job card app', ' for my ', 'plumbing team', ', with photos and the customer’s signature.'],
-    ['A ', 'delivery app', ' where my ', 'drivers', ' capture proof of delivery at every stop.'],
-    ['A ', 'patrol log', ' for my ', 'security guards', ', with incident reports and photos.'],
-  ],
-  customers: [
-    ['A ', 'booking app', ' where my ', 'customers', ' pick a time and pay a deposit.'],
-    ['A ', 'client portal', ' where my ', 'clients', ' approve quotes and download invoices.'],
-    ['An ', 'order app', ' where my ', 'shops', ' reorder stock from their phones.'],
-  ],
-}
+// While the box is empty an example types itself, its key words in bold.
+const examples = [
+  ['A ', 'job card app', ' for my ', 'plumbing team', ', with photos and the customer’s signature.'],
+  ['A ', 'delivery app', ' where my ', 'drivers', ' capture proof of delivery at every stop.'],
+  ['A ', 'booking app', ' where my ', 'customers', ' pick a time and pay a deposit.'],
+  ['A ', 'patrol log', ' for my ', 'security guards', ', with incident reports and photos.'],
+  ['A ', 'client portal', ' where my ', 'clients', ' approve quotes and download invoices.'],
+]
 const exampleEl = box.querySelector('[data-example]')
-let audience = 'team'
 let turn = 0
 let timer = null
 const paint = (parts, chars) => {
@@ -99,7 +92,7 @@ const paint = (parts, chars) => {
 }
 const play = () => {
   clearTimeout(timer)
-  const parts = examples[audience][turn % examples[audience].length]
+  const parts = examples[turn % examples.length]
   const total = parts.join('').length
   if (calm) return paint(parts, total)
   let chars = 0
@@ -115,17 +108,6 @@ const play = () => {
   step()
 }
 play()
-
-const knob = document.querySelector('[data-switch]')
-const choose = (who) => {
-  audience = who
-  turn = 0
-  knob.classList.toggle('on', who === 'customers')
-  document.querySelectorAll('[data-for]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.for === who)))
-  play()
-}
-document.querySelectorAll('[data-for]').forEach((b) => b.addEventListener('click', () => choose(b.dataset.for)))
-knob.addEventListener('click', () => choose(audience === 'team' ? 'customers' : 'team'))
 
 // A template, an industry or a "Start" link fills the box and brings it into view.
 const start = (text) => {
@@ -174,46 +156,98 @@ picker.addEventListener('change', () => {
 })
 box.querySelector('[data-file-remove]').addEventListener('click', () => setFile(null))
 
-// Speak instead of typing. The browser's own speech service turns it into text; browsers
-// without one get no mic button.
-const Speech = window.SpeechRecognition || window.webkitSpeechRecognition
+// Speak instead of typing, as in the studio: the microphone streams straight to AssemblyAI with a
+// one-use token from the platform. Each finished sentence is added after what is already there.
+const RATE = 16000
+const CHUNK = RATE / 20 // AssemblyAI takes audio in 50 ms pieces.
+const TAP = `class Tap extends AudioWorkletProcessor {
+  process(inputs) { const ch = inputs[0] && inputs[0][0]; if (ch) this.port.postMessage(ch.slice(0)); return true }
+}
+registerProcessor('tap', Tap)`
 const mic = box.querySelector('[data-mic]')
 let listening = null
-const stopListening = () => listening?.stop()
-if (Speech) {
+let starting = false
+const micState = (on) => {
+  mic.setAttribute('aria-pressed', String(on))
+  mic.setAttribute('aria-label', on ? 'Stop listening' : 'Speak instead of typing')
+}
+const finishListening = () => {
+  const s = listening
+  if (!s) return
+  listening = null
+  s.stream.getTracks().forEach((t) => t.stop())
+  s.context.close().catch(() => {})
+  if (s.partial) idea.value = [s.kept, s.partial].filter(Boolean).join(' ')
+  typed()
+  micState(false)
+}
+const stopListening = () => {
+  const ws = listening?.ws
+  if (!ws || ws.readyState !== WebSocket.OPEN) return finishListening()
+  // Finish the sentence being spoken; the socket closes after AssemblyAI's last words.
+  ws.send(JSON.stringify({ type: 'ForceEndpoint' }))
+  ws.send(JSON.stringify({ type: 'Terminate' }))
+  listening.stream.getTracks().forEach((t) => t.stop())
+  setTimeout(() => ws.close(), 3000)
+}
+const startListening = async () => {
+  starting = true
+  say('idea', '')
+  micState(true)
+  let stream
+  try {
+    const res = await fetch('/api/voice/site-token', { method: 'POST' })
+    const body = await res.json().catch(() => ({}))
+    if (!res.ok) throw new Error(body.message || 'Voice typing could not start. Type your idea instead.')
+    stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, channelCount: 1 } })
+    const context = new AudioContext({ sampleRate: RATE })
+    const url = URL.createObjectURL(new Blob([TAP], { type: 'text/javascript' }))
+    await context.audioWorklet.addModule(url)
+    URL.revokeObjectURL(url)
+    const tap = new AudioWorkletNode(context, 'tap')
+    context.createMediaStreamSource(stream).connect(tap)
+    const ws = new WebSocket(`wss://streaming.assemblyai.com/v3/ws?sample_rate=${RATE}&encoding=pcm_s16le&speech_model=universal-3-5-pro&token=${encodeURIComponent(body.token)}`)
+    ws.binaryType = 'arraybuffer'
+    const s = (listening = { ws, context, stream, kept: idea.value.trim(), partial: '' })
+    ws.onmessage = (e) => {
+      const message = JSON.parse(String(e.data))
+      if (message.type !== 'Turn') return
+      const text = (message.transcript || '').trim()
+      if (message.end_of_turn) {
+        s.kept = [s.kept, text].filter(Boolean).join(' ')
+        s.partial = ''
+      } else s.partial = text
+      idea.value = [s.kept, s.partial].filter(Boolean).join(' ')
+      typed()
+    }
+    ws.onerror = () => say('idea', 'Voice typing stopped. Try again.')
+    ws.onclose = finishListening
+    let buffer = new Float32Array(0)
+    tap.port.onmessage = (e) => {
+      const joined = new Float32Array(buffer.length + e.data.length)
+      joined.set(buffer)
+      joined.set(e.data, buffer.length)
+      buffer = joined
+      while (buffer.length >= CHUNK) {
+        const pcm = new Int16Array(CHUNK)
+        for (let i = 0; i < CHUNK; i++) pcm[i] = Math.max(-1, Math.min(1, buffer[i])) * 0x7fff
+        if (ws.readyState === WebSocket.OPEN) ws.send(pcm.buffer)
+        buffer = buffer.slice(CHUNK)
+      }
+    }
+  } catch (err) {
+    stream?.getTracks().forEach((t) => t.stop())
+    if (listening) finishListening()
+    else micState(false)
+    say('idea', err?.name === 'NotAllowedError' ? 'Allow microphone access in your browser to speak.' : err?.message?.includes(' ') ? err.message : 'Voice typing could not start. Type your idea instead.')
+  }
+}
+if (navigator.mediaDevices?.getUserMedia && typeof AudioWorkletNode !== 'undefined') {
   mic.hidden = false
   mic.addEventListener('click', () => {
-    if (listening) return stopListening()
-    const heard = new Speech()
-    heard.lang = 'en-ZA'
-    heard.continuous = true
-    heard.interimResults = true
-    // What was typed before speaking stays; each finished sentence is added after it.
-    let kept = idea.value.trim()
-    heard.onresult = (e) => {
-      let pending = ''
-      for (let i = e.resultIndex; i < e.results.length; i++) {
-        const said = e.results[i][0].transcript.trim()
-        if (e.results[i].isFinal) kept = [kept, said].filter(Boolean).join(' ')
-        else pending = [pending, said].filter(Boolean).join(' ')
-      }
-      idea.value = [kept, pending].filter(Boolean).join(' ')
-      typed()
-    }
-    heard.onerror = (e) =>
-      say('idea', e.error === 'not-allowed' || e.error === 'service-not-allowed' ? 'Allow microphone access in your browser to speak.' : e.error === 'no-speech' ? '' : 'Voice typing stopped. Try again.')
-    heard.onend = () => {
-      listening = null
-      idea.value = kept
-      typed()
-      mic.setAttribute('aria-pressed', 'false')
-      mic.setAttribute('aria-label', 'Speak instead of typing')
-    }
-    say('idea', '')
-    heard.start()
-    listening = heard
-    mic.setAttribute('aria-pressed', 'true')
-    mic.setAttribute('aria-label', 'Stop listening')
+    if (starting) return
+    if (listening) stopListening()
+    else startListening().finally(() => (starting = false))
   })
 }
 

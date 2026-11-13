@@ -21,7 +21,9 @@ export default tseslint.config(
   {
     files: ['apps/site/**/*.js'],
     languageOptions: {
-      globals: { document: 'readonly', window: 'readonly', matchMedia: 'readonly', IntersectionObserver: 'readonly', fetch: 'readonly', FileReader: 'readonly' },
+      globals: Object.fromEntries(
+        ['document', 'window', 'navigator', 'matchMedia', 'IntersectionObserver', 'fetch', 'FileReader', 'Blob', 'URL', 'WebSocket', 'AudioContext', 'AudioWorkletNode', 'addEventListener', 'scrollY', 'setTimeout', 'clearTimeout'].map((name) => [name, 'readonly']),
+      ),
     },
   },
 )

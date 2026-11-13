@@ -104,6 +104,9 @@ async function loadViewer(db: Db, req: FastifyRequest): Promise<Viewer | null> {
   return { sessionId: session.id, adminUntil: session.adminUntil, user, workspace: current?.workspace ?? null, role: current?.role ?? null }
 }
 
+/** What the website may ask for: leave an email address, and voice typing in its prompt box. */
+const siteRoutes = new Set(['/api/auth/waitlist', '/api/voice/site-token'])
+
 /**
  * Before every request: work out who is asking, and refuse a change that did not come from
  * the studio's own pages. Together with SameSite=Lax this stops another site acting as the person.
@@ -114,7 +117,7 @@ export function guardRequests(app: FastifyInstance, { db, config }: Context) {
     // The edge's own questions carry requests from the public, of any kind, and no session.
     // Neither does a payment provider's notification, which is checked by its signature instead.
     if (!req.url.startsWith('/api/') || req.url.startsWith('/api/health') || req.url.startsWith('/api/edge/') || req.url.startsWith('/api/hooks/')) return
-    const fromSite = req.url === '/api/auth/waitlist' && config.SITE_URL !== undefined && req.headers.origin === config.SITE_URL
+    const fromSite = siteRoutes.has(req.url) && config.SITE_URL !== undefined && req.headers.origin === config.SITE_URL
     if (req.method !== 'GET' && req.method !== 'HEAD' && req.headers.origin !== config.STUDIO_URL && !fromSite) {
       throw refuse(403, 'bad_origin', 'This request did not come from the studio.')
     }
