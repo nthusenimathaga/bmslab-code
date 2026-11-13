@@ -199,6 +199,11 @@ h2.center + :not(.sub) { margin-top: 40px; }
 /* What makes BMS different */
 .sky-band { margin-top: clamp(80px, 10vw, 120px); padding: clamp(150px, 16vw, 200px) 0 clamp(100px, 12vw, 150px); background: linear-gradient(rgba(0, 40, 74, 0.18), rgba(0, 40, 74, 0.18)), url('assets/sky/sky.jpg') center 35% / cover no-repeat; }
 .sky-band::after { height: 22%; }
+/* No pay per seat: one R0 price tag floats off the photo's top right corner. The fade moves to the photo so the tag isn't faded or cut. */
+.art-tagged { position: relative; overflow: visible; -webkit-mask-image: none; mask-image: none; }
+.art-tagged img { border-radius: 12px 12px 0 0; -webkit-mask-image: linear-gradient(#000 55%, transparent 98%); mask-image: linear-gradient(#000 55%, transparent 98%); }
+.price-tag { position: absolute; z-index: 1; top: -12px; right: -10px; display: flex; align-items: center; height: 44px; padding: 0 16px 0 32px; font-size: 1.5rem; font-weight: 800; letter-spacing: -0.02em; color: #fff; background: var(--orange); clip-path: polygon(15px 0, 100% 0, 100% 100%, 15px 100%, 0 50%); border-radius: 0 9px 9px 0; transform: rotate(-6deg); filter: drop-shadow(0 6px 12px rgba(0, 30, 60, 0.35)); }
+.price-tag::before { content: ''; position: absolute; left: 13px; top: 50%; width: 8px; height: 8px; margin-top: -4px; border-radius: 50%; background: #fff; }
 /* The band's top edge fades in from white too. */
 .sky-band > .wrap::before { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 200px; z-index: -1; background: linear-gradient(#fff, rgba(255, 255, 255, 0.85) 25%, rgba(255, 255, 255, 0.35) 60%, transparent); }
 .sky .card { color: var(--text); }
