@@ -179,27 +179,54 @@ h2.center + :not(.sub) { margin-top: 40px; }
 /* A photo that runs to the card's foot: rounded top corners, fading out at the bottom. */
 .art-fade { margin-bottom: -24px; border-radius: 12px 12px 0 0; box-shadow: none; background: none; -webkit-mask-image: linear-gradient(#000 55%, transparent 98%); mask-image: linear-gradient(#000 55%, transparent 98%); }
 .art img { object-position: center; }
-/* Checked by engineers: the photo crops to fit its card, and the review card sits on top. */
-.art-review { position: relative; box-shadow: none; }
 .art-review img { object-position: 58% 30%; }
-.review { position: absolute; left: 12px; bottom: 12px; max-width: calc(100% - 24px); display: grid; grid-template-columns: auto 1fr; gap: 8px 10px; align-items: center; padding: 10px 14px 12px 10px; border-radius: 12px; background: #fff; box-shadow: 0 16px 36px -14px rgba(0, 30, 60, 0.45); font-size: 0.75rem; color: var(--text); }
-.review b { font-size: 0.9375rem; font-weight: 650; color: var(--ink); }
-.review-icon { width: 30px; height: 30px; display: grid; place-items: center; border-radius: 9px; background: var(--navy-tint); color: var(--navy); }
-.review ul { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 6px 12px; padding-left: 4px; font-weight: 600; color: var(--ink); }
-.review li { display: flex; align-items: center; gap: 6px; }
-.review li::before { content: ''; width: 16px; height: 16px; border-radius: 5px; background: #dcf3e6 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%230b7a43' stroke-width='3.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E") center / 11px no-repeat; }
 .bento-text { display: flex; flex-direction: column; gap: 10px; }
 .bento-wide .art { margin-top: 0; }
 
-/* Fast, simple & built for small business */
+/* What is BMS: centred words, a little larger, with room around them. */
+.about { padding-top: clamp(104px, 13vw, 160px); }
+.about-text { margin-top: 24px; max-width: 38em; font-size: clamp(1.125rem, 1.9vw, 1.375rem); line-height: 1.6; }
+.about-text b { font-weight: 650; color: var(--ink); }
+.about-text .orange { color: var(--orange); }
+
+/* Support by real people: just the photo. */
+.art-support img { object-position: 72% 30%; }
+/* Checked by engineers: an orange card, and a small "Reviewed" tick on the photo. */
+.card-orange { background: var(--orange); border-color: var(--orange); }
+.card-orange, .sky .card.card-orange, .card-orange h3 { color: #fff; }
+.art-review { position: relative; box-shadow: none; }
+.reviewed { position: absolute; left: 12px; bottom: 12px; display: flex; align-items: center; gap: 6px; height: 30px; padding: 0 12px 0 6px; border-radius: 999px; background: #fff; box-shadow: 0 10px 24px -10px rgba(0, 30, 60, 0.45); font-size: 0.75rem; font-weight: 600; color: var(--ink); }
+.reviewed span { width: 20px; height: 20px; display: grid; place-items: center; border-radius: 50%; background: #dcf3e6; color: #0b7a43; }
+.reviewed svg { width: 12px; height: 12px; stroke-width: 3; }
+
+/* Grow with us: the R0 tag floats off the team photo's top right corner. */
+.art-tag { position: relative; overflow: visible; background: none; box-shadow: none; }
+.art-tag img { border-radius: 12px; }
+.feat-bottom .art.art-tag { aspect-ratio: 2.3 / 1; }
+.art-tag img { object-position: center 35%; }
+
+/* Grow with us: a large, faint orange growth chart sits in the card's bottom-left corner, behind everything. */
+.card-grow { isolation: isolate; }
+.card-grow::before { content: ''; position: absolute; left: -60px; bottom: -90px; z-index: -1; width: 280px; height: 280px; opacity: 0.07; pointer-events: none; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23ff7300' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 20h17'/%3E%3Cpath d='M6 20v-4M10 20v-7M14 20v-5M18 20v-9'/%3E%3Cpath d='M4 12l5-5 4 3 7-6'/%3E%3Cpath d='M16 4h4v4'/%3E%3C/svg%3E") center / contain no-repeat; }
+
+/* What you get */
+/* Its pictures have no frame: they run to the card's edges, right & bottom (and top on wide cards). */
+.quick .art { margin: auto -24px -24px; border-radius: 0; background: none; box-shadow: none; }
+.quick .art img { object-fit: contain; object-position: right bottom; }
+.quick .feat-bottom .art img { object-fit: cover; object-position: center; }
+.quick .bento-wide:not(.feat-bottom) .art { aspect-ratio: 25 / 24; }
+/* A faint glow fills the empty space under the text on the wide cards. */
+.quick .bento-wide:not(.feat-bottom) { background: radial-gradient(70% 60% at 0% 100%, rgba(0, 53, 96, 0.09), transparent 70%), radial-gradient(45% 40% at 30% 100%, rgba(255, 115, 0, 0.07), transparent 70%), #fff; }
+/* Kept compact: one-line titles, smaller text, a shorter Cape Town photo. */
+.quick .bento h3 { max-width: none; font-size: clamp(1.25rem, 1.8vw, 1.5rem); }
+.quick .bento p { font-size: 0.9375rem; }
+.quick .feat-bottom .art { aspect-ratio: 21 / 9; }
 .quick { display: grid; gap: 16px; }
-.card-navy { background: var(--navy); border-color: var(--navy); color: rgba(255, 255, 255, 0.72); }
-.card-navy h3 { color: #fff; }
 .card-photo { border: 0; isolation: isolate; color: rgba(255, 255, 255, 0.85); background: linear-gradient(180deg, rgba(0, 30, 56, 0.1), rgba(0, 30, 56, 0.45)), url('assets/sky/sky-sm.jpg') center 30% / cover; }
 .card-photo::before { content: ''; position: absolute; inset: 0; z-index: -1; background: var(--navy); mix-blend-mode: color; opacity: 0.7; }
 .card-photo h3 { color: #fff; }
 
-/* What makes BMS different */
+/* Why BMS */
 .sky-band { margin-top: clamp(80px, 10vw, 120px); padding: clamp(150px, 16vw, 200px) 0 clamp(100px, 12vw, 150px); background: linear-gradient(rgba(0, 40, 74, 0.18), rgba(0, 40, 74, 0.18)), url('assets/sky/sky.jpg') center 35% / cover no-repeat; }
 .sky-band::after { height: 22%; }
 /* No pay per seat: one R0 price tag floats off the photo's top right corner. The fade moves to the photo so the tag isn't faded or cut. */
@@ -222,6 +249,9 @@ h2.center + :not(.sub) { margin-top: 40px; }
 .gallery b { font-size: 0.9375rem; font-weight: 600; color: var(--ink); }
 .gallery span { font-size: 0.8125rem; color: var(--faint); }
 .gallery + p { margin-top: 44px; }
+.link-btn { display: inline-flex; align-items: center; gap: 8px; padding-bottom: 2px; border-bottom: 1px solid transparent; font-size: 0.9375rem; font-weight: 600; color: var(--navy); transition: border-color 0.2s; }
+.link-btn:hover { border-color: currentColor; }
+.link-btn svg { width: 16px; height: 16px; }
 
 /* How it works */
 .steps { display: grid; gap: 56px; padding-top: 36px; }
@@ -254,6 +284,9 @@ h2.center + :not(.sub) { margin-top: 40px; }
 .price-top .price-name, .price-top .price-figure { color: #fff; }
 .price-top .price-figure span { color: rgba(255, 255, 255, 0.8); }
 
+.price-extra { margin-top: 28px; font-size: 0.9375rem; font-weight: 500; color: var(--ink); }
+.price-compare { margin-top: 6px; font-size: 0.875rem; color: var(--faint); }
+
 /* Industries wall */
 .sky-short { padding-bottom: clamp(110px, 13vw, 160px); }
 .wall { columns: 1; column-gap: 16px; text-align: left; }
@@ -263,9 +296,16 @@ h2.center + :not(.sub) { margin-top: 40px; }
 .wall b { font-size: 0.9375rem; font-weight: 600; color: var(--ink); }
 .wall i { margin-top: 6px; font-style: normal; font-size: 0.8125rem; font-weight: 500; color: var(--orange); }
 
+/* Mission: one navy band, big white words. */
+.mission { margin-top: clamp(80px, 10vw, 120px); padding: clamp(96px, 13vw, 160px) 0; background: var(--navy-dark); color: rgba(255, 255, 255, 0.75); text-align: center; }
+.mission h2 { max-width: 16em; margin: 0 auto; font-size: clamp(2rem, 4.6vw, 3.5rem); line-height: 1.08; color: #fff; }
+.mission p { max-width: 32em; margin: 24px auto 0; font-size: clamp(1.0625rem, 1.6vw, 1.25rem); }
+.mission .mission-price { margin-top: 14px; color: #fff; font-weight: 500; }
+.mission-price span { color: var(--orange); font-weight: 650; }
+
 /* FAQ */
 .faq { display: grid; gap: 24px; }
-.faq-label { margin-bottom: 12px; font-size: 0.875rem; font-weight: 600; color: var(--ink); }
+.faq-label { margin-bottom: 12px; line-height: 20px; font-size: 0.875rem; font-weight: 600; color: var(--ink); }
 .faq-cats { display: grid; gap: 8px; }
 .faq-cats button { width: 100%; display: flex; align-items: center; gap: 12px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; background: #fff; text-align: left; cursor: pointer; transition: border-color 0.2s, background 0.2s; }
 .faq-cats button:hover { border-color: var(--line-strong); }
@@ -341,8 +381,7 @@ h2.center + :not(.sub) { margin-top: 40px; }
   .quick, .features { grid-template-columns: repeat(2, 1fr); grid-auto-flow: dense; }
   .bento-wide, .feat-tall { grid-column: 1 / -1; display: grid; grid-template-columns: 0.85fr 1.15fr; gap: 10px 28px; align-items: start; }
   .bento-wide .art { align-self: center; }
-  /* The engineer photo fills its card's height, so its top, right and bottom gaps match. */
-  .card-navy.bento-wide .art { align-self: stretch; aspect-ratio: auto; min-height: 240px; }
+  .quick .bento-wide .art { align-self: end; margin: -24px -24px -24px 0; }
   .feat-tall { grid-template-rows: auto auto 1fr; }
   .feat-tall > :not(.art) { grid-column: 1; justify-self: start; }
   .feat-tall .art { grid-column: 2; grid-row: 1 / span 4; margin: 0; }
@@ -365,6 +404,7 @@ h2.center + :not(.sub) { margin-top: 40px; }
   .prices { grid-template-columns: repeat(3, 1fr); }
   .wall { columns: 3; }
   .faq { grid-template-columns: 300px 1fr; gap: 40px; align-items: start; }
+  .faq-list { margin-top: 32px; }
 }
 
 @media (min-width: 1024px) {
