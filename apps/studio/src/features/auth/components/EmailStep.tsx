@@ -7,6 +7,8 @@ import { Problem } from '../../../components/Problem'
  */
 export function EmailStep(props: {
   joining: boolean
+  /** Asked to join and now on the waiting list: only the good news shows. */
+  joined: boolean
   email: string
   inviteCode: string
   busy: boolean
@@ -25,32 +27,40 @@ export function EmailStep(props: {
           {props.joining ? 'Leave your email and we’ll let you know when a spot opens.' : 'BMS is invite only.'}
         </p>
       </div>
-      <label className="lab">
-        Email
-        <input className="in" type="email" autoComplete="email" required value={props.email} onChange={(e) => props.onEmail(e.target.value)} />
-      </label>
-      {!props.joining && (
-        <label className="lab">
-          Invite code
-          <input
-            className="in invite-in"
-            type="text"
-            autoComplete="off"
-            placeholder="BMS-XXXX-XXXX"
-            aria-describedby="invite-help"
-            value={props.inviteCode}
-            onChange={(e) => props.onInviteCode(e.target.value)}
-          />
-          <span id="invite-help" className="sub" style={{ fontWeight: 400 }}>
-            Only needed the first time.
-          </span>
-        </label>
+      {props.joined ? (
+        <p className="note note-good" role="status">
+          You’re on the waiting list! We’ll email {props.email.trim()} when a spot opens.
+        </p>
+      ) : (
+        <>
+          <label className="lab">
+            Email
+            <input className="in" type="email" autoComplete="email" required value={props.email} onChange={(e) => props.onEmail(e.target.value)} />
+          </label>
+          {!props.joining && (
+            <label className="lab">
+              Invite code
+              <input
+                className="in invite-in"
+                type="text"
+                autoComplete="off"
+                placeholder="BMS-XXXX-XXXX"
+                aria-describedby="invite-help"
+                value={props.inviteCode}
+                onChange={(e) => props.onInviteCode(e.target.value)}
+              />
+              <span id="invite-help" className="sub" style={{ fontWeight: 400 }}>
+                Only needed the first time.
+              </span>
+            </label>
+          )}
+          <Problem>{props.error}</Problem>
+          {props.notice && <p className="note note-ok">{props.notice}</p>}
+          <button className="b bp b-lg" style={{ marginTop: 4 }} disabled={props.busy}>
+            {props.joining ? 'Join the waiting list' : 'Continue'}
+          </button>
+        </>
       )}
-      <Problem>{props.error}</Problem>
-      {props.notice && <p className="note note-ok">{props.notice}</p>}
-      <button className="b bp b-lg" style={{ marginTop: 4 }} disabled={props.busy}>
-        {props.joining ? 'Join the waiting list' : 'Continue'}
-      </button>
       <p className="small" style={{ color: 'var(--subtle)' }}>
         {props.joining ? 'Already invited? ' : 'No invite? '}
         <button type="button" className="link" style={{ fontWeight: 400, textDecoration: 'underline' }} onClick={() => props.onJoining(!props.joining)}>

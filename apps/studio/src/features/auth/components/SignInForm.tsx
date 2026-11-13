@@ -16,6 +16,8 @@ export function SignInForm({ invite }: { invite?: string }) {
   const [notice, setNotice] = useState<string | null>(null)
   /** Asking to join the waiting list instead of logging in. */
   const [joining, setJoining] = useState(false)
+  /** On the waiting list now. */
+  const [joined, setJoined] = useState(false)
   const action = useAction()
 
   const sendCode = () =>
@@ -42,11 +44,12 @@ export function SignInForm({ invite }: { invite?: string }) {
     e.preventDefault()
     setNotice(null)
     const ok = await action.run(() => api('/auth/waitlist', { body: { email } }))
-    if (ok) setNotice('You’re on the waiting list! We’ll email you when a spot opens.')
+    if (ok) setJoined(true)
   }
 
   const switchJoining = (next: boolean) => {
     setJoining(next)
+    setJoined(false)
     setNotice(null)
     action.setError(null)
   }
@@ -54,6 +57,7 @@ export function SignInForm({ invite }: { invite?: string }) {
   return sentTo === null ? (
     <EmailStep
       joining={joining}
+      joined={joined}
       email={email}
       inviteCode={inviteCode}
       busy={action.busy}

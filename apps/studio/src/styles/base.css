@@ -19,6 +19,7 @@
   --danger-tint: #fef3f2;
   --alert: #d93a2b;
   --success: #12a06a;
+  --success-tint: #ecf8f1;
 }
 
 * { box-sizing: border-box; scrollbar-width: thin; scrollbar-color: #c3c9d1 transparent; }
@@ -86,6 +87,11 @@ html, body, .scroll, .wk-body, .rel > main, .adm > nav, .adm > main { overscroll
 .note { padding: 10px 12px; border-radius: 8px; font-size: 13px; line-height: 1.5; }
 .note-bad { background: var(--danger-tint); color: var(--danger); }
 .note-ok { background: var(--navy-tint); color: var(--navy); }
+.note-good { background: var(--success-tint); color: #0b7a4f; }
+/* Phones zoom in on a focused field whose text is under 16px, so on touch screens no field is. */
+@media (pointer: coarse) {
+  input:not([type='checkbox']):not([type='radio']):not(.code-in), select, textarea { font-size: 16px !important; }
+}
 
 /* The builder's replies, written in Markdown */
 .md { display: flex; flex-direction: column; gap: 8px; line-height: 1.6; overflow-wrap: anywhere; }

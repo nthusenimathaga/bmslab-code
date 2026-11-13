@@ -138,8 +138,8 @@ h2.center + :not(.sub) { margin-top: 40px; }
 .prompt ::placeholder { color: var(--faint); }
 .prompt-back { padding: 0; border: 0; background: none; font-size: 0.875rem; color: var(--text); cursor: pointer; margin-right: auto; }
 .prompt-back + .prompt-note:empty { display: none; }
-.prompt-done { padding: 22px 6px; font-size: 1rem; color: var(--text); }
-.prompt-done b { color: var(--ink); }
+.prompt-done { margin: 6px 0; padding: 16px 18px; border-radius: 12px; background: #ecf8f1; font-size: 1rem; color: #0b7a4f; }
+.prompt-done b { color: inherit; }
 
 /* Liquid glass: a navy-tinted pane with a bright rim, so the icons read on the sky and on white. */
 .glass-strip { position: relative; margin-top: 12px; display: flex; flex-wrap: wrap; gap: 14px 36px; padding: 12px 16px; border-radius: 16px; background: linear-gradient(135deg, rgba(0, 53, 96, 0.62), rgba(0, 40, 74, 0.42)); backdrop-filter: blur(18px) saturate(170%); -webkit-backdrop-filter: blur(18px) saturate(170%); box-shadow: 0 16px 40px -18px rgba(0, 30, 60, 0.6); color: #fff; }
@@ -297,7 +297,7 @@ h2.center + :not(.sub) { margin-top: 40px; }
 .demo-form input::placeholder { color: var(--faint); }
 .demo-note { margin-top: 18px; color: #fff; }
 .demo-note:empty { display: none; }
-.demo-note.good { font-size: 1.25rem; font-weight: 600; }
+.demo-note.good { display: inline-block; padding: 12px 18px; border-radius: 12px; background: #ecf8f1; color: #0b7a4f; font-size: 1.0625rem; font-weight: 600; }
 .demo-note.bad { padding: 8px 14px; border-radius: 10px; background: #fff; color: var(--bad); font-size: 0.875rem; }
 .demo-note a { text-decoration: underline; }
 .demo-privacy { margin-top: 16px; font-size: 0.8125rem; color: rgba(255, 255, 255, 0.9); text-align: center; text-shadow: 0 1px 8px rgba(0, 30, 60, 0.6); }
