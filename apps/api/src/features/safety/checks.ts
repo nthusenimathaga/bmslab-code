@@ -2,7 +2,7 @@ import type { SafetyHit } from '../briefs/safety'
 
 /**
  * The Safety check at publish: look at the words a version puts in front of the public for
- * the two things BMS Lab never hosts. One is a page that passes itself off as a bank or as
+ * the two things BMS never hosts. One is a page that passes itself off as a bank or as
  * SARS. The other is a form that asks for what only a bank should ever ask: a card's number
  * and security code, or a banking password or PIN. Apps take payments through PayFast's own
  * page, so no honest app needs either.

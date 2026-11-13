@@ -12,7 +12,7 @@ const filters = [
   { id: 'errors', label: 'Errors' },
   { id: 'payments', label: 'Payments' },
   { id: 'messages', label: 'Messages' },
-  { id: 'sign-ins', label: 'Sign-ins' },
+  { id: 'sign-ins', label: 'Logins' },
 ]
 
 /** What the app did and what went wrong, in plain words, for the last 30 days. */

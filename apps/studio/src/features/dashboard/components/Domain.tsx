@@ -180,7 +180,7 @@ function Pending({ appId, domain, busy, canEdit, onCheck }: { appId: string; dom
         </span>
       </div>
       <ol className="dns-steps">
-        <li>Sign in where you bought {domain.registrable}.</li>
+        <li>Log in where you bought {domain.registrable}.</li>
         <li>Open its DNS Settings and copy these 3 details across.</li>
         <li>Can take a few hours to update. Come back and press Check again.</li>
       </ol>

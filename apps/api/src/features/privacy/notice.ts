@@ -30,7 +30,7 @@ export function draftNotice(input: { business: string; town: string | null; phon
       uses('marketing') ? 'We send news and offers only to people who agreed to them, and every message says how to stop.' : 'We do not use your details for advertising.',
     ].join('\n'),
 
-    'Who else sees it\nNobody, apart from the companies that run this service for us: BMS Lab, which hosts this app in South Africa, and the companies that carry our messages and payments. We never sell your information.',
+    'Who else sees it\nNobody, apart from the companies that run this service for us: BMS, which hosts this app in South Africa, and the companies that carry our messages and payments. We never sell your information.',
 
     'How long we keep it\nFor as long as you use this service, and after that only for as long as the law requires.',
 

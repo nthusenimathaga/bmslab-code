@@ -152,7 +152,7 @@ export function createDomainService(deps: { db: Db; config: AppsConfig; apps: Ap
       const studio = new URL(config.STUDIO_URL).host
       if (!host) throw refuse(400, 'invalid', 'Enter a web address, such as www.yourbusiness.co.za.')
       if (host === config.APPS_DOMAIN || host.endsWith(`.${config.APPS_DOMAIN}`) || host === studio || host.endsWith(`.${registrable(studio)}`)) {
-        throw refuse(400, 'invalid', 'That address belongs to BMS Lab. Enter a web address of your own.')
+        throw refuse(400, 'invalid', 'That address belongs to BMS. Enter a web address of your own.')
       }
       const added = await db
         .insert(schema.domains)

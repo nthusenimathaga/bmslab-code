@@ -1,11 +1,22 @@
-/* Sign-in and first setup: a form on the left, a navy panel on the right */
-.split { min-height: 100vh; display: flex; flex-wrap: wrap; }
-.split-form { flex: 1 1 520px; min-width: 0; padding: 32px 40px; display: flex; flex-direction: column; }
-.split-form > .middle { flex: 1; display: flex; align-items: center; justify-content: center; padding: 48px 0; }
-.split-form form { width: 100%; max-width: 340px; display: flex; flex-direction: column; gap: 16px; }
-.split-form form.wide { max-width: 400px; }
+/* Login and first setup: logo, form & footer on the left, a navy panel on the right.
+   Below desktop width the panel goes and only the form shows. */
+.split { min-height: 100vh; min-height: 100dvh; display: grid; grid-template-columns: minmax(0, 1fr); }
+.split-form { min-width: 0; padding: 24px 20px; display: flex; flex-direction: column; gap: 24px; }
+.split-logo { align-self: flex-start; display: block; }
+.split-logo img { height: 26px; width: auto; display: block; }
+.split-form > .middle { flex: 1; display: flex; align-items: center; justify-content: center; padding: 16px 0; }
+.split-form form { width: 100%; max-width: 400px; display: flex; flex-direction: column; gap: 16px; }
 .split-form h1 { font-size: 24px; font-weight: 600; letter-spacing: -0.02em; }
-.split-art { flex: 1 1 520px; min-width: 0; min-height: 420px; position: relative; overflow: hidden; background: var(--navy); color: #fff; padding: 48px; display: flex; flex-direction: column; justify-content: flex-end; }
+.split-foot { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--subtle); }
+.split-art { display: none; min-width: 0; position: relative; overflow: hidden; background: var(--navy); color: #fff; padding: 48px; flex-direction: column; justify-content: flex-end; }
+@media (min-width: 640px) {
+  .split-form { padding: 32px 40px; }
+}
+@media (min-width: 1080px) {
+  .split { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .split-art { display: flex; }
+  .split-form { padding: 32px 48px; }
+}
 .split-art .tiles { position: absolute; top: 64px; right: 64px; display: flex; gap: 14px; }
 .split-art .tiles span { width: 88px; height: 88px; border-radius: 22px; background: rgba(255, 255, 255, 0.06); }
 .split-art .tiles span:nth-child(2) { background: var(--orange); }

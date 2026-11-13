@@ -131,7 +131,7 @@ function Details({ review }: { review: Review }) {
               {review.thread.map((m) => (
                 <li key={m.at}>
                   <span>
-                    <b>{m.from === 'owner' ? m.name : 'BMS Lab'}</b> · {when(m.at)}: {m.text}
+                    <b>{m.from === 'owner' ? m.name : 'BMS'}</b> · {when(m.at)}: {m.text}
                   </span>
                 </li>
               ))}

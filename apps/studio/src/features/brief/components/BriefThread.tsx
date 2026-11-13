@@ -26,7 +26,7 @@ export function BriefThread({
           </p>
         ) : (
           <div key={i} className="asked">
-            <img src="/icon.png" alt="BMS Lab" />
+            <img src="/icon.png" alt="BMS" />
             <div className="grow" style={{ minWidth: 0 }}>
               <Markdown text={m.text} />
               {m.hint && <p className="hint">{m.hint}</p>}

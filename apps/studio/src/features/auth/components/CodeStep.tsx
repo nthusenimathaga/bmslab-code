@@ -1,7 +1,7 @@
 import type { FormEvent } from 'react'
 import { Problem } from '../../../components/Problem'
 
-/** The second step of signing in: the 6-digit code that was emailed. */
+/** The second step of logging in: the 6-digit code that was emailed. */
 export function CodeStep(props: {
   sentTo: string
   code: string
@@ -38,7 +38,7 @@ export function CodeStep(props: {
       <Problem>{props.error}</Problem>
       {props.notice && <p className="note note-ok">{props.notice}</p>}
       <button className="b bp b-lg" style={{ marginTop: 4 }} disabled={props.busy || props.code.length !== 6}>
-        Sign in
+        Log in
       </button>
       <p className="small row between" style={{ color: 'var(--subtle)' }}>
         <button type="button" className="link" style={{ fontWeight: 400 }} onClick={props.onOtherEmail}>

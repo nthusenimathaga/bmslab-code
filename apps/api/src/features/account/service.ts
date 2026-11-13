@@ -99,7 +99,7 @@ export async function switchWorkspace(db: Db, viewer: Viewer, workspaceId: strin
 export async function emailLink({ config, mail }: Pick<Context, 'config' | 'mail'>, to: string) {
   await mail.send({
     to,
-    subject: 'Your link to BMS Lab',
+    subject: 'Your link to BMS',
     text: `Open this on a laptop or desktop to build and change your apps:\n\n${config.STUDIO_URL}`,
   })
 }

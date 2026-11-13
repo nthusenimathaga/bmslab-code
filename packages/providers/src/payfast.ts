@@ -4,7 +4,7 @@ import { createHash, timingSafeEqual } from 'node:crypto'
  * PayFast, written from its developer documentation (developers.payfast.co.za).
  *
  * Two things use it. A client app takes payments through the business's own PayFast account,
- * with the keys its owner saved. BMS Lab charges a workspace's saved card through its own
+ * with the keys its owner saved. BMS charges a workspace's saved card through its own
  * account: the first payment sets up a tokenization agreement, and later ones charge that token.
  *
  * A payer is sent to PayFast's page by a form posted from their browser; card details never

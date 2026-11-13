@@ -16,7 +16,7 @@ export type AppStatus =
   | 'paused' // a step needs more credits
   | 'attention' // a step failed its checks twice
   | 'ready' // built; nothing running
-  | 'review' // submitted; someone at BMS Lab is looking
+  | 'review' // submitted; someone at BMS is looking
   | 'live' // published
 
 export const appStatusLabel: Record<AppStatus, string> = {

@@ -40,7 +40,7 @@ export function FailedCard({ m, on }: { m: Of<'failed'>; on: ChatActions }) {
       </div>
       {asked && (
         <p className="sub" role="status">
-          Sent to the BMS Lab team! We’ll reply under Help and by email.
+          Sent to the BMS team! We’ll reply under Help and by email.
         </p>
       )}
       {help.error && <p className="sub">{help.error}</p>}

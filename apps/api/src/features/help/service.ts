@@ -7,7 +7,7 @@ import { refuse, type Member } from '../../core/http'
 import type { Mailer } from '../../core/mail'
 
 /**
- * Help: an owner writes to the BMS Lab team and the team answers. A request and its replies
+ * Help: an owner writes to the BMS team and the team answers. A request and its replies
  * are kept together and shown on the Help page; each reply also goes out by email. A request
  * can carry what it is about (an app, a failed build, a domain), so nobody has to explain twice.
  */
@@ -113,7 +113,7 @@ export function createHelpService(deps: { db: Db; mail: Mailer; studioUrl: strin
      */
     async write(workspaceId: string, from: string, message: { topic: HelpTopic; appId?: string | null; text: string }) {
       const [ticket] = await db.insert(schema.tickets).values({ workspaceId, topic: message.topic, appId: message.appId, status: 'answered' }).returning()
-      await db.insert(schema.ticketMessages).values({ ticketId: ticket!.id, from: 'team', name: `${from} · BMS Lab`, text: message.text })
+      await db.insert(schema.ticketMessages).values({ ticketId: ticket!.id, from: 'team', name: `${from} · BMS`, text: message.text })
       const owners = await db
         .select({ email: schema.users.email })
         .from(schema.memberships)
@@ -121,7 +121,7 @@ export function createHelpService(deps: { db: Db; mail: Mailer; studioUrl: strin
         .where(and(eq(schema.memberships.workspaceId, workspaceId), eq(schema.memberships.role, 'owner')))
       for (const owner of owners) {
         await mail
-          .send({ to: owner.email, subject: 'A message from BMS Lab', text: `${from} from BMS Lab wrote:\n\n${message.text}\n\nReply on your Help page:\n${deps.studioUrl}/help` })
+          .send({ to: owner.email, subject: 'A message from BMS', text: `${from} from BMS wrote:\n\n${message.text}\n\nReply on your Help page:\n${deps.studioUrl}/help` })
           .catch((err: unknown) => log.error(err))
       }
       return ticket!.id
@@ -140,11 +140,11 @@ export function createHelpService(deps: { db: Db; mail: Mailer; studioUrl: strin
     async answer(ticketId: string, name: string, text: string, close = false) {
       const [ticket] = await db.select().from(schema.tickets).where(eq(schema.tickets.id, ticketId)).limit(1)
       if (!ticket) throw new Error(`There is no help request ${ticketId}`)
-      await db.insert(schema.ticketMessages).values({ ticketId, from: 'team', name: `${name} · BMS Lab`, text })
+      await db.insert(schema.ticketMessages).values({ ticketId, from: 'team', name: `${name} · BMS`, text })
       await db.update(schema.tickets).set({ status: close ? 'closed' : 'answered', updatedAt: new Date() }).where(eq(schema.tickets.id, ticketId))
       const [asker] = ticket.userId ? await db.select({ email: schema.users.email }).from(schema.users).where(eq(schema.users.id, ticket.userId)).limit(1) : []
       if (asker) {
-        await mail.send({ to: asker.email, subject: `BMS Lab replied · ${topicLabel(ticket.topic)}`, text: `${name} from BMS Lab wrote:\n\n${text}\n\nReply on your Help page:\n${deps.studioUrl}/help` })
+        await mail.send({ to: asker.email, subject: `BMS replied · ${topicLabel(ticket.topic)}`, text: `${name} from BMS wrote:\n\n${text}\n\nReply on your Help page:\n${deps.studioUrl}/help` })
       }
     },
   }

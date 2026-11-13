@@ -26,7 +26,7 @@ export function DevicesSection({
           disabled={busy || devices.length < 2}
           onClick={() => change(() => api('/me/sessions/sign-out-others', { method: 'POST' }))}
         >
-          Sign out everywhere
+          Log out everywhere
         </button>
       </div>
       <ul className="devices">

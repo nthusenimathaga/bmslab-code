@@ -116,12 +116,12 @@ export type AppsConfig = ReturnType<typeof appsConfig>
 
 const flag = (fallback: 'true' | 'false') => z.enum(['true', 'false']).default(fallback).transform((v) => v === 'true')
 
-/** Settings for what workspaces pay BMS Lab, and for checking an app's own payment keys. */
+/** Settings for what workspaces pay BMS, and for checking an app's own payment keys. */
 export const billingConfig = () =>
   loadEnv({
     // Who charges a saved card: PayFast, or the stand-in that charges nothing.
     BILLING_DRIVER: z.string().default('fake'),
-    // BMS Lab's own PayFast account. On the local cluster these are PayFast's published sandbox keys.
+    // BMS's own PayFast account. On the local cluster these are PayFast's published sandbox keys.
     PAYFAST_MERCHANT_ID: z.string().min(1),
     PAYFAST_MERCHANT_KEY: z.string().min(1),
     PAYFAST_PASSPHRASE: z.string().min(1),

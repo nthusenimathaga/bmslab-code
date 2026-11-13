@@ -18,7 +18,7 @@ import { suspension } from '../safety/service'
 import type { Metrics } from './metrics'
 
 /**
- * The admin console: how one person at BMS Lab runs the platform. It reads the same tables
+ * The admin console: how one person at BMS runs the platform. It reads the same tables
  * the studio does, and everything it changes is written to the audit log.
  */
 
@@ -258,9 +258,9 @@ export function createAdmin(deps: {
       if (invite.email) {
         await mail.send({
           to: invite.email,
-          subject: 'Your invite to BMS Lab',
+          subject: 'Your invite to BMS',
           text: [
-            `You are invited to build ${invite.business ? `${invite.business}’s` : 'your'} apps with BMS Lab.`,
+            `You are invited to build ${invite.business ? `${invite.business}’s` : 'your'} apps with BMS.`,
             `Sign in with this email address and the invite code ${invite.code}:`,
             `${config.STUDIO_URL}/signin?invite=${invite.code}`,
             `The invite works for ${input.days} days.`,
@@ -317,7 +317,7 @@ export function createAdmin(deps: {
 
     async cancelBuild(req: FastifyRequest, id: string) {
       const { run, row } = await findRun(id)
-      if (!(await runs.cancel(run, 'BMS Lab stopped this build. No credits were used and your last working version is safe.'))) {
+      if (!(await runs.cancel(run, 'BMS stopped this build. No credits were used and your last working version is safe.'))) {
         throw refuse(409, 'finished', 'That build has already finished.')
       }
       await audit.team(req, `Cancelled the build of ${row.app} · “${row.title}”`, { workspaceId: row.workspaceId, appId: run.appId })

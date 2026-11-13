@@ -13,7 +13,7 @@ export function PhoneNotice({ me }: { me: Me }) {
 
   return (
     <div className="phone-notice">
-      <img className="logo" src="/logo.png" alt="BMS Lab" />
+      <img className="logo" src="/logo.png" alt="BMS" />
       <div className="body">
         <span className="glyph">
           <Icon name="laptop" size={26} />

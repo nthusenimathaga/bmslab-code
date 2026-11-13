@@ -61,7 +61,7 @@ function SettingsForm(props: { path: string; env: 'test' | 'live'; canEdit: bool
     <>
       {settings.offline && (
         <p className="hold narrow" role="alert" style={{ marginTop: 18 }}>
-          BMS Lab has taken this app offline, so visitors see a page that says it is unavailable. {settings.offline} Write to us from the Help page.
+          BMS has taken this app offline, so visitors see a page that says it is unavailable. {settings.offline} Write to us from the Help page.
         </p>
       )}
       <section className="card narrow" style={{ marginTop: 18, padding: '18px 20px' }}>

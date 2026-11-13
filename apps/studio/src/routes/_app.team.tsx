@@ -39,7 +39,7 @@ function Team() {
             <div>
               <h1>Team</h1>
               <p className="mut" style={{ marginTop: 4 }}>
-                People who help build your apps in BMS Lab.
+                People who help build your apps in BMS.
               </p>
             </div>
             {team.canManage && (

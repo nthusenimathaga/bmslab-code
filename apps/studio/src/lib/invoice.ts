@@ -9,7 +9,7 @@ export function invoicePdf(invoice: Invoice, workspace: string): Blob {
   const [left, right] = [56, PAGE.width - 56]
   const rule = (y: number) => `0.85 G 0.5 w ${left} ${y} m ${right} ${y} l S`
   return pdfPage([
-    text('BMS Lab', 22, left, 770, { bold: true }),
+    text('BMS', 22, left, 770, { bold: true }),
     text('BMS Venture Labs', 10, left, 752, { grey: 0.4 }),
     text('Invoice', 22, right, 770, { right: true }),
     text(`No. ${invoice.number}`, 10, right, 752, { right: true, grey: 0.4 }),

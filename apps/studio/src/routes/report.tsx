@@ -5,11 +5,11 @@ import { Problem } from '../components/Problem'
 import { api } from '../lib/api'
 import { useAction } from '../lib/hooks'
 
-// "Report an App": anyone can tell BMS Lab about an app it hosts. No sign-in.
+// "Report an App": anyone can tell BMS about an app it hosts. No sign-in.
 export const Route = createFileRoute('/report')({
   ssr: false,
   validateSearch: (search): { address?: string } => (typeof search.address === 'string' ? { address: search.address } : {}),
-  head: () => ({ meta: [{ title: 'Report an App · BMS Lab' }] }),
+  head: () => ({ meta: [{ title: 'Report an App · BMS' }] }),
   component: Report,
 })
 
@@ -29,16 +29,16 @@ function Report() {
   return (
     <main className="doc" style={{ maxWidth: 520 }}>
       <header>
-        <a href="/" aria-label="BMS Lab">
-          <img src="/logo.png" alt="BMS Lab" style={{ height: 24, width: 'auto', display: 'block' }} />
+        <a href="/" aria-label="BMS">
+          <img src="/logo.png" alt="BMS" style={{ height: 24, width: 'auto', display: 'block' }} />
         </a>
       </header>
       <h1>Report an App</h1>
       {sent ? (
-        <p role="status">Thank you. A person at BMS Lab will look at your report.</p>
+        <p role="status">Thank you. A person at BMS will look at your report.</p>
       ) : (
         <>
-          <p>BMS Lab hosts apps for small businesses. If one of them is misleading, is sending you messages you did not ask for, or is doing something it should not, tell us here.</p>
+          <p>BMS hosts apps for small businesses. If one of them is misleading, is sending you messages you did not ask for, or is doing something it should not, tell us here.</p>
           <form onSubmit={send}>
             <label className="lab">
               App web address

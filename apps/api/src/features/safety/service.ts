@@ -12,7 +12,7 @@ import { checkVersion } from './checks'
 
 /**
  * Safety: what the automatic checks found and what the public reported, as flags a person at
- * BMS Lab looks at, and the three things that person can do about one: dismiss it, ask the
+ * BMS looks at, and the three things that person can do about one: dismiss it, ask the
  * client for proof, or take the app offline.
  *
  * An open flag holds its app back: no plan is made for it and its next publish is reviewed.
@@ -23,7 +23,7 @@ import { checkVersion } from './checks'
 type FlagRow = typeof schema.safetyFlags.$inferSelect
 
 /**
- * Why a workspace may not build or publish now, or null when it may: BMS Lab suspended it,
+ * Why a workspace may not build or publish now, or null when it may: BMS suspended it,
  * or one of its apps has an open high-severity flag.
  */
 export async function suspension(db: Pick<Db, 'select'>, workspaceId: string): Promise<{ reason: string; byFlag: boolean } | null> {
@@ -32,7 +32,7 @@ export async function suspension(db: Pick<Db, 'select'>, workspaceId: string): P
     .from(schema.workspaces)
     .where(eq(schema.workspaces.id, workspaceId))
     .limit(1)
-  if (workspace?.at) return { reason: workspace.reason ?? 'BMS Lab has frozen this workspace.', byFlag: false }
+  if (workspace?.at) return { reason: workspace.reason ?? 'BMS has frozen this workspace.', byFlag: false }
   const [flag] = await db
     .select({ reason: schema.safetyFlags.reason })
     .from(schema.safetyFlags)
@@ -100,7 +100,7 @@ export function createSafety(deps: { db: Db; apps: AppService; audit: Audit; not
     },
 
     /**
-     * "Report a problem": anyone may tell BMS Lab about an address. It arrives as a flag, on
+     * "Report a problem": anyone may tell BMS about an address. It arrives as a flag, on
      * the app that answers that address when there is one.
      */
     async report(req: FastifyRequest, input: { address: string; what: string; contact?: string }) {
@@ -193,18 +193,18 @@ export function createSafety(deps: { db: Db; apps: AppService; audit: Audit; not
       await audit.team(req, `Took ${app.name} offline · “${reason}”`, refs(flag))
       await notify.tell(app.workspaceId, 'attention', {
         subject: `${app.name} has been taken offline`,
-        text: `BMS Lab has taken ${app.name} offline. Visitors see a page that says it is unavailable, and it sends no messages.\n\nWhy: ${reason}\n\nWrite to us from the Help page and we will sort it out with you.`,
+        text: `BMS has taken ${app.name} offline. Visitors see a page that says it is unavailable, and it sends no messages.\n\nWhy: ${reason}\n\nWrite to us from the Help page and we will sort it out with you.`,
         path: '/help',
       })
     },
 
-    /** Put an app BMS Lab took offline back as it was. */
+    /** Put an app BMS took offline back as it was. */
     async putBack(req: FastifyRequest, appId: string) {
       const [app] = await db.select().from(schema.apps).where(and(eq(schema.apps.id, appId), isNull(schema.apps.deletedAt))).limit(1)
       if (!app?.offlineAt) throw refuse(409, 'not_offline', 'That app is not offline.')
       await apps.setOffline(app.id, null)
       await audit.team(req, `Put ${app.name} back online`, { workspaceId: app.workspaceId, appId: app.id })
-      await notify.tell(app.workspaceId, 'attention', { subject: `${app.name} is back online`, text: `BMS Lab has put ${app.name} back online. It works as it did before.`, path: `/apps/${app.id}` })
+      await notify.tell(app.workspaceId, 'attention', { subject: `${app.name} is back online`, text: `BMS has put ${app.name} back online. It works as it did before.`, path: `/apps/${app.id}` })
     },
 
     /**

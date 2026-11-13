@@ -6,7 +6,7 @@ import { and, asc, desc, eq, gte, ilike, lt, or } from 'drizzle-orm'
 import type { FastifyRequest } from 'fastify'
 
 /**
- * The audit log: every action by the BMS Lab team, by clients and by the system, one plain
+ * The audit log: every action by the BMS team, by clients and by the system, one plain
  * sentence each. Rows are only ever added; the database itself refuses a change or a delete.
  *
  * Each night the day's rows are written to storage as one file that starts with the SHA-256
@@ -66,9 +66,9 @@ export function createAudit(deps: { db: Db; storage?: S3Client; bucket?: string 
   }
 
   return {
-    /** Something one of the BMS Lab team did in the admin console. */
+    /** Something one of the BMS team did in the admin console. */
     team: (req: FastifyRequest, action: string, refs: Refs = {}) =>
-      write({ actor: 'team', who: req.viewer!.user.name ?? req.viewer!.user.email, role: 'BMS Lab team', action, origin: req.ip, userId: req.viewer!.user.id, ...refs }),
+      write({ actor: 'team', who: req.viewer!.user.name ?? req.viewer!.user.email, role: 'BMS team', action, origin: req.ip, userId: req.viewer!.user.id, ...refs }),
 
     /** Something a client did in the studio. */
     client: (req: FastifyRequest, action: string, refs: Refs = {}) =>

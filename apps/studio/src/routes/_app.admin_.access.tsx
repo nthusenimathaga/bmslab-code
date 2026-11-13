@@ -40,14 +40,14 @@ function SecondFactor() {
           {setup ? (
             <>
               <p className="mut" style={{ lineHeight: 1.6 }}>
-                The admin console needs a code from an authenticator app as well as your sign-in. Scan this with the app on your phone, or type the key in by hand.
+                The admin console needs a code from an authenticator app as well as your login. Scan this with the app on your phone, or type the key in by hand.
               </p>
               <Code text={setup.uri} />
               <code data-testid="totp-secret">{setup.secret}</code>
             </>
           ) : (
             <p className="mut" style={{ lineHeight: 1.6 }}>
-              Open your authenticator app and enter the 6-digit code for BMS Lab.
+              Open your authenticator app and enter the 6-digit code for BMS.
             </p>
           )}
           <label className="lab">

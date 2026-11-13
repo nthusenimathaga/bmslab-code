@@ -13,7 +13,7 @@ import { mayReceiveTest, tenantOf, type Tenant } from './tenant'
  * Email and SMS. An app asks; the gateway decides whether the message may go, sends it and
  * records what happened. The rules are the same for every app and none can be switched off
  * from an app's code:
- *   - an app BMS Lab has stopped sends nothing;
+ *   - an app BMS has stopped sends nothing;
  *   - a Test version reaches only the team and its testers;
  *   - nobody who opted out is written to again, and a text to them is never sent;
  *   - marketing needs the app to have declared it, the person's recorded consent, and an hour
@@ -22,7 +22,7 @@ import { mayReceiveTest, tenantOf, type Tenant } from './tenant'
  *     under which the rest wait their turn.
  * Two Safety checks watch the sending itself. An app whose mail bounces or draws complaints too
  * often is stopped, and an app that writes to many different people within an hour is flagged
- * for a person at BMS Lab to look at.
+ * for a person at BMS to look at.
  * What the providers report afterwards (delivered, bounced, complained, a reply of STOP) comes
  * back through the webhooks at the bottom and lands in the same log.
  */
@@ -224,7 +224,7 @@ export function createMessages(deps: { db: Db; config: GatewayConfig; events: Ap
     if (!why) return
     const [stopped] = await db
       .update(schema.apps)
-      .set({ stoppedAt: new Date(), stoppedReason: `${why}, so sending is stopped until BMS Lab has looked. Contact us from the Help page.` })
+      .set({ stoppedAt: new Date(), stoppedReason: `${why}, so sending is stopped until BMS has looked. Contact us from the Help page.` })
       .where(and(eq(schema.apps.id, appId), sql`${schema.apps.stoppedAt} is null`))
       .returning({ appId: schema.apps.id, workspaceId: schema.apps.workspaceId, name: schema.apps.name })
     if (!stopped) return

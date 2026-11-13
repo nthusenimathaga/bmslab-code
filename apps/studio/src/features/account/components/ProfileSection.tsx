@@ -44,7 +44,7 @@ export function ProfileSection({ user }: { user: Me['user'] }) {
             Email
             <input className="in" value={user.email} readOnly aria-describedby="email-help" style={{ background: 'var(--surface-2)' }} />
             <span id="email-help" className="sub" style={{ fontWeight: 400 }}>
-              Your sign-in email.
+              Your login email.
             </span>
           </label>
         </div>

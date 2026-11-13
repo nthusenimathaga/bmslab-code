@@ -4,7 +4,7 @@ import { createFileRoute } from '@tanstack/react-router'
 // What everyone agrees to at first setup: the terms, the acceptable use policy and the
 // operator agreement. Anyone can read them, signed in or not.
 export const Route = createFileRoute('/terms')({
-  head: () => ({ meta: [{ title: 'Terms · BMS Lab' }] }),
+  head: () => ({ meta: [{ title: 'Terms · BMS' }] }),
   component: Terms,
 })
 
@@ -12,23 +12,23 @@ function Terms() {
   return (
     <main className="doc">
       <header>
-        <a href="/" aria-label="BMS Lab">
-          <img src="/logo.png" alt="BMS Lab" style={{ height: 24, width: 'auto', display: 'block' }} />
+        <a href="/" aria-label="BMS">
+          <img src="/logo.png" alt="BMS" style={{ height: 24, width: 'auto', display: 'block' }} />
         </a>
         <span className="sub">Version {TERMS_VERSION}</span>
       </header>
       <h1>Terms</h1>
       <p className="note note-ok draft">Draft terms — under final legal review before public launch.</p>
       <p>
-        These are the rules for using BMS Lab. There are three parts: the terms of service, the acceptable use policy and the operator agreement. By ticking the box at first setup you agree to all three, for
+        These are the rules for using BMS. There are three parts: the terms of service, the acceptable use policy and the operator agreement. By ticking the box at first setup you agree to all three, for
         yourself and for the business you set up.
       </p>
 
       <h2 id="service">Terms of Service (Main Rules)</h2>
-      <h3>What BMS Lab is</h3>
-      <p>BMS Lab builds web apps for your business from what you tell it, hosts them in South Africa, and gives you a dashboard to run them. You own your business’s data. You may export it at any time.</p>
+      <h3>What BMS is</h3>
+      <p>BMS builds web apps for your business from what you tell it, hosts them in South Africa, and gives you a dashboard to run them. You own your business’s data. You may export it at any time.</p>
       <h3>Your account</h3>
-      <p>You sign in with a code sent to your email address. Keep that mailbox safe: whoever can read it can sign in as you. You are responsible for what the people you add to your team do.</p>
+      <p>You log in with a code sent to your email address. Keep that mailbox safe: whoever can read it can log in as you. You are responsible for what the people you add to your team do.</p>
       <h3>Credits and payment</h3>
       <p>
         Your monthly package is charged to the card you saved with PayFast and comes with a monthly allowance of credits, which building uses up. Allowance credits last for their month; credits you top up do not
@@ -36,7 +36,7 @@ function Terms() {
       </p>
       <h3>Publishing apps</h3>
       <p>
-        The first time you publish an app, and when a change adds something that needs a closer look, a person at BMS Lab checks it before it goes online. We may ask for fixes, or decline to put online an app that breaks these terms or the law.
+        The first time you publish an app, and when a change adds something that needs a closer look, a person at BMS checks it before it goes online. We may ask for fixes, or decline to put online an app that breaks these terms or the law.
       </p>
       <h3>When we may stop an app</h3>
       <p>
@@ -44,7 +44,7 @@ function Terms() {
         answer us from the Help page. We do this as rarely as we can.
       </p>
       <h3>Leaving</h3>
-      <p>You may delete an app or stop using BMS Lab at any time. A deleted app goes offline at once and its data is removed for good after 30 days.</p>
+      <p>You may delete an app or stop using BMS at any time. A deleted app goes offline at once and its data is removed for good after 30 days.</p>
       <h3>What we promise, and what we do not</h3>
       <p>
         We work to keep your apps running and your data safe, and we keep backups. We do not promise that the service will never be interrupted. To the extent the law allows, we are not liable for losses your
@@ -66,7 +66,7 @@ function Terms() {
 
       <h2 id="operator">POPIA Operator Agreement (Privacy Rules)</h2>
       <p>
-        Your apps hold personal information about your customers. Under the Protection of Personal Information Act (POPIA) you are the responsible party for that information, and BMS Lab is your operator: we
+        Your apps hold personal information about your customers. Under the Protection of Personal Information Act (POPIA) you are the responsible party for that information, and BMS is your operator: we
         process it only for you.
       </p>
       <ul>

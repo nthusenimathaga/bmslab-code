@@ -37,7 +37,7 @@ export function publishRoutes(app: FastifyInstance, publish: PublishService, aud
     return release
   })
 
-  // The reviewer: someone on the BMS Lab team.
+  // The reviewer: someone on the BMS team.
   app.get('/api/admin/reviews', async (req) => {
     operator(req)
     return publish.reviews()

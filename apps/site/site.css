@@ -82,7 +82,7 @@ h2.center + :not(.sub) { margin-top: 40px; }
 /* On the sky the logo with the white M box; once the bar turns white, the usual one. */
 .logo-on-sky, .nav-sky.solid .logo-on-white { display: block; }
 .logo-on-white, .nav-sky.solid .logo-on-sky { display: none; }
-.nav nav, .nav-signin { display: none; }
+.nav nav { display: none; }
 .nav nav { gap: 30px; margin: 0 auto; }
 .nav nav a, .nav-signin { opacity: 0.75; transition: opacity 0.2s; }
 .nav nav a:hover, .nav-signin:hover { opacity: 1; }
@@ -324,8 +324,12 @@ h2.center + :not(.sub) { margin-top: 40px; }
 
 /* Footer */
 .foot { border-top: 1px solid var(--line); }
-.foot-in { padding-top: 28px; padding-bottom: 40px; display: flex; flex-wrap: wrap; gap: 10px 32px; justify-content: space-between; font-size: 0.8125rem; color: var(--faint); }
+.foot-in { padding-top: 28px; padding-bottom: 40px; display: flex; flex-wrap: wrap; align-items: center; gap: 10px 32px; justify-content: space-between; font-size: 0.8125rem; color: var(--faint); }
 .foot nav { display: flex; flex-wrap: wrap; gap: 8px 24px; }
+.foot-social { display: flex; gap: 6px; margin-left: -8px; }
+.foot-social a { width: 36px; height: 36px; display: grid; place-items: center; border-radius: 10px; transition: color 0.2s, background 0.2s; }
+.foot-social a:hover { background: var(--navy-tint); }
+.foot-social svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 .foot a:hover { color: var(--ink); }
 
 /* Cards ease in once, when reached */
@@ -364,7 +368,7 @@ h2.center + :not(.sub) { margin-top: 40px; }
 }
 
 @media (min-width: 1024px) {
-  .nav nav, .nav-signin { display: flex; }
+  .nav nav { display: flex; }
   .wall { columns: 4; }
 }
 

@@ -38,7 +38,7 @@ export function edgeRoutes(app: FastifyInstance, deps: { db: Db; config: AppsCon
       .leftJoin(schema.appEnvs, and(eq(schema.appEnvs.appId, schema.apps.id), eq(schema.appEnvs.env, 'live')))
       .where(eq(schema.apps.id, route.appId))
       .limit(1)
-    // Taken offline by BMS Lab: a neutral page, whatever the owner has set.
+    // Taken offline by BMS: a neutral page, whatever the owner has set.
     if (found?.app.offlineAt && found.manifest) return html(503, unavailable(host, config.STUDIO_URL))
     // An app that has an address and nothing published looks, to the public, like no app at all.
     if (!found?.app.pausedAt || !found.manifest) return html(404, nothingHere(host, config.STUDIO_URL))

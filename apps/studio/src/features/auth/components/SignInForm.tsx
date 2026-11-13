@@ -5,7 +5,7 @@ import { useAction } from '../../../lib/hooks'
 import { CodeStep } from './CodeStep'
 import { EmailStep } from './EmailStep'
 
-/** Signing in: an email address, then the code sent to it. `invite` is the code a link brought along. */
+/** Logging in: an email address, then the code sent to it. `invite` is the code a link brought along. */
 export function SignInForm({ invite }: { invite?: string }) {
   const router = useRouter()
   const [email, setEmail] = useState('')
@@ -14,6 +14,8 @@ export function SignInForm({ invite }: { invite?: string }) {
   /** Null until a code has been sent to this address. */
   const [sentTo, setSentTo] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
+  /** Asking to join the waiting list instead of logging in. */
+  const [joining, setJoining] = useState(false)
   const action = useAction()
 
   const sendCode = () =>
@@ -36,15 +38,22 @@ export function SignInForm({ invite }: { invite?: string }) {
     if (ok) await router.navigate({ to: '/' })
   }
 
-  const requestAccess = async () => {
+  const requestAccess = async (e: FormEvent) => {
+    e.preventDefault()
     setNotice(null)
-    if (!email.trim()) return action.setError('Type your email address first, then ask to join.')
     const ok = await action.run(() => api('/auth/waitlist', { body: { email } }))
     if (ok) setNotice('You’re on the waiting list! We’ll email you when a spot opens.')
   }
 
+  const switchJoining = (next: boolean) => {
+    setJoining(next)
+    setNotice(null)
+    action.setError(null)
+  }
+
   return sentTo === null ? (
     <EmailStep
+      joining={joining}
       email={email}
       inviteCode={inviteCode}
       busy={action.busy}
@@ -52,8 +61,8 @@ export function SignInForm({ invite }: { invite?: string }) {
       notice={notice}
       onEmail={setEmail}
       onInviteCode={setInviteCode}
-      onSubmit={start}
-      onRequestAccess={requestAccess}
+      onSubmit={joining ? requestAccess : start}
+      onJoining={switchJoining}
     />
   ) : (
     <CodeStep

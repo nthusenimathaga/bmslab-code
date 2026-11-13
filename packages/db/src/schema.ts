@@ -33,7 +33,7 @@ export const users = pgTable('users', {
   name: text('name'),
   /** E.164, such as +27825550142. */
   phone: text('phone'),
-  /** One of the BMS Lab team: may review what owners publish. Set by an operator command. */
+  /** One of the BMS team: may review what owners publish. Set by an operator command. */
   operator: boolean('operator').notNull().default(false),
   /**
    * The team's second factor: the secret their authenticator app holds, encrypted. It counts
@@ -69,7 +69,7 @@ export const workspaces = pgTable('workspaces', {
   plan: text('plan')
     .notNull()
     .references(() => plansCatalog.key),
-  /** Set while BMS Lab has suspended the workspace: nothing is built or published until it is lifted. */
+  /** Set while BMS has suspended the workspace: nothing is built or published until it is lifted. */
   suspendedAt: at('suspended_at'),
   /** Why, in words the owner is shown. */
   suspendedReason: text('suspended_reason'),
@@ -215,7 +215,7 @@ export const platformMessages = pgTable(
 export const ticketTopics = ['build', 'payments', 'domain', 'billing', 'other'] as const
 export type TicketTopic = (typeof ticketTopics)[number]
 
-/** A request for help from a person at BMS Lab. Replies are kept with it and emailed. */
+/** A request for help from a person at BMS. Replies are kept with it and emailed. */
 export const tickets = pgTable(
   'tickets',
   {
@@ -280,13 +280,13 @@ export const apps = pgTable(
     /** Set when the owner deleted the app. It is offline from then on, and purged 30 days later. */
     deletedAt: at('deleted_at'),
     /**
-     * The kill switch. Set when BMS Lab, or the gateway itself after too many bounces or
+     * The kill switch. Set when BMS, or the gateway itself after too many bounces or
      * complaints, stopped what the app sends: no email, no SMS, no payments, no outside calls.
      */
     stoppedAt: at('stopped_at'),
     /** Why, in words the owner is shown. */
     stoppedReason: text('stopped_reason'),
-    /** Set when BMS Lab took the app offline: it is stopped as above, and visitors get a neutral "unavailable" page. */
+    /** Set when BMS took the app offline: it is stopped as above, and visitors get a neutral "unavailable" page. */
     offlineAt: at('offline_at'),
     /** The privacy notice the app shows its users, and when the owner last saved it. Empty until they have. */
     privacyNotice: text('privacy_notice'),
@@ -333,7 +333,7 @@ export const appEnvs = pgTable(
 )
 
 /**
- * review: waiting for someone at BMS Lab. changes: the reviewer asked for changes. rejected, cancelled: over.
+ * review: waiting for someone at BMS. changes: the reviewer asked for changes. rejected, cancelled: over.
  * rolling: being put in Live now. live: it went live. failed: the rollout stopped and Live was left as it was.
  */
 export const releaseStates = ['review', 'changes', 'rejected', 'cancelled', 'rolling', 'live', 'failed'] as const
@@ -395,7 +395,7 @@ export const domains = pgTable(
     record: jsonb('record').$type<DnsRecord>().notNull(),
     verifiedAt: at('verified_at'),
     lastCheckedAt: at('last_checked_at'),
-    /** Bought through BMS Lab: what a year costs, in cents, and when the registration runs out. */
+    /** Bought through BMS: what a year costs, in cents, and when the registration runs out. */
     bought: boolean('bought').notNull().default(false),
     priceCents: integer('price_cents'),
     expiresAt: at('expires_at'),
@@ -948,14 +948,14 @@ export const creditLedger = pgTable(
 )
 
 /**
- * How a workspace pays BMS Lab: the saved card, as PayFast's token for it, and where its
+ * How a workspace pays BMS: the saved card, as PayFast's token for it, and where its
  * monthly plan stands. There is a row once the workspace has paid for something.
  */
 export const billing = pgTable('billing', {
   workspaceId: uuid('workspace_id')
     .primaryKey()
     .references(() => workspaces.id, { onDelete: 'cascade' }),
-  /** PayFast's token for the saved card, encrypted. BMS Lab never sees the card's number. */
+  /** PayFast's token for the saved card, encrypted. BMS never sees the card's number. */
   cardToken: text('card_token'),
   /** When a monthly charge first failed. Building pauses a week later, until a charge goes through. */
   failedAt: at('failed_at'),
@@ -969,7 +969,7 @@ export const billing = pgTable('billing', {
 export const invoiceKinds = ['plan', 'topup', 'domain'] as const
 
 /**
- * Everything a workspace was asked to pay BMS Lab for. It is made before the card is charged
+ * Everything a workspace was asked to pay BMS for. It is made before the card is charged
  * and marked paid only when PayFast says the money moved; what was bought follows from that.
  */
 export const invoices = pgTable(
@@ -1019,7 +1019,7 @@ export type Severity = (typeof severities)[number]
 /**
  * Something a Safety check found, or a member of the public reported. An open flag on an app
  * blocks its plan and sends its next publish to review; an open high-severity flag also stops
- * the whole workspace building and publishing, until a person at BMS Lab has looked.
+ * the whole workspace building and publishing, until a person at BMS has looked.
  */
 export const safetyFlags = pgTable(
   'safety_flags',
@@ -1056,7 +1056,7 @@ export const auditActors = ['team', 'client', 'system'] as const
 export type AuditActor = (typeof auditActors)[number]
 
 /**
- * Every action by the BMS Lab team, by clients and by the system itself. Rows are only ever
+ * Every action by the BMS team, by clients and by the system itself. Rows are only ever
  * added: a trigger in the database refuses a change or a delete, whoever asks.
  */
 export const auditLog = pgTable(
@@ -1067,7 +1067,7 @@ export const auditLog = pgTable(
     actor: text('actor', { enum: auditActors }).notNull(),
     /** The person's name, or "System". Kept as text so the row still reads after the account is gone. */
     who: text('who').notNull(),
-    /** What they were acting as: "BMS Lab team", "Client owner", or the part of the system. */
+    /** What they were acting as: "BMS team", "Client owner", or the part of the system. */
     role: text('role').notNull(),
     /** One plain sentence. */
     action: text('action').notNull(),

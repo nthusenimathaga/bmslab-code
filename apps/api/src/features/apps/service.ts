@@ -344,7 +344,7 @@ export function createAppService(db: Db, config: AppsConfig) {
     })
   }
 
-  /** An environment's pod. Live has none while the owner has the app paused or BMS Lab has it offline. */
+  /** An environment's pod. Live has none while the owner has the app paused or BMS has it offline. */
   const workload = (app: Runnable, env: Env, version: number, restart?: string) => ({
     appId: app.id,
     slug: app.slug,

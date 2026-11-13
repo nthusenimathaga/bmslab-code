@@ -1,4 +1,5 @@
 import { createFileRoute, redirect, useRouter } from '@tanstack/react-router'
+import { AuthShell } from '../features/auth/components/AuthShell'
 import { SetupArt } from '../features/onboarding/components/SetupArt'
 import { SetupForm } from '../features/onboarding/components/SetupForm'
 import { api, loadMe } from '../lib/api'
@@ -25,21 +26,18 @@ function Welcome() {
   }
 
   return (
-    <div className="split">
-      <section className="split-form">
-        <img src="/logo.png" alt="BMS Lab" style={{ height: 26, width: 'auto', alignSelf: 'flex-start' }} />
-        <div className="middle" style={{ padding: '40px 0' }}>
-          <SetupForm me={me} />
-        </div>
-        <p className="sub">
-          Signed in as {me.user.email} ·{' '}
+    <AuthShell
+      art={<SetupArt />}
+      foot={
+        <span>
+          Logged in as {me.user.email} ·{' '}
           <button type="button" className="link" style={{ fontWeight: 400, textDecoration: 'underline' }} onClick={signOut}>
             Not you?
           </button>
-        </p>
-      </section>
-
-      <SetupArt />
-    </div>
+        </span>
+      }
+    >
+      <SetupForm me={me} />
+    </AuthShell>
   )
 }

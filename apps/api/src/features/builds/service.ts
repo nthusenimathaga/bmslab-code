@@ -635,7 +635,7 @@ export function createRunService(deps: {
 
     /**
      * Stop a run that is not finished, whatever it is doing: its sandbox is removed, nothing is
-     * charged, and the chat says why. For the BMS Lab team, from the admin console.
+     * charged, and the chat says why. For the BMS team, from the admin console.
      */
     async cancel(run: Run, why: string): Promise<boolean> {
       if (run.status === 'running') {

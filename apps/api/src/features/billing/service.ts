@@ -11,7 +11,7 @@ import type { Notifier } from '../../core/notify'
 import { balance, nextReset, period } from '../credits/service'
 
 /**
- * What a workspace pays BMS Lab: the monthly plan, credit top-ups and domains.
+ * What a workspace pays BMS: the monthly plan, credit top-ups and domains.
  *
  * Everything paid for starts as an invoice. A workspace with a saved card is charged at once,
  * through PayFast's token for that card; one without is sent to PayFast's own page, and that
@@ -182,7 +182,7 @@ export function createBilling(deps: { db: Db; config: BillingConfig & { STUDIO_U
             notifyUrl: `${config.STUDIO_URL}/api/hooks/payfast`,
             reference: invoice.id,
             amountCents: invoice.amountCents,
-            itemName: `BMS Lab: ${invoice.description}`,
+            itemName: `BMS: ${invoice.description}`,
             tokenize: true,
           },
           config.PAYFAST_SANDBOX,
@@ -190,7 +190,7 @@ export function createBilling(deps: { db: Db; config: BillingConfig & { STUDIO_U
       )
     },
 
-    /** PayFast's notification about one of BMS Lab's own invoices. Gives why it was refused, or null. */
+    /** PayFast's notification about one of BMS's own invoices. Gives why it was refused, or null. */
     async notification(rawBody: string, ip: string): Promise<string | null> {
       const told = payfastNotification(rawBody, keys)
       if (!told) return 'its signature is not PayFast’s'

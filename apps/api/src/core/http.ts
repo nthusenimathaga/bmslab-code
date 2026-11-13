@@ -144,7 +144,7 @@ export function member(req: FastifyRequest, atLeast: schema.Role = 'viewer'): Me
   return viewer as Member
 }
 
-/** The signed-in person as one of the BMS Lab team. To anyone else the admin routes do not exist. */
+/** The signed-in person as one of the BMS team. To anyone else the admin routes do not exist. */
 export function teamMember(req: FastifyRequest): Viewer {
   const viewer = signedIn(req)
   if (!viewer.user.operator) throw refuse(404, 'not_found', 'There is nothing here.')

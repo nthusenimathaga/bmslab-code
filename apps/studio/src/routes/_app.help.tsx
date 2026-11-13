@@ -52,7 +52,7 @@ function Help() {
             <div>
               <h1>Talk to a person</h1>
               <p className="mut" style={{ marginTop: 4 }}>
-                A member of the BMS Lab team replies here and by email.
+                A member of the BMS team replies here and by email.
               </p>
             </div>
             {help.requests.length > 0 && newRequest}
@@ -164,7 +164,7 @@ function NewRequest(props: { apps: HelpData['apps']; topic?: HelpTopic; app?: st
         {appId && (
           <label className="check">
             <input type="checkbox" checked={access} onChange={(e) => setAccess(e.target.checked)} />
-            Let BMS Lab staff open my Test app to help (for 7 days; we never open your Online data)
+            Let BMS staff open my Test app to help (for 7 days; we never open your Online data)
           </label>
         )}
         <Problem>{action.error}</Problem>

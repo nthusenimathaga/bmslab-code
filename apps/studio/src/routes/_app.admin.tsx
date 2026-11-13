@@ -3,7 +3,7 @@ import { Link, Outlet, createFileRoute, redirect, useRouter } from '@tanstack/re
 import { api } from '../lib/api'
 
 /**
- * The admin console: how the BMS Lab team runs the platform. It opens only for someone on the
+ * The admin console: how the BMS team runs the platform. It opens only for someone on the
  * team whose browser has given a code from their authenticator app.
  */
 export const Route = createFileRoute('/_app/admin')({
@@ -38,7 +38,7 @@ function Console() {
     <div className="adm">
       <nav aria-label="Admin">
         <div className="brand">
-          <b>BMS Lab</b>Admin
+          <b>BMS</b>Admin
         </div>
         <div>
           {pages.map((page) => (

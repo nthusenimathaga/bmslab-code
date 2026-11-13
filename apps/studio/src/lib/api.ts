@@ -21,7 +21,7 @@ export async function api<T>(path: string, { method, body, file }: Options = {})
     headers: file ? { 'content-type': file.type } : body !== undefined ? { 'content-type': 'application/json' } : undefined,
     body: file ?? (body !== undefined ? JSON.stringify(body) : undefined),
   }).catch(() => {
-    throw new ApiError(0, 'offline', 'Cannot reach BMS Lab. Check your internet connection.')
+    throw new ApiError(0, 'offline', 'Cannot reach BMS. Check your internet connection.')
   })
   const data = (await res.json().catch(() => null)) as { code?: string; message?: string } | null
   if (!res.ok) throw new ApiError(res.status, data?.code ?? 'error', data?.message ?? 'Something went wrong. Please try again.')
@@ -32,13 +32,13 @@ export type Role = 'owner' | 'editor' | 'viewer'
 
 export type Me = {
   user: { id: string; email: string; name: string | null; phone: string | null }
-  /** One of the BMS Lab team, who review what owners publish. */
+  /** One of the BMS team, who review what owners publish. */
   operator: boolean
   workspace: { id: string; name: string; businessType: string | null; town: string | null; phone: string | null } | null
   role: Role | null
   workspaces: { id: string; name: string; role: Role }[]
   credits: number | null
-  /** Why BMS Lab has building and publishing on hold for this workspace, or null. */
+  /** Why BMS has building and publishing on hold for this workspace, or null. */
   suspended: string | null
   needs: { business: boolean; terms: boolean }
   /** The app they described on the website, until their first app exists. */

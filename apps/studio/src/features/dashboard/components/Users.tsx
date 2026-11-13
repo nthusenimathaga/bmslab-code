@@ -35,7 +35,7 @@ export function Users({ appId, env, canChange }: SectionProps) {
           </button>
         )}
       </Head>
-      <p className="lead">Users who sign in to your app (not your BMS Lab team members).</p>
+      <p className="lead">Users who log in to your app (not your BMS team members).</p>
       {inviting && data && (
         <InviteUser
           path={`${path}?env=${env}`}
@@ -111,7 +111,7 @@ export function Users({ appId, env, canChange }: SectionProps) {
               </tbody>
             </table>
           </div>
-          <p className="sub foot">{data.users.length ? `Showing ${data.users.length} of ${data.total}` : 'Nobody has signed in yet.'}</p>
+          <p className="sub foot">{data.users.length ? `Showing ${data.users.length} of ${data.total}` : 'Nobody has logged in yet.'}</p>
         </>
       ) : (
         <Waiting refusal={refusal} />

@@ -46,7 +46,7 @@ export function Connections({ appId, env, canEdit, go }: SectionProps) {
           {data.builtIn.length > 0 && (
             <>
               <h2 className="h2" style={{ marginTop: 22 }}>
-                Included by BMS Lab
+                Included by BMS
               </h2>
               <div className="tiles">
                 {data.builtIn.map((c) => (

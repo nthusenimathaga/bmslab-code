@@ -37,7 +37,7 @@ export function Payments({ appId, env }: SectionProps) {
     <>
       <Head title="Payments" env={env} />
       {data.used ? (
-        <p className="lead">Money goes straight to your own PayFast account. BMS Lab never holds your funds.</p>
+        <p className="lead">Money goes straight to your own PayFast account. BMS never holds your funds.</p>
       ) : (
         <Empty icon="payments" title="No payments yet" text={data.built ? 'Ask the builder in chat to add payments.' : 'App not ready yet.'} />
       )}

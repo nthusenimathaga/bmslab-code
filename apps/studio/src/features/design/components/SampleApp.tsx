@@ -71,7 +71,7 @@ export function SampleDashboard({ sample, phone }: { sample: Sample; phone: bool
 
 export function SampleCustomerPage({ sample }: { sample: Sample }) {
   return (
-    <PublicShell brand={sample.brand} width="narrow" actions={<Button size="sm">Sign in</Button>}>
+    <PublicShell brand={sample.brand} width="narrow" actions={<Button size="sm">Log in</Button>}>
       <div className="dz-public">
         <h1 className="k-h1">{sample.customer.title}</h1>
         <p className="k-text k-text--muted">{sample.customer.text}</p>

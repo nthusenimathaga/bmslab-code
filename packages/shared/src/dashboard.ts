@@ -99,7 +99,7 @@ export type Messages = {
   today: { sms: number; email: number }
   /** How many of each the plan allows in a day. */
   limit: { sms: number; email: number }
-  /** Why the app may send nothing, when BMS Lab has stopped it. */
+  /** Why the app may send nothing, when BMS has stopped it. */
   stopped: string | null
   log: MessageEntry[]
   /** Who may receive Test messages, beside the team. */
@@ -184,7 +184,7 @@ export type Settings = {
   privacy: { notice: string; saved: boolean }
   /** Requests under POPIA, newest first. Only an owner decides them. */
   requests: DataRequest[]
-  /** BMS Lab has taken the app offline, and why. */
+  /** BMS has taken the app offline, and why. */
   offline: string | null
 }
 

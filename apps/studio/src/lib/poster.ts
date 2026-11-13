@@ -26,6 +26,6 @@ export function posterPdf(poster: { name: string; address: string; code: boolean
     }),
   )
   line(poster.address, 22, 215)
-  line('Hosted by BMS Lab', 10, 60, 0.5)
+  line('Hosted by BMS', 10, 60, 0.5)
   return pdfPage(draw)
 }

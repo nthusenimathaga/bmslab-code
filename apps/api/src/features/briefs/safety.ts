@@ -2,7 +2,7 @@ import type { Brief, BriefMessage } from '@bms/shared/brief'
 
 /**
  * The safety pre-check: before a plan is made, look for activities that need a licence in
- * South Africa or that BMS Lab does not host. A hit blocks the plan and raises a Safety flag
+ * South Africa or that BMS does not host. A hit blocks the plan and raises a Safety flag
  * for a person to look at; they can dismiss it once the owner has shown their licence.
  *
  * These rules are deliberately few and plain. They catch the obvious cases without a model,

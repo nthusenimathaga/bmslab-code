@@ -22,7 +22,7 @@ export type Preflight = {
   address: string
   /** True when nothing has been published before: Live data starts empty, and the owner says they know. */
   first: boolean
-  /** True when someone at BMS Lab looks before it goes live. */
+  /** True when someone at BMS looks before it goes live. */
   review: boolean
   checks: Check[]
   canPublish: boolean

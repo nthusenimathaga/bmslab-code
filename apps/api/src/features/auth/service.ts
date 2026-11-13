@@ -60,7 +60,7 @@ export async function describeViewer(db: Db, viewer: Viewer) {
   ])
   return {
     user: { id: user.id, email: user.email, name: user.name, phone: user.phone },
-    // One of the BMS Lab team: the studio shows them the review queue.
+    // One of the BMS team: the studio shows them the review queue.
     operator: user.operator,
     workspace: workspace && {
       id: workspace.id,
@@ -72,7 +72,7 @@ export async function describeViewer(db: Db, viewer: Viewer) {
     role,
     workspaces,
     credits: workspace ? await balance(db, workspace.id) : null,
-    // Why nothing can be built or published in this workspace now, when BMS Lab has it on hold.
+    // Why nothing can be built or published in this workspace now, when BMS has it on hold.
     suspended: workspace ? ((await suspension(db, workspace.id))?.reason ?? null) : null,
     // First setup: an owner describes the business once, and everyone accepts the current terms.
     needs: { business: role === 'owner' && !workspace?.town, terms: !terms },
@@ -95,7 +95,7 @@ export async function startSignIn(db: Db, mail: Mailer, email: string, inviteCod
   const [user] = await db.select({ id: schema.users.id }).from(schema.users).where(eq(schema.users.email, email)).limit(1)
   const invite = inviteCode ? await usableInvite(db, inviteCode, email) : null
   if (!user && !invite) {
-    throw refuse(403, 'invite_needed', 'BMS Lab is invite only. Enter your invite code to sign in for the first time.')
+    throw refuse(403, 'invite_needed', 'BMS is invite only. Enter your invite code to log in for the first time.')
   }
 
   const [recent] = await db
@@ -121,8 +121,8 @@ export async function startSignIn(db: Db, mail: Mailer, email: string, inviteCod
 
   await mail.send({
     to: email,
-    subject: `${code} is your BMS Lab sign-in code`,
-    text: `Your BMS Lab sign-in code is ${code}.\n\nIt works for ${CODE_MINUTES} minutes. If you did not ask for it, you can ignore this email.`,
+    subject: `${code} is your BMS login code`,
+    text: `Your BMS login code is ${code}.\n\nIt works for ${CODE_MINUTES} minutes. If you did not ask for it, you can ignore this email.`,
   })
 }
 

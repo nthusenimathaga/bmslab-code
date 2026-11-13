@@ -350,7 +350,7 @@ export function createDashboard(deps: {
         emailFrom: `${at.app.slug}@${config.MAIL_DOMAIN}`,
         today: { sms: today.find((t) => t.channel === 'sms')?.n ?? 0, email: today.find((t) => t.channel === 'email')?.n ?? 0 },
         limit: { sms: plan?.dailySms ?? 0, email: plan?.dailyEmails ?? 0 },
-        stopped: at.app.stoppedAt ? (at.app.stoppedReason ?? 'BMS Lab has stopped this app from sending.') : null,
+        stopped: at.app.stoppedAt ? (at.app.stoppedReason ?? 'BMS has stopped this app from sending.') : null,
         log: log.map((m) => ({
           id: m.id,
           channel: m.channel,
@@ -479,7 +479,7 @@ export function createDashboard(deps: {
         purgeDays: PURGE_DAYS,
         privacy: await deps.privacy.notice(app, viewer.workspace),
         requests: await deps.privacy.requests(app.id),
-        offline: app.offlineAt ? (app.stoppedReason ?? 'BMS Lab has taken this app offline.') : null,
+        offline: app.offlineAt ? (app.stoppedReason ?? 'BMS has taken this app offline.') : null,
       }
     },
 

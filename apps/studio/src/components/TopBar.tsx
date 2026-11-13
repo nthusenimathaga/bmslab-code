@@ -18,8 +18,8 @@ const pages = [
 export function TopBar({ me, current }: TopBarProps) {
   return (
     <header className="top">
-      <Link to="/" aria-label="BMS Lab">
-        <img className="logo" src="/logo.png" alt="BMS Lab" />
+      <Link to="/" aria-label="BMS">
+        <img className="logo" src="/logo.png" alt="BMS" />
       </Link>
       <span className="bar" aria-hidden="true" />
       <WorkspaceName me={me} />

@@ -14,9 +14,9 @@ export function createTeamService({ db, config, mail }: Context) {
   const sendInvite = (viewer: Member, invite: { code: string; email: string | null; role: schema.Role | null }) =>
     mail.send({
       to: invite.email!,
-      subject: `Join ${viewer.workspace.name} on BMS Lab`,
+      subject: `Join ${viewer.workspace.name} on BMS`,
       text: [
-        `${viewer.user.name ?? viewer.user.email} invited you to work on ${viewer.workspace.name}'s apps in BMS Lab as ${invite.role === 'owner' ? 'an' : 'a'} ${invite.role}.`,
+        `${viewer.user.name ?? viewer.user.email} invited you to work on ${viewer.workspace.name}'s apps in BMS as ${invite.role === 'owner' ? 'an' : 'a'} ${invite.role}.`,
         `Sign in with this email address and the invite code ${invite.code}:`,
         `${config.STUDIO_URL}/signin?invite=${invite.code}`,
         `The invite works for ${INVITE_DAYS} days.`,

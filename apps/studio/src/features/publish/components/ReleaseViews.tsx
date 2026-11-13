@@ -19,7 +19,7 @@ const Back = ({ appId, primary }: { appId: string; primary?: boolean }) => (
   </Link>
 )
 
-/** Submitted and waiting for someone at BMS Lab: where it is on the way to Live. */
+/** Submitted and waiting for someone at BMS: where it is on the way to Live. */
 export function InReview({ appId, release, reload }: Props) {
   const action = useAction()
   const gates = release.checks.find((c) => c.id === 'gates')
@@ -75,7 +75,7 @@ function Thread({ release }: { release: Release }) {
     <ul className="rel-thread" data-testid="review-thread">
       {release.thread.map((m) => (
         <li key={m.at}>
-          <b>{m.from === 'owner' ? m.name : `${m.name} · BMS Lab`}</b>
+          <b>{m.from === 'owner' ? m.name : `${m.name} · BMS`}</b>
           <small>{when(m.at)}</small>
           <p>{m.text}</p>
         </li>
@@ -96,7 +96,7 @@ export function ReviewerSaid({ appId, release, reload }: Props) {
   const fix = () =>
     action.run(async () => {
       const chat = await api<{ id: string }>(`/apps/${appId}/chats`, { method: 'POST' })
-      const ask = [`The BMS Lab team asked for these fixes before this app can go online:`, release.note ?? '', ...release.items.map((i) => `- ${i}`)].filter(Boolean).join('\n')
+      const ask = [`The BMS team asked for these fixes before this app can go online:`, release.note ?? '', ...release.items.map((i) => `- ${i}`)].filter(Boolean).join('\n')
       await api(`/apps/${appId}/chats/${chat.id}/messages`, { body: { text: ask, mode: 'build' } })
       await router.navigate({ to: '/apps/$appId', params: { appId }, search: { chat: chat.id } })
     })
@@ -121,7 +121,7 @@ export function ReviewerSaid({ appId, release, reload }: Props) {
         <header>
           <span className="who">BL</span>
           <span>
-            <b>{release.reviewer ?? 'BMS Lab team'}</b>
+            <b>{release.reviewer ?? 'BMS team'}</b>
             <small>{release.decidedAt && when(release.decidedAt)}</small>
           </span>
         </header>

@@ -31,10 +31,10 @@ export function SetupForm({ me }: { me: Me }) {
   }
 
   return (
-    <form className="wide" onSubmit={submit}>
+    <form onSubmit={submit}>
       <div style={{ marginBottom: 6 }}>
         {business && <p className="small" style={{ color: 'var(--subtle)' }}>Step 1 of 2</p>}
-        <h1 style={{ marginTop: 4 }}>{business ? 'About your business' : `Welcome to ${me.workspace?.name ?? 'BMS Lab'}`}</h1>
+        <h1 style={{ marginTop: 4 }}>{business ? 'About your business' : `Welcome to ${me.workspace?.name ?? 'BMS'}`}</h1>
         <p className="mut" style={{ marginTop: 6 }}>
           {business ? 'Shown on receipts, your privacy notice, and your web address.' : 'Before you start:'}
         </p>
@@ -47,7 +47,7 @@ export function SetupForm({ me }: { me: Me }) {
         <span>
           I agree to the{' '}
           <a href="/terms#service" target="_blank" rel="noreferrer">
-            BMS Lab Rules
+            BMS Rules
           </a>{' '}
           and{' '}
           <a href="/terms#operator" target="_blank" rel="noreferrer">

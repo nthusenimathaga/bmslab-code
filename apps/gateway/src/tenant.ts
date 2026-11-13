@@ -18,7 +18,7 @@ export type Tenant = {
   tokenHash: string
   /** What the version this environment runs declared. Null before its first version. */
   manifest: Manifest | null
-  /** Why the app may send nothing, when BMS Lab or the gateway has stopped it. */
+  /** Why the app may send nothing, when BMS or the gateway has stopped it. */
   stopped: string | null
   /** How many texts and emails the app's plan lets it send in a day. */
   daily: { sms: number; email: number }
@@ -61,7 +61,7 @@ async function loadTenant(db: Db, where: SQL | undefined): Promise<Tenant | null
     workspaceId: row.workspaceId,
     tokenHash: row.tokenHash,
     manifest: manifest.ok ? manifest.manifest : null,
-    stopped: row.stoppedAt ? (row.stoppedReason ?? 'BMS Lab has stopped this app from sending.') : null,
+    stopped: row.stoppedAt ? (row.stoppedReason ?? 'BMS has stopped this app from sending.') : null,
     // An app an operator made has no workspace, and so the smallest plan's limits.
     daily: { sms: row.dailySms ?? 100, email: row.dailyEmails ?? 200 },
   }

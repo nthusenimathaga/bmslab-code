@@ -19,7 +19,7 @@ import type { ShareService } from '../share/service'
 /**
  * Publishing: the checklist, the release, its review and its rollout.
  *
- * Pressing Publish makes a release of the Test version as it is then. When a person at BMS Lab
+ * Pressing Publish makes a release of the Test version as it is then. When a person at BMS
  * has to look first, the release waits in review and the owner keeps building in Test; when
  * nobody does, or once it is approved, the rollout puts that version in Live. A release that
  * cannot go live says why in plain words and leaves Live as it was.
@@ -62,7 +62,7 @@ export function createPublishService(deps: { db: Db; config: AppsConfig; apps: A
   const tell = (app: App, subject: string, text: string) =>
     notify.tell(app.workspaceId, 'review', { subject: `${app.name}: ${subject}`, text, path: `/apps/${app.id}/release` })
 
-  /** Why a person at BMS Lab has to look before this version goes live. Empty when nobody does. */
+  /** Why a person at BMS has to look before this version goes live. Empty when nobody does. */
   async function reviewReasons(app: App, manifest: Manifest | null, live: { manifest: Manifest | null } | null): Promise<string[]> {
     const adds = (capability: string) => manifest?.capabilities.some((c) => c === capability) && !live?.manifest?.capabilities.some((c) => c === capability)
     const [lastLive] = await db
@@ -103,7 +103,7 @@ export function createPublishService(deps: { db: Db; config: AppsConfig; apps: A
       checks.push({ id: 'open', text: open.status === 'review' ? `Version ${open.version} is being checked` : `Version ${open.version} is going online now`, state: 'block' })
     }
     if (live?.version === test.version) checks.push({ id: 'same', text: `Version ${test.version} is already online`, state: 'block' })
-    if (app.offlineAt) checks.push({ id: 'offline', text: `BMS Lab has taken this app offline. ${app.stoppedReason ?? ''}`.trim(), state: 'block' })
+    if (app.offlineAt) checks.push({ id: 'offline', text: `BMS has taken this app offline. ${app.stoppedReason ?? ''}`.trim(), state: 'block' })
     const held = app.workspaceId ? await suspension(db, app.workspaceId) : null
     if (held) checks.push({ id: 'held', text: `Publishing is on hold until our team checks it. ${held.reason}`, state: 'block' })
 
@@ -192,7 +192,7 @@ export function createPublishService(deps: { db: Db; config: AppsConfig; apps: A
   const reviewerName = async (userId: string | null) => {
     if (!userId) return null
     const [user] = await db.select({ name: schema.users.name }).from(schema.users).where(eq(schema.users.id, userId)).limit(1)
-    return `${user?.name?.split(' ')[0] ?? 'Someone'} · BMS Lab team`
+    return `${user?.name?.split(' ')[0] ?? 'Someone'} · BMS team`
   }
 
   async function releaseView(app: App, row: ReleaseRow, canEdit: boolean): Promise<Release> {

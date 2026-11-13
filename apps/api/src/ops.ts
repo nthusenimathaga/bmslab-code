@@ -35,7 +35,7 @@ const usage = `Usage:
   app:deploy <name>            reads the bundle (.tgz) from standard input
   app:release <name> [--version <n>]   put a version in Live without a review: the Test version unless one is named
   app:rollback <name>                  put Live back on the version it ran before
-  operator:add <email>                 make someone one of the BMS Lab team, who run the admin console
+  operator:add <email>                 make someone one of the BMS team, who run the admin console
   operator:remove <email>
   operator:reset <email>               forget someone's second factor, so that they set it up again at /admin
   audit:export [--date <YYYY-MM-DD>]   write the audit log's export for every day that has ended, now or as if on a date

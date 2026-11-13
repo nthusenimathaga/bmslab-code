@@ -21,7 +21,7 @@ export function createMailer(db: Db, config: Pick<ServerConfig, 'PLATFORM_EMAIL_
 
   return {
     send: (message: { to: string; subject: string; text: string; attachments?: { filename: string; content: string }[] }) =>
-      record(email.send({ from: config.PLATFORM_MAIL_FROM, fromName: 'BMS Lab', ...message }), {
+      record(email.send({ from: config.PLATFORM_MAIL_FROM, fromName: 'BMS', ...message }), {
         channel: 'email',
         recipient: message.to,
         subject: message.subject,
@@ -31,7 +31,7 @@ export function createMailer(db: Db, config: Pick<ServerConfig, 'PLATFORM_EMAIL_
 
     /** A short notice by SMS. Networks here show a number, not a name, so it says who it is from. */
     text: (message: { to: string; text: string }) =>
-      record(sms.send({ to: message.to, text: `BMS Lab: ${message.text}` }), { channel: 'sms', recipient: message.to, body: `BMS Lab: ${message.text}`, driver: sms.name }),
+      record(sms.send({ to: message.to, text: `BMS: ${message.text}` }), { channel: 'sms', recipient: message.to, body: `BMS: ${message.text}`, driver: sms.name }),
   }
 }
 

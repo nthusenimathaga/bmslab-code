@@ -64,7 +64,7 @@ export function createWorkspace(appDir: string, options: { registryUrl?: string;
       await mkdir(appDir, { recursive: true })
       if (!(await exists(join(appDir, '.git')))) {
         await git('init', '--quiet', '--initial-branch', 'main')
-        await git('config', 'user.name', 'BMS Lab builder')
+        await git('config', 'user.name', 'BMS builder')
         await git('config', 'user.email', 'builder@bmslab.co.za')
       }
       if (bundle) {

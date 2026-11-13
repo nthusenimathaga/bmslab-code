@@ -11,7 +11,7 @@ import type { Admin } from './service'
 
 /**
  * What the admin console calls. Every route but the three that open the console needs one of
- * the BMS Lab team whose browser has given its second factor; to anyone else they do not exist.
+ * the BMS team whose browser has given its second factor; to anyone else they do not exist.
  */
 export function adminRoutes(app: FastifyInstance, { db }: Context, deps: { access: AdminAccessService; admin: Admin; safety: Safety; audit: Audit }) {
   const { access, admin, safety, audit } = deps

@@ -30,7 +30,7 @@ export function InviteDialog(props: { dialog: RefObject<HTMLDialogElement | null
     <dialog className="pop invite" ref={props.dialog} aria-labelledby="invite-title" onClose={() => action.setError(null)}>
       <h2 id="invite-title">Invite team member</h2>
       <p className="mut" style={{ marginTop: 4 }}>
-        We’ll email them an invite code. They join when they sign in with it.
+        We’ll email them an invite code. They join when they log in with it.
       </p>
       <form onSubmit={send}>
         <label className="lab">
