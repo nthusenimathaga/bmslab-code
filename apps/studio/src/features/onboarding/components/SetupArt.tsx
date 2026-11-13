@@ -3,7 +3,7 @@ import { PhotoStage } from '../../auth/components/PhotoStage'
 /** The navy panel beside first setup: an owner at work, and the two steps ahead. */
 export const SetupArt = () => (
   <section className="split-art">
-    <PhotoStage src="/auth/setup.jpg" alt="A baker holding a bag of fresh bread rolls" icon="calendar" note="R114 deposit paid" done="Your app is ready to try" />
+    <PhotoStage src="/auth/setup.jpg" alt="A smiling business owner holding a tablet" icon="calendar" note="R114 deposit paid" done="Your app is ready to try" />
     <ol className="setup-steps">
       <li>
         <span className="n">01</span>
