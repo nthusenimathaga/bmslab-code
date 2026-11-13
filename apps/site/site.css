@@ -79,6 +79,9 @@ h2.center + :not(.sub) { margin-top: 40px; }
 .nav-in > a:first-child { margin-right: auto; }
 .nav .pill, .nav .btn { height: 38px; padding: 0 16px; }
 .logo { height: 24px; width: auto; display: block; }
+/* On the sky the logo with the white M box; once the bar turns white, the usual one. */
+.logo-on-sky, .nav-sky.solid .logo-on-white { display: block; }
+.logo-on-white, .nav-sky.solid .logo-on-sky { display: none; }
 .nav nav, .nav-signin { display: none; }
 .nav nav { gap: 30px; margin: 0 auto; }
 .nav nav a, .nav-signin { opacity: 0.75; transition: opacity 0.2s; }
@@ -221,9 +224,9 @@ h2.center + :not(.sub) { margin-top: 40px; }
 .gallery + p { margin-top: 44px; }
 
 /* How it works */
-.steps { display: grid; gap: 16px; }
-.step { min-height: 200px; justify-content: flex-end; background: linear-gradient(160deg, var(--navy-tint), #fff 70%); }
-.num { position: absolute; top: -18px; right: 14px; font-size: 9rem; font-weight: 700; line-height: 1; letter-spacing: -0.06em; background: linear-gradient(180deg, var(--navy) 10%, rgba(0, 53, 96, 0.08) 85%); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.steps { display: grid; gap: 56px; padding-top: 36px; }
+.step { overflow: visible; min-height: 200px; justify-content: flex-end; background: linear-gradient(160deg, var(--navy-tint), #fff 70%); }
+.num { position: absolute; top: -46px; right: 14px; font-size: 9rem; font-weight: 700; line-height: 1; letter-spacing: -0.06em; background: linear-gradient(180deg, var(--navy) 10%, rgba(0, 53, 96, 0.08) 85%); -webkit-background-clip: text; background-clip: text; color: transparent; }
 .step-tag { font-size: 0.75rem; color: var(--faint); }
 .step h3 { font-size: 1.125rem; }
 .step > :not(.num) { position: relative; max-width: 17em; }
@@ -354,7 +357,7 @@ h2.center + :not(.sub) { margin-top: 40px; }
   .feat-bottom { grid-column: 1 / -1; grid-template-columns: 0.8fr 1.6fr; }
   .feat-bottom .art { aspect-ratio: 16 / 9; }
   .gallery { grid-template-columns: repeat(4, 1fr); }
-  .steps { grid-template-columns: repeat(3, 1fr); }
+  .steps { grid-template-columns: repeat(3, 1fr); gap: 20px; }
   .prices { grid-template-columns: repeat(3, 1fr); }
   .wall { columns: 3; }
   .faq { grid-template-columns: 300px 1fr; gap: 40px; align-items: start; }
