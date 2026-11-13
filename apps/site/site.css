@@ -226,7 +226,7 @@ h2.center + :not(.sub) { margin-top: 40px; }
 /* How it works */
 .steps { display: grid; gap: 56px; padding-top: 36px; }
 .step { overflow: visible; min-height: 200px; justify-content: flex-end; background: linear-gradient(160deg, var(--navy-tint), #fff 70%); }
-.num { position: absolute; top: -46px; right: 14px; font-size: 9rem; font-weight: 700; line-height: 1; letter-spacing: -0.06em; background: linear-gradient(180deg, var(--navy) 10%, rgba(0, 53, 96, 0.08) 85%); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.num { position: absolute; top: -34px; right: 6px; padding: 0 0.1em 0 0.05em; font-size: 9rem; font-weight: 700; line-height: 1; letter-spacing: -0.06em; background: linear-gradient(180deg, var(--navy) 10%, rgba(0, 53, 96, 0.08) 85%); -webkit-background-clip: text; background-clip: text; color: transparent; }
 .step-tag { font-size: 0.75rem; color: var(--faint); }
 .step h3 { font-size: 1.125rem; }
 .step > :not(.num) { position: relative; max-width: 17em; }
