@@ -3,208 +3,357 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>BMS · Build your app, powered by AI</title>
-  <meta name="description" content="Tell us what your business needs. We plan it with you, build it &amp; run it in South Africa.">
-  <meta name="theme-color" content="#f5f3ee">
+  <title>BMS · Turn your paperwork into a working app</title>
+  <meta name="description" content="Describe how your business runs. BMS builds the app your whole team uses, for R499 a month. Built &amp; hosted in South Africa.">
+  <meta name="theme-color" content="#0b3a63">
   <link rel="canonical" href="https://bmslab.co.za/">
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://bmslab.co.za/">
-  <meta property="og:title" content="BMS · Build your app, powered by AI">
-  <meta property="og:description" content="Tell us what your business needs. We plan it with you, build it &amp; run it in South Africa.">
+  <meta property="og:title" content="BMS · Turn your paperwork into a working app">
+  <meta property="og:description" content="Describe how your business runs. BMS builds the app your whole team uses, for R499 a month. Built &amp; hosted in South Africa.">
   <meta property="og:image" content="https://bmslab.co.za/assets/share.png">
   <meta name="twitter:card" content="summary_large_image">
   <link rel="icon" href="/assets/favicon.ico">
   <link rel="apple-touch-icon" href="/assets/icon.png">
   <link rel="preload" href="/assets/inter.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="preload" href="/assets/instrument-serif-italic.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/assets/sky/sky.jpg" as="image">
   <link rel="stylesheet" href="/site.css">
   <script>document.documentElement.classList.add('js')</script>
 </head>
-<body>
+<body class="home">
 
-<header class="nav">
+<header class="nav nav-sky" data-nav>
   <div class="wrap nav-in">
     <a href="#top" aria-label="BMS"><img class="logo" src="/assets/bms.png" alt="BMS" width="874" height="280"></a>
     <nav aria-label="Sections">
       <a href="#how">How it works</a>
-      <a href="#get">What you get</a>
-      <a href="#who">Who it is for</a>
+      <a href="#templates">Templates</a>
       <a href="#pricing">Pricing</a>
+      <a href="#faq">FAQ</a>
     </nav>
     <a class="nav-signin" href="https://build.bmslab.co.za/signin">Sign in</a>
-    <a class="btn" href="#invite">Book a free demo</a>
+    <a class="pill pill-white" href="#demo">Book a free demo</a>
   </div>
 </header>
 
 <main id="top">
 
-<section class="hero">
-  <div class="hero-pattern" aria-hidden="true"></div>
+<!-- Hero: the sky, the headline and the box where you describe your app. -->
+<section class="sky hero">
+  <div class="wrap hero-in">
+    <p class="glass-tag"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/></svg>Business apps, built in South Africa</p>
+    <h1>Turn your paperwork<br> into a working app.</h1>
+    <p class="hero-sub">Describe how your business runs. We build the app your whole team uses, for R499 a month.</p>
+
+    <div class="switch" role="group" aria-label="Who the app is for">
+      <button type="button" aria-pressed="true" data-for="team">For my team</button>
+      <span class="switch-knob" aria-hidden="true" data-switch><i></i></span>
+      <button type="button" aria-pressed="false" data-for="customers">For my customers</button>
+    </div>
+
+    <div class="prompt-wrap" id="start">
+      <!-- One form: what the app is for, then where to send the invite. It reaches our team by email. -->
+      <form class="prompt" data-prompt novalidate>
+        <div data-step="idea">
+          <div class="prompt-field">
+            <svg class="prompt-spark" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/><path d="M19 15l.7 2 2 .7-2 .7-.7 2-.7-2-2-.7 2-.7z"/></svg>
+            <label class="sr" for="idea">Describe your app</label>
+            <textarea id="idea" name="idea" rows="3" maxlength="2000"></textarea>
+            <p class="prompt-example" aria-hidden="true" data-example></p>
+          </div>
+          <div class="prompt-row">
+            <input class="sr" type="file" name="file" tabindex="-1" aria-hidden="true" accept="image/jpeg,image/png,image/gif,image/webp,application/pdf" data-file>
+            <button class="round round-line" type="button" aria-label="Attach a photo or PDF" title="Attach a photo of a paper form" data-attach><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
+            <span class="chip" data-file-tag hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/></svg><span data-file-name></span><button type="button" aria-label="Remove the file" data-file-remove>×</button></span>
+            <span class="prompt-note" data-prompt-note></span>
+            <button class="round round-plain" type="button" aria-label="Speak instead of typing" title="Speak instead of typing" aria-pressed="false" data-mic hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10v4M8 7v10M12 4v16M16 8v8M20 11v2"/></svg></button>
+            <button class="round round-send" type="submit" aria-label="Build my app"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg></button>
+          </div>
+        </div>
+        <div data-step="email" hidden>
+          <label class="prompt-ask" for="prompt-email">Where do we send your invite?</label>
+          <input id="prompt-email" name="email" type="email" inputmode="email" autocomplete="email" placeholder="you@yourbusiness.co.za">
+          <div class="prompt-row">
+            <button class="prompt-back" type="button" data-prompt-back>Back</button>
+            <span class="prompt-note" data-prompt-note></span>
+            <button class="pill pill-orange" type="submit">Send request</button>
+          </div>
+        </div>
+        <div class="prompt-done" data-step="done" hidden>
+          <p><b>Request sent.</b> We will email you to book a call and build it with you.</p>
+        </div>
+      </form>
+
+      <div class="glass-strip">
+        <div>
+          <p>Start from</p>
+          <ul data-ideas>
+            <li><button type="button" title="Job cards" data-idea="A job card app where my technicians get jobs on their phones, capture parts, photos and the customer's signature, then the invoice goes out when the job is done."><svg viewBox="0 0 24 24"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 8h6M9 12h6M9 16h3"/></svg></button></li>
+            <li><button type="button" title="Deliveries" data-idea="A delivery app where my drivers do a morning vehicle check, then capture a signature and photo at every stop."><svg viewBox="0 0 24 24"><path d="M3 7h11v9H3zM14 10h4l3 3v3h-7z"/><circle cx="7" cy="17.5" r="1.8"/><circle cx="17" cy="17.5" r="1.8"/></svg></button></li>
+            <li><button type="button" title="Security patrols" data-idea="A patrol app where my guards check in at each site and log incidents, with a read-only view for my clients."><svg viewBox="0 0 24 24"><path d="M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6z"/></svg></button></li>
+            <li><button type="button" title="Bookings" data-idea="A booking app where my customers pick a time and pay a deposit."><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg></button></li>
+            <li><button type="button" title="Stock & orders" data-idea="A stock app where my reps take orders and I see what is running low."><svg viewBox="0 0 24 24"><path d="M21 8l-9-5-9 5 9 5zM3 8v8l9 5 9-5V8M12 13v8"/></svg></button></li>
+            <li><button type="button" title="Client portal" data-idea="A client portal where my customers request quotes, approve work, pay online and download their invoices."><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg></button></li>
+          </ul>
+        </div>
+        <div>
+          <p>Works on</p>
+          <ul aria-label="Phones, tablets &amp; computers">
+            <li><span title="Phones"><svg viewBox="0 0 24 24"><rect x="7" y="2" width="10" height="20" rx="2"/><path d="M11 18h2"/></svg></span></li>
+            <li><span title="Tablets"><svg viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M11 18h2"/></svg></span></li>
+            <li><span title="Computers"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="1.5"/><path d="M2 20h20"/></svg></span></li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="trusted">
+    <p>Works with the tools you already use</p>
+    <div class="logos"><ul data-logos></ul></div>
+  </div>
+</section>
+
+<!-- Three quick reasons, laid out as a small bento. -->
+<section class="sec wrap">
+  <h2 class="center">Fast, simple &amp; built for small business</h2>
+  <div class="quick">
+    <div class="quick-left">
+      <article class="card card-stat rv">
+        <p class="stat">R0</p>
+        <h3>Per-user fees</h3>
+        <p>Add every driver, technician and clerk at no extra cost.</p>
+      </article>
+      <article class="card card-navy rv">
+        <span class="icon-box" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6z"/><path d="m9 12 2 2 4-4"/></svg></span>
+        <h3>Engineer checked</h3>
+        <p>Every app passes our safety checks and a review before it goes online.</p>
+      </article>
+    </div>
+    <article class="card card-photo rv">
+      <p class="stat stat-white">48h</p>
+      <div>
+        <h3>Online in 48 hours</h3>
+        <p>Tell us how you work today. We build it, check it and publish it to your own web address.</p>
+        <a class="pill pill-orange pill-sm" href="#demo" data-topic="Done for you setup">Book a free demo <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7M8 7h9v9"/></svg></a>
+      </div>
+    </article>
+    <article class="card card-pale rv">
+      <svg class="arcs" viewBox="0 0 200 400" aria-hidden="true"><path d="M-40 400C40 260 40 120 -40 0"/><path d="M240 400C160 260 160 120 240 0"/></svg>
+      <span class="icon-orange" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="8" cy="15" r="4"/><path d="m10.8 12.2 9.2-9.2M17 6l3 3M14 9l2 2"/></svg></span>
+      <p class="big-word">Yours</p>
+      <p>The code and your customers’ data belong to you. Export it all whenever you like.</p>
+    </article>
+  </div>
+</section>
+
+<!-- What makes BMS different: white cards on the sky. -->
+<section class="sky sky-band" id="different">
   <div class="wrap">
-    <h1>Build your app, <em>powered by AI.</em></h1>
-    <p class="lede">Tell us what your business needs. We plan it with you, build it &amp; run it in South Africa.</p>
-
-    <!-- The same box as the builder's. Build asks for an email address, then sends both to us. -->
-    <form class="prompt" data-prompt novalidate>
-      <div data-step="idea">
-        <label class="sr" for="idea">Describe your app</label>
-        <textarea id="idea" name="idea" rows="3" maxlength="2000" placeholder="Describe the app your business needs"></textarea>
-        <div class="prompt-row">
-          <input class="sr" type="file" name="file" tabindex="-1" aria-hidden="true" accept="image/jpeg,image/png,image/gif,image/webp,application/pdf" data-file>
-          <button class="prompt-icon" type="button" aria-label="Attach a file" title="Attach a photo or PDF" data-attach><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m16 6-8.414 8.586a2 2 0 0 0 2.829 2.829l8.414-8.586a4 4 0 1 0-5.657-5.657l-8.379 8.551a6 6 0 1 0 8.485 8.485l8.379-8.551"/></svg></button>
-          <button class="prompt-icon" type="button" aria-label="Speak instead of typing" title="Speak instead of typing" aria-pressed="false" data-mic hidden><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19v3"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><rect x="9" y="2" width="6" height="13" rx="3"/></svg></button>
-          <span class="fine prompt-file" data-file-tag hidden><span data-file-name></span> <button type="button" data-file-remove>Remove</button></span>
-          <span class="fine prompt-note" data-prompt-note></span>
-          <button class="btn" type="submit">Build</button>
+    <h2 class="center">What makes BMS different?</h2>
+    <p class="center sub">From a rough idea to an app your team uses, without writing a line of code.</p>
+    <div class="features">
+      <article class="card feat-tall rv">
+        <h3>Built around how you work</h3>
+        <p>Not a template. Every screen, field and step matches the way your business already runs.</p>
+        <a class="pill pill-navy pill-sm" href="#start" data-focus-start>Start building <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7M8 7h9v9"/></svg></a>
+        <figure class="phone shot"><img src="/assets/shots/phone-app.jpg" alt="A BMS app on a phone" loading="lazy" onerror="this.parentNode.classList.add('empty')"></figure>
+      </article>
+      <article class="card feat-wide rv">
+        <div>
+          <h3>No code. No setup.</h3>
+          <p>Describe it in plain words, or send a photo of your paper book. We handle the database, sign-in and hosting.</p>
         </div>
-      </div>
-      <div data-step="email" hidden>
-        <label class="prompt-ask" for="prompt-email">Where do we send your invite?</label>
-        <input id="prompt-email" name="email" type="email" inputmode="email" autocomplete="email" placeholder="you@yourbusiness.co.za">
-        <div class="prompt-row">
-          <button class="prompt-back" type="button" data-prompt-back>Back</button>
-          <span class="fine prompt-note" data-prompt-note></span>
-          <button class="btn" type="submit">Send request</button>
+        <figure class="framed shot"><img src="/assets/shots/job-list.jpg" alt="A job list in a BMS app" loading="lazy" onerror="this.parentNode.classList.add('empty')"></figure>
+      </article>
+      <article class="card rv">
+        <h3>Publish in one click</h3>
+        <p>Your app goes online at your own .co.za address.</p>
+        <div class="publish-art" aria-hidden="true">
+          <span class="url"><svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>app.yourbusiness.co.za</span>
+          <span class="pill pill-orange pill-sm">Publish <svg viewBox="0 0 24 24"><path d="M12 19V5M5 12l7-7 7 7"/></svg></span>
         </div>
-      </div>
-      <div class="prompt-done" data-step="done" hidden>
-        <h3>Request sent.</h3>
-        <p>We will email you to book a call &amp; build it with you.</p>
-      </div>
-    </form>
-    <ul class="quick" data-quick aria-label="Ideas to start from">
-      <li><button type="button" data-idea="An online booking app where my customers pick a time &amp; pay a deposit">Online bookings</button></li>
-      <li><button type="button" data-idea="A pickup app for my delivery company where clients book &amp; track drivers">Delivery pickups &amp; tracking</button></li>
-      <li><button type="button" data-idea="A patrol app where my guards check in at each site &amp; log incidents">Security guard logs</button></li>
-      <li><button type="button" data-idea="A job card app where my field team quotes, does the job &amp; gets sign-off">Job cards &amp; quotes</button></li>
-      <li><button type="button" data-idea="A stock app where my reps take orders &amp; I see what is running low">Stock &amp; orders</button></li>
-    </ul>
-  </div>
-  <img class="hero-photo" src="/assets/hero-hands.jpg" alt="A robot hand reaching up to touch a human hand" width="1600" height="1194">
-</section>
-
-<section class="tools" aria-label="Tools your app can connect with">
-  <p class="wrap fine">Connect with:</p>
-  <div class="marquee"><ul data-marquee></ul></div>
-</section>
-
-<section class="sec wrap" id="how">
-  <p class="label"><span>01</span>How it works</p>
-  <div class="body">
-    <h2 class="rv">Start with your <em>biggest constraint.</em></h2>
-  </div>
-</section>
-<!-- Four cards that pin & stack as the page scrolls. On a phone they are a plain list. -->
-<ol class="wrap stack">
-  <li style="--i: 0">
-    <div class="stack-text"><em>1</em><h3>Tell us</h3><p>About your admin bottleneck or the technology advantage you need.</p></div>
-    <figure class="ph" style="--ratio: 16 / 10"><figcaption>Screenshot: the brief chat · 2880 × 1800</figcaption></figure>
-  </li>
-  <li style="--i: 1">
-    <div class="stack-text"><em>2</em><h3>Pick a look</h3><p>Choose a style, colour &amp; font. See your app in that look before it is built.</p></div>
-    <figure class="shot"><img src="/assets/builder.png" alt="The BMS design step: a style, colour &amp; font picked on the left, with a sample app in that look on the right" width="2880" height="1800" loading="lazy"></figure>
-  </li>
-  <li style="--i: 2">
-    <div class="stack-text"><em>3</em><h3>We build</h3><p>We build a custom application around this, at a fraction of the cost &amp; time.</p></div>
-    <figure class="ph" style="--ratio: 16 / 10"><figcaption>Screenshot: Build Steps running · 2880 × 1800</figcaption></figure>
-  </li>
-  <li style="--i: 3">
-    <div class="stack-text"><em>4</em><h3>You run</h3><p>We review the app with you before it goes online. Then you can build the next.</p></div>
-    <figure class="ph" style="--ratio: 16 / 10"><figcaption>Screenshot: the app online, on a phone &amp; a laptop · 2880 × 1800</figcaption></figure>
-  </li>
-</ol>
-
-<section class="sec wrap" id="get">
-  <p class="label"><span>02</span>What you get</p>
-  <div class="body">
-    <h2 class="rv">You run the business. <em>We run the software.</em></h2>
-  </div>
-</section>
-<ul class="wrap bento">
-  <li class="tile tile-wide rv">
-    <h3>Custom</h3>
-    <p>An app built from scratch for your business. Not a template.</p>
-    <figure class="ph" style="--ratio: 16 / 9"><figcaption>Screenshot: a finished delivery pickup app · 2400 × 1350</figcaption></figure>
-  </li>
-  <li class="tile tile-ink rv" id="pricing">
-    <h3>Affordable</h3>
-    <p class="figure">R499 <em>a month</em></p>
-    <p>Build with AI, publish to your domain, send messages, take payments &amp; more.</p>
-  </li>
-  <li class="tile rv">
-    <h3>Ownership</h3>
-    <p>The code &amp; data are all yours to keep.</p>
-  </li>
-  <li class="tile rv">
-    <h3>Connections</h3>
-    <p>Connects to the services you already use.</p>
-    <ul class="logos" aria-label="PayFast, Yoco, Paystack, WhatsApp, Xero, Sage, The Courier Guy, BulkSMS &amp; more">
-      <li><img src="/assets/tools/payfast.svg" alt="" loading="lazy"></li>
-      <li><img src="/assets/tools/yoco.png" alt="" loading="lazy"></li>
-      <li><img src="/assets/tools/paystack.svg" alt="" loading="lazy"></li>
-      <li><img src="/assets/tools/whatsapp.svg" alt="" loading="lazy"></li>
-      <li><img src="/assets/tools/xero.svg" alt="" loading="lazy"></li>
-      <li><img src="/assets/tools/sage.svg" alt="" loading="lazy"></li>
-      <li><img src="/assets/tools/bulksms.svg" alt="" loading="lazy"></li>
-      <li><img src="/assets/tools/google-maps.svg" alt="" loading="lazy"></li>
-    </ul>
-  </li>
-  <li class="tile rv">
-    <h3>Support</h3>
-    <p>Real people to help you build.</p>
-  </li>
-  <li class="tile rv">
-    <h3>Local</h3>
-    <p>Run on servers in South Africa, billed in rand.</p>
-  </li>
-</ul>
-
-<section class="sec wrap" id="who">
-  <p class="label"><span>03</span>Who it is for</p>
-  <div class="body">
-    <h2 class="rv">Any business buried in <em>admin chaos.</em></h2>
-    <ul class="sectors rv" data-sectors>
-      <li><button type="button">Logistics &amp; fleet</button></li><li><button type="button">Security</button></li><li><button type="button">Construction</button></li><li><button type="button">Property &amp; rentals</button></li>
-      <li><button type="button">Legal &amp; accounting</button></li><li><button type="button">Medical practices</button></li><li><button type="button">Manufacturing</button></li><li><button type="button">Wholesale &amp; retail</button></li>
-      <li><button type="button">Field services</button></li><li><button type="button">Agriculture</button></li><li><button type="button">Schools &amp; training</button></li><li><button type="button">Hospitality &amp; events</button></li>
-      <li><button type="button">Recruitment</button></li><li><button type="button">Cleaning &amp; facilities</button></li><li><button type="button">Insurance &amp; brokers</button></li><li><button type="button">NPOs &amp; churches</button></li>
-      <li><button type="button">Freelancers &amp; studios</button></li><li><button type="button">Innovative founders</button></li>
-    </ul>
-    <p class="lede rv">Not on the list? <a class="link" href="#invite">Let’s talk.</a></p>
-  </div>
-</section>
-
-<section class="dark" id="why">
-  <div class="sec wrap">
-    <p class="label"><span>04</span>Why it costs less</p>
-    <div class="body">
-      <h2 class="rv">AI does the building. <em>Experience</em> does the checks.</h2>
-      <p class="lede rv">BMS builds your app using our proprietary AI, trained on our decades of software development experience. This ensures your app works reliably &amp; securely, &amp; is pleasant to use for you, your team &amp; your customers.</p>
+      </article>
+      <article class="card rv">
+        <h3>Use it on any phone</h3>
+        <p>No app store. Your team adds it to their home screen in two taps.</p>
+        <div class="phones-art">
+          <p class="store-tags"><span>Android</span><span>iPhone</span><span>Any browser</span></p>
+          <figure class="mini-phone shot"><img src="/assets/shots/phone-app.jpg" alt="" loading="lazy" onerror="this.parentNode.classList.add('empty')"></figure>
+          <figure class="mini-phone shot"><img src="/assets/shots/phone-app.jpg" alt="" loading="lazy" onerror="this.parentNode.classList.add('empty')"></figure>
+        </div>
+      </article>
+      <article class="card feat-wide feat-bottom rv">
+        <div>
+          <h3>Hosted in South Africa, fully managed</h3>
+          <p>Sign-in, database, backups and security are run for you on South African servers, and you are billed in rand.</p>
+        </div>
+        <figure class="framed shot"><img src="/assets/shots/dashboard.jpg" alt="The BMS dashboard for an app" loading="lazy" onerror="this.parentNode.classList.add('empty')"></figure>
+      </article>
     </div>
   </div>
 </section>
 
-<section class="sec wrap" id="questions">
-  <p class="label"><span>05</span>Questions</p>
-  <div class="body faq rv">
-    <details><summary>Is it a template?</summary><p>No. BMS builds your application from scratch using AI, based on your brief. You can make changes yourself using AI, &amp; BMS makes sure your changes are safe, reliable &amp; don’t break your app.</p></details>
-    <details><summary>Do I need to be technical?</summary><p>No. If you can explain your business to a new employee, you can brief us. We also provide the infrastructure your application needs to keep running, &amp; we manage it on your behalf, so there is nothing for you to worry about.</p></details>
-    <details><summary>Who owns the data?</summary><p>You do. The source code &amp; the data are all yours. We also take no cut of your payments: everything goes into your own payment gateway account.</p></details>
-    <details><summary>What can it not do yet?</summary><p>App Store &amp; Play Store apps. Everything we build runs in the browser, on a phone or a computer.</p></details>
+<!-- Templates -->
+<section class="sec wrap" id="templates">
+  <h2 class="center">Built for real businesses,<br> not developers</h2>
+  <p class="center sub">Start from an app other businesses use, then change anything to fit yours.</p>
+  <ul class="gallery" data-ideas>
+    <li class="rv"><button type="button" data-idea="A job card app where my technicians get jobs on their phones, capture parts, photos and the customer's signature, then the invoice goes out when the job is done."><figure class="shot"><img src="/assets/shots/t-job-cards.jpg" alt="" loading="lazy" onerror="this.parentNode.classList.add('empty')"></figure><b>Job cards</b><span>Field teams, callouts &amp; sign-off</span></button></li>
+    <li class="rv"><button type="button" data-idea="A delivery app where my drivers do a morning vehicle check with odometer photos, then capture a signature and photo at every stop."><figure class="shot"><img src="/assets/shots/t-deliveries.jpg" alt="" loading="lazy" onerror="this.parentNode.classList.add('empty')"></figure><b>Deliveries &amp; PODs</b><span>Drivers, routes &amp; vehicle checks</span></button></li>
+    <li class="rv"><button type="button" data-idea="A patrol app where my guards check in at each site and log incidents, with a read-only view for my clients."><figure class="shot"><img src="/assets/shots/t-patrols.jpg" alt="" loading="lazy" onerror="this.parentNode.classList.add('empty')"></figure><b>Security patrols</b><span>Check-ins, incidents &amp; client view</span></button></li>
+    <li class="rv"><button type="button" data-idea="A workshop tracker that moves each job from quote to fabrication, quality check and collection, and messages the customer a payment link when it is ready."><figure class="shot"><img src="/assets/shots/t-workshop.jpg" alt="" loading="lazy" onerror="this.parentNode.classList.add('empty')"></figure><b>Workshop tracker</b><span>Quote to collection</span></button></li>
+    <li class="rv"><button type="button" data-idea="A client portal where my customers request quotes, approve work, pay online and download their invoices."><figure class="shot"><img src="/assets/shots/t-portal.jpg" alt="" loading="lazy" onerror="this.parentNode.classList.add('empty')"></figure><b>Client portal</b><span>Quotes, approvals &amp; invoices</span></button></li>
+    <li class="rv"><button type="button" data-idea="A booking app where my customers pick a time and pay a deposit."><figure class="shot"><img src="/assets/shots/t-bookings.jpg" alt="" loading="lazy" onerror="this.parentNode.classList.add('empty')"></figure><b>Bookings &amp; deposits</b><span>Salons, clinics &amp; guesthouses</span></button></li>
+    <li class="rv"><button type="button" data-idea="A stock app where my reps take orders and I see what is running low."><figure class="shot"><img src="/assets/shots/t-stock.jpg" alt="" loading="lazy" onerror="this.parentNode.classList.add('empty')"></figure><b>Stock &amp; orders</b><span>Reps, orders &amp; low-stock alerts</span></button></li>
+    <li class="rv"><button type="button" data-idea="A cleaning checklist app where my teams tick off each site, add photos and my clients see what was done."><figure class="shot"><img src="/assets/shots/t-cleaning.jpg" alt="" loading="lazy" onerror="this.parentNode.classList.add('empty')"></figure><b>Cleaning checklists</b><span>Sites, photos &amp; client reports</span></button></li>
+  </ul>
+  <p class="center"><a class="pill pill-navy" href="#demo">Book a free demo <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7M8 7h9v9"/></svg></a></p>
+</section>
+
+<!-- How it works -->
+<section class="sec wrap" id="how">
+  <h2 class="center">How it works</h2>
+  <p class="center sub">Three steps from your paper book to an app online.</p>
+  <ol class="steps">
+    <li class="card step rv"><span class="num" aria-hidden="true">1</span><p class="step-tag">Step · 01</p><h3>Describe</h3><p>Type it, say it, or send a photo of how you work now.</p></li>
+    <li class="card step rv"><span class="num" aria-hidden="true">2</span><p class="step-tag">Step · 02</p><h3>We build &amp; check</h3><p>We build your app, and our engineers check every screen before you see it.</p></li>
+    <li class="card step rv"><span class="num" aria-hidden="true">3</span><p class="step-tag">Step · 03</p><h3>Publish</h3><p>Try it with your team, then publish it to your .co.za address.</p></li>
+  </ol>
+</section>
+
+<!-- Pricing -->
+<section class="sec wrap" id="pricing">
+  <h2 class="center">Simple pricing in rand.<br> No per-user fees.</h2>
+  <p class="center sub">Every plan includes unlimited staff, your own web address and 0% BMS fee on payments.</p>
+  <div class="prices">
+    <article class="card price rv">
+      <p class="price-name">Self-serve</p>
+      <p class="price-figure">R499<span>/month</span></p>
+      <p class="price-for">Build it yourself, with our help.</p>
+      <a class="pill pill-line" href="#start" data-focus-start>Start your free trial <span aria-hidden="true">→</span></a>
+      <p class="price-note"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>14-day free trial</p>
+      <ul class="ticks">
+        <li>Unlimited staff logins</li>
+        <li>Your own .co.za address</li>
+        <li>Payments with 0% BMS fee</li>
+        <li>Help from our team in South Africa</li>
+      </ul>
+    </article>
+    <article class="card price price-pick rv">
+      <div class="price-top">
+        <p class="price-name">Done for you</p>
+        <p class="price-figure">R2,999<span>once-off</span></p>
+        <p class="price-for">Plus R499 a month. We build it with you.</p>
+        <a class="pill pill-orange" href="#demo" data-topic="Done for you setup">Book a free demo <span aria-hidden="true">→</span></a>
+      </div>
+      <p class="price-note"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></svg>Online in 48 hours</p>
+      <ul class="ticks">
+        <li>Everything in Self-serve</li>
+        <li>We build it from your paper forms</li>
+        <li>Our engineers check it with you</li>
+        <li>Published to your .co.za address</li>
+      </ul>
+    </article>
+    <article class="card price rv">
+      <p class="price-name">Partners</p>
+      <p class="price-figure">Free</p>
+      <p class="price-for">For accountants, bookkeepers &amp; IT partners.</p>
+      <a class="pill pill-line" href="#demo" data-topic="Partner account">Open a partner account <span aria-hidden="true">→</span></a>
+      <p class="price-note"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c1-3.5 3.5-5.5 6.5-5.5s5.5 2 6.5 5.5M16 5a3.5 3.5 0 0 1 0 7M18 14.8c1.8.7 3 2.5 3.5 5.2"/></svg>No cost to join</p>
+      <ul class="ticks">
+        <li>All your clients in one place</li>
+        <li>Build &amp; change apps for clients</li>
+        <li>Each client’s data kept apart</li>
+        <li>Priority help from our team</li>
+      </ul>
+    </article>
   </div>
 </section>
 
-<section class="sec wrap invite" id="invite">
-  <p class="label"><span>06</span>Free demo</p>
-  <div class="body">
-    <h2 class="rv">Chat to us about your <em>business goals.</em></h2>
-    <form class="invite-form" data-invite novalidate>
+<!-- Industries: the wall of cards on the sky. Each one starts the box with that kind of business. -->
+<section class="sky sky-band sky-short" id="industries">
+  <div class="wrap">
+    <h2 class="center">Made for the way<br> South Africa works</h2>
+    <p class="center sub">Pick your industry to start with an app built for it.</p>
+    <ul class="wall" data-ideas>
+      <li><button type="button" data-idea="An app for my plumbing and electrical business: job cards, quotes and customer sign-off."><b>Plumbers &amp; electricians</b><span>Job cards, quotes &amp; customer sign-off, with the invoice sent when the job is done.</span><i>Start with this →</i></button></li>
+      <li><button type="button" data-idea="An app for my security company: guard patrols, site check-ins and incident reports."><b>Security &amp; guarding</b><span>Patrol check-ins at every point, incident reports with photos &amp; a read-only view for each client.</span><i>Start with this →</i></button></li>
+      <li><button type="button" data-idea="An app for my logistics business: deliveries, proof of delivery and vehicle checks."><b>Logistics &amp; fleet</b><span>PODs, routes &amp; morning vehicle checks.</span><i>Start with this →</i></button></li>
+      <li><button type="button" data-idea="An app for my auto workshop: job tracking from booking to collection, with customer updates."><b>Auto workshops</b><span>Bookings, job progress &amp; a WhatsApp message when the car is ready.</span><i>Start with this →</i></button></li>
+      <li><button type="button" data-idea="An app for my construction company: site diaries, snag lists and daily labour."><b>Construction</b><span>Site diaries, snag lists, daily labour &amp; photos from every site, in one place.</span><i>Start with this →</i></button></li>
+      <li><button type="button" data-idea="An app for my cleaning company: site checklists with photos and reports for clients."><b>Cleaning &amp; hygiene</b><span>Checklists &amp; photo reports per site.</span><i>Start with this →</i></button></li>
+      <li><button type="button" data-idea="An app for my accounting practice: client document requests and task tracking."><b>Accountants &amp; bookkeepers</b><span>Document requests, deadlines &amp; a portal your clients actually use.</span><i>Start with this →</i></button></li>
+      <li><button type="button" data-idea="An app for my property business: tenants, maintenance requests and inspections."><b>Property &amp; rentals</b><span>Maintenance requests, inspections &amp; tenant records.</span><i>Start with this →</i></button></li>
+      <li><button type="button" data-idea="An app for my wholesale business: rep orders, stock levels and deliveries."><b>Wholesale &amp; retail</b><span>Rep orders, stock levels &amp; deliveries, with low-stock alerts before you run out.</span><i>Start with this →</i></button></li>
+      <li><button type="button" data-idea="An app for my practice: bookings, deposits and patient reminders."><b>Clinics &amp; salons</b><span>Bookings, deposits &amp; reminders.</span><i>Start with this →</i></button></li>
+      <li><button type="button" data-idea="An app for my farm: daily tasks, stock counts and casual labour."><b>Farming &amp; agri</b><span>Daily tasks, stock counts, casual labour &amp; fuel logs, even with weak signal.</span><i>Start with this →</i></button></li>
+      <li><button type="button" data-idea="An app for my school or training centre: attendance, fees and parent messages."><b>Schools &amp; training</b><span>Attendance, fees &amp; messages to parents.</span><i>Start with this →</i></button></li>
+    </ul>
+  </div>
+</section>
+
+<!-- FAQ: categories on the left, questions on the right. -->
+<section class="sec wrap" id="faq">
+  <h2 class="center">Got questions?<br> We’ve got answers</h2>
+  <p class="center sub">What business owners ask us before they start.</p>
+  <div class="faq">
+    <aside>
+      <p class="faq-label">Browse by category</p>
+      <ul class="faq-cats" role="tablist" aria-label="Question categories">
+        <li><button type="button" role="tab" aria-selected="true" data-cat="start"><span class="cat-icon"><svg viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span><span><b>Getting started</b><small>4 questions</small></span><svg class="chev" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></button></li>
+        <li><button type="button" role="tab" aria-selected="false" data-cat="build"><span class="cat-icon"><svg viewBox="0 0 24 24"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/></svg></span><span><b>Building</b><small>4 questions</small></span><svg class="chev" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></button></li>
+        <li><button type="button" role="tab" aria-selected="false" data-cat="price"><span class="cat-icon"><svg viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18M7 15h3"/></svg></span><span><b>Pricing &amp; billing</b><small>4 questions</small></span><svg class="chev" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></button></li>
+        <li><button type="button" role="tab" aria-selected="false" data-cat="data"><span class="cat-icon"><svg viewBox="0 0 24 24"><path d="M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6z"/></svg></span><span><b>Security &amp; data</b><small>4 questions</small></span><svg class="chev" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></button></li>
+      </ul>
+      <div class="still">
+        <b>Still have questions?</b>
+        <p>Can’t find the answer you need? Our team in South Africa will help.</p>
+        <a class="pill pill-navy pill-sm" href="/contact/">Contact us <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7M8 7h9v9"/></svg></a>
+      </div>
+    </aside>
+    <div class="faq-list">
+      <div data-cat-list="start">
+        <details><summary>Do I need to be technical?</summary><p>No. If you can explain a job over WhatsApp, you can tell us what you need. Your accountant or IT partner can also run it for you.</p></details>
+        <details><summary>How do I start?</summary><p>Describe your app in the box at the top of this page, or book a free demo and we will build the first version with you.</p></details>
+        <details><summary>Is it a template?</summary><p>No. Every app is built from scratch around how you work. The templates are only starting points.</p></details>
+        <details><summary>Do my staff need to download anything?</summary><p>No. The app runs in the browser on any phone or computer, and saves to the home screen like any other app.</p></details>
+      </div>
+      <div data-cat-list="build" hidden>
+        <details><summary>Can I change the app later?</summary><p>Yes. Ask for changes in plain words. Every change passes our safety checks before it goes online.</p></details>
+        <details><summary>Can you build from my paper forms?</summary><p>Yes. Send a photo of your counter book, job card or spreadsheet and we build from it.</p></details>
+        <details><summary>Does it connect to my other tools?</summary><p>Yes. Payments, accounting, messaging and couriers, such as PayFast, Xero, Sage, WhatsApp and SMS.</p></details>
+        <details><summary>How long does it take?</summary><p>With Done for you, your app is online within 48 hours. On Self-serve you go at your own pace, with our help.</p></details>
+      </div>
+      <div data-cat-list="price" hidden>
+        <details><summary>How much does it cost?</summary><p>R499 a month for your whole team. Done for you setup is R2,999 once-off, plus the monthly fee.</p></details>
+        <details><summary>Do you charge per user?</summary><p>No. Add every driver, technician and clerk. The price stays the same.</p></details>
+        <details><summary>Do you take a cut of my payments?</summary><p>No. BMS charges 0% on payments. Only your payment provider’s normal fees apply.</p></details>
+        <details><summary>Is there a free trial?</summary><p>Yes. Self-serve comes with a 14-day free trial.</p></details>
+      </div>
+      <div data-cat-list="data" hidden>
+        <details><summary>Who owns the code &amp; data?</summary><p>You do. Export all your data as one zip file whenever you like.</p></details>
+        <details><summary>Where is my data stored?</summary><p>On servers in South Africa.</p></details>
+        <details><summary>Is it POPIA compliant?</summary><p>Yes. Your customers’ data stays in South Africa, and each app’s data is kept apart from every other app.</p></details>
+        <details><summary>Who checks that my app is safe?</summary><p>Every version passes our safety checks, such as a password scan, data protection and feature tests, and an engineer reviews it before it goes online.</p></details>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- Final call to action on the sky -->
+<section class="sky sky-band sky-end" id="demo">
+  <div class="wrap end-in">
+    <h2 class="center">Ready to run your business<br> on one app?</h2>
+    <p class="center sub">Book a free demo. We will build a first version with you.</p>
+    <form class="demo-form" data-demo novalidate>
       <label class="sr" for="email">Your work email</label>
       <input id="email" name="email" type="email" inputmode="email" autocomplete="email" placeholder="you@yourbusiness.co.za" required>
-      <button class="btn btn-lg" type="submit">Book a free demo</button>
+      <input type="hidden" name="topic">
+      <button class="pill pill-orange" type="submit">Book a free demo</button>
     </form>
-    <p class="fine invite-note" data-invite-note></p>
-    <p class="fine invite-privacy">We use your address only to reply to you. See our <a href="/privacy/">privacy notice</a>.</p>
+    <p class="demo-note" data-demo-note></p>
+    <p class="demo-privacy">POPIA compliant. We use your address only to reply to you. See our <a href="/privacy/">privacy notice</a>.</p>
   </div>
 </section>
 
@@ -213,7 +362,7 @@
 <footer class="foot">
   <div class="wrap foot-in">
     <!-- Owed: the company registration number, physical address & phone number go on this line. -->
-    <span>© 2026 BMS Venture Labs (Pty) Ltd</span>
+    <span>© 2026 BMS Venture Labs (Pty) Ltd · South Africa</span>
     <nav aria-label="Footer">
       <a href="/contact/">Contact</a>
       <a href="/privacy/">Privacy</a>
@@ -221,7 +370,6 @@
       <a href="https://build.bmslab.co.za/signin">Sign in</a>
     </nav>
   </div>
-  <div class="wordmark" aria-hidden="true"><img src="/assets/bms.png" alt="" width="874" height="280" loading="lazy"></div>
 </footer>
 
 <script src="/site.js" defer></script>
