@@ -20,12 +20,11 @@
 .split-art .stage { flex: 1; display: flex; align-items: center; justify-content: center; padding: 24px 0; }
 .split-art .photo { position: relative; width: 340px; max-width: 100%; height: 420px; }
 .split-art .photo .frame { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; border-radius: 24px; background: #0b4170; }
-.split-art .badge { position: absolute; top: -14px; left: -14px; width: 40px; height: 40px; border-radius: 11px; background: var(--orange); color: #1b0a00; display: flex; align-items: center; justify-content: center; }
+.split-art .badge { position: absolute; top: -14px; left: -14px; width: 40px; height: 40px; border-radius: 11px; background: var(--orange); color: #fff; display: flex; align-items: center; justify-content: center; }
 .split-art .pill { position: absolute; background: #fff; color: var(--ink); box-shadow: 0 8px 24px rgba(0, 0, 0, 0.16); font-size: 13px; white-space: nowrap; }
 .split-art .pill.note { top: 48%; left: -52px; height: 40px; padding: 0 14px; border-radius: 20px; display: flex; align-items: center; }
 .split-art .pill.done { right: -28px; bottom: -16px; padding: 10px 14px; border-radius: 16px 16px 4px 16px; }
 .split-art .claim { max-width: 460px; font-size: 30px; line-height: 1.2; font-weight: 500; letter-spacing: -0.02em; }
-.split-art .site { margin-top: 16px; font-size: 13px; color: #a9bdd1; }
 .code-in { letter-spacing: 0.3em; font-size: 20px; text-align: center; font-variant-numeric: tabular-nums; }
 .invite-in { letter-spacing: 0.06em; text-transform: uppercase; }
 .invite-in::placeholder { letter-spacing: 0.06em; }

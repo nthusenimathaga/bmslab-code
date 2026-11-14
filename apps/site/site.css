@@ -370,6 +370,13 @@ h2.center + :not(.sub) { margin-top: 40px; }
 .doc p a, .doc li a, .doc dd a { color: var(--navy); text-decoration: underline; text-underline-offset: 3px; }
 .doc p .btn { margin-top: 24px; color: #fff; text-decoration: none; }
 .doc-note { padding: 12px 16px; border-radius: 10px; background: var(--navy-tint); color: var(--ink); }
+.doc .key { max-width: 40em; margin-top: 28px; padding-left: 16px; border-left: 3px solid var(--navy); }
+.doc .key h3 { margin-top: 0; }
+.doc-table { max-width: 40em; margin-top: 16px; overflow-x: auto; }
+.doc table { width: 100%; border-collapse: collapse; font-size: 0.9375rem; }
+.doc th, .doc td { padding: 10px 12px 10px 0; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+.doc thead th { font-size: 0.75rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.08em; color: var(--faint); }
+.doc tbody th { width: 38%; font-weight: 600; }
 .contact { margin: 40px 0 0; border-top: 1px solid var(--line); }
 .contact div { display: grid; gap: 4px; padding: 20px 0; border-bottom: 1px solid var(--line); }
 .contact dt { font-size: 0.75rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.08em; color: var(--faint); }

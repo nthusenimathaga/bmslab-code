@@ -78,7 +78,9 @@
 .doc h3 { margin: 24px 0 0; font-size: 15px; font-weight: 600; }
 .doc p, .doc li { margin-top: 10px; line-height: 1.65; color: var(--ink-2); }
 .doc ul { margin: 0; padding-left: 20px; }
-.doc .draft { margin-top: 16px; }
+.doc .note { margin-top: 16px; }
+.doc .key { margin-top: 24px; padding-left: 14px; border-left: 3px solid var(--navy); }
+.doc .key h3 { margin-top: 0; }
 .doc form { margin-top: 24px; display: flex; flex-direction: column; gap: 16px; }
 .doc textarea.in { height: auto; padding: 10px 12px; line-height: 1.5; resize: vertical; }
 .hold { margin: 0 0 20px; padding: 12px 14px; border-radius: 10px; background: var(--danger-tint); color: var(--danger); font-size: 13px; line-height: 1.55; }

@@ -45,13 +45,9 @@ export function EmailStep(props: {
                 type="text"
                 autoComplete="off"
                 placeholder="BMS-XXXX-XXXX"
-                aria-describedby="invite-help"
                 value={props.inviteCode}
                 onChange={(e) => props.onInviteCode(e.target.value)}
               />
-              <span id="invite-help" className="sub" style={{ fontWeight: 400 }}>
-                Only needed the first time.
-              </span>
             </label>
           )}
           <Problem>{props.error}</Problem>

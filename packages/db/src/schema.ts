@@ -130,6 +130,11 @@ export const workspaces = pgTable('workspaces', {
   paidUntil: at('paid_until'),
   /** On a yearly plan: what the extra Online apps are paid up to. They are charged month by month. */
   appsPaidUntil: at('apps_paid_until'),
+  /**
+   * On a yearly plan: the renewal day the owners were last reminded of. The Consumer Protection
+   * Act asks for a reminder 40 to 80 business days before a fixed-term agreement ends.
+   */
+  renewalTold: at('renewal_told'),
   createdAt: createdAt(),
 })
 

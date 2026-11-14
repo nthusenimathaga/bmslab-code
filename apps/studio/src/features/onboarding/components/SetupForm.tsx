@@ -47,11 +47,11 @@ export function SetupForm({ me }: { me: Me }) {
         <span>
           I agree to the{' '}
           <a href="/terms#service" target="_blank" rel="noreferrer">
-            BMS Rules
-          </a>{' '}
-          and{' '}
+            terms
+          </a>
+          , including the limits on BMS’s liability, and the{' '}
           <a href="/terms#operator" target="_blank" rel="noreferrer">
-            Privacy Terms
+            operator agreement
           </a>
           , and confirm my apps will follow SA law.
         </span>

@@ -1,0 +1,1 @@
+ALTER TABLE "workspaces" ADD COLUMN "renewal_told" timestamp with time zone;

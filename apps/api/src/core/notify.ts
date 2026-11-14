@@ -13,6 +13,8 @@ export type Notice = {
   text: string
   /** The studio page that needs the person, as a path such as /billing. */
   path: string
+  /** A notice the law requires: it is emailed whatever the owner chose for the event. */
+  required?: boolean
 }
 
 /**
@@ -40,7 +42,7 @@ export function createNotifier(deps: { db: Db; mail: Mailer; studioUrl: string; 
           .from(schema.notificationPrefs)
           .where(and(eq(schema.notificationPrefs.userId, owner.id), eq(schema.notificationPrefs.event, event)))
           .limit(1)
-        if (own?.email ?? defaults.email) {
+        if (notice.required || (own?.email ?? defaults.email)) {
           await mail.send({ to: owner.email, subject: notice.subject, text: `${notice.text}\n\n${link}` }).catch((err: unknown) => log.error(err))
         }
         if ((own?.sms ?? defaults.sms) && owner.phone) {

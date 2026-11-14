@@ -3,7 +3,7 @@ import { cardDriver, payfastCardUpdateUrl, payfastConfirm, payfastForm, payfastN
 import { open, seal } from '@bms/shared'
 import type { Billing, Cycle, Invoice, Paid } from '@bms/shared/account'
 import { GRACE_DAYS, storageLimits } from '@bms/shared/limits'
-import { number } from '@bms/shared/numbers'
+import { number, rand } from '@bms/shared/numbers'
 import { addMonths, channels, monthWindow, TOPUP_MONTHS, topUpPrice, validTopUp, WARN_PERCENT, windows, type Channel } from '@bms/shared/usage'
 import { and, desc, eq, gt, gte, inArray, isNotNull, isNull, lt, lte, ne, or, sql } from 'drizzle-orm'
 import type { FastifyBaseLogger } from 'fastify'
@@ -34,6 +34,8 @@ type InvoiceRow = typeof schema.invoices.$inferSelect
 type Workspace = typeof schema.workspaces.$inferSelect
 type Plan = typeof schema.plansCatalog.$inferSelect
 const DAY = 24 * 60 * 60 * 1000
+/** How long before a yearly plan renews its owners are reminded: twelve weeks, about 60 business days. */
+const RENEWAL_NOTICE_DAYS = 84
 
 /** A day as South Africa's calendar shows it, as YYYY-MM-DD. */
 const dayOf = (at: Date) => new Date(at.getTime() + 2 * 60 * 60 * 1000).toISOString().slice(0, 10)
@@ -593,6 +595,32 @@ export function createBilling(deps: {
             ? 'Your free trial is over, so building is paused and your published apps are taking a break. Choose monthly or yearly on the Billing page and everything carries on where it stopped.'
             : `Your free trial ends on ${day(workspace.trialEndsAt!)}. Choose monthly or yearly on the Billing page to keep building and keep your apps online.`,
           path: '/billing',
+        })
+      }
+
+      // About twelve weeks before a yearly plan renews, within the 40 to 80 business days the
+      // Consumer Protection Act asks for, so the owner can switch to monthly or cancel in time.
+      const yearEnding = await db
+        .select({ workspace: schema.workspaces, plan: schema.plansCatalog })
+        .from(schema.workspaces)
+        .innerJoin(schema.plansCatalog, eq(schema.plansCatalog.key, schema.workspaces.plan))
+        .where(
+          and(
+            only,
+            eq(schema.workspaces.cycle, 'yearly'),
+            or(isNull(schema.workspaces.nextCycle), eq(schema.workspaces.nextCycle, 'yearly')),
+            gt(schema.workspaces.paidUntil, now),
+            lte(schema.workspaces.paidUntil, new Date(now.getTime() + RENEWAL_NOTICE_DAYS * DAY)),
+            or(isNull(schema.workspaces.renewalTold), ne(schema.workspaces.renewalTold, schema.workspaces.paidUntil)),
+          ),
+        )
+      for (const { workspace, plan } of yearEnding) {
+        await db.update(schema.workspaces).set({ renewalTold: workspace.paidUntil }).where(eq(schema.workspaces.id, workspace.id))
+        await notify.tell(workspace.id, 'attention', {
+          subject: `Your yearly plan renews on ${day(workspace.paidUntil!)}`,
+          text: `Your yearly BMS plan renews on ${day(workspace.paidUntil!)} for ${rand(planPrice(plan, 'yearly', 0))}, charged to your saved card. To switch to monthly, choose it on the Billing page before then. To cancel, tell us from the Help page.`,
+          path: '/billing',
+          required: true,
         })
       }
 

@@ -3,7 +3,7 @@
  */
 
 /** The version of the terms and acceptable use policy people accept at first setup. */
-export const TERMS_VERSION = '2026-11'
+export const TERMS_VERSION = '2026-11-14'
 
 /** What the business does: South Africa's common sectors, A to Z. The owner can also type their own. */
 export const businessTypes = [
