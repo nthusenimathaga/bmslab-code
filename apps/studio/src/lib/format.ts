@@ -19,7 +19,18 @@ export function ago(when: string | null): string {
   return then.toLocaleDateString('en-ZA', { day: 'numeric', month: 'short' })
 }
 
-export const credits = (n: number) => n.toLocaleString('en-US')
+/** When a limit starts again: "Resets in 3 hr 20 min", "Resets Monday", "Resets 13 Dec". */
+export function resets(at: string): string {
+  const then = new Date(at)
+  const minutes = Math.max(1, Math.round((then.getTime() - Date.now()) / 60_000))
+  if (minutes < 60) return `Resets in ${minutes} min`
+  if (minutes < 24 * 60) return `Resets in ${Math.floor(minutes / 60)} hr${minutes % 60 ? ` ${minutes % 60} min` : ''}`
+  if (minutes < 7 * 24 * 60) return `Resets ${then.toLocaleDateString('en-ZA', { weekday: 'long', timeZone: 'Africa/Johannesburg' })}`
+  return `Resets ${then.toLocaleDateString('en-ZA', { day: 'numeric', month: 'short', timeZone: 'Africa/Johannesburg' })}`
+}
+
+/** "950", "2k", "1.5k", "20k": a count, with thousands as k. */
+export const count = (n: number) => (n < 1000 ? String(n) : `${Math.round(n / 100) / 10}k`)
 
 /** The colour of the dot beside an app's status: orange when the owner is needed, navy while work is under way. */
 export const statusDot: Record<AppStatus, string> = {

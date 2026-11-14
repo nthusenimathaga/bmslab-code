@@ -24,18 +24,17 @@ export const BULK_RECIPIENTS_PER_HOUR = 50
 /** Outside calls each connector of an app may make in a minute. */
 export const CONNECTOR_CALLS_PER_MINUTE = 60
 
-/** Credits can be bought in these packs. Top-up credits never expire. */
-export const topUpPacks = [
-  { credits: 500, priceCents: 25_000 },
-  { credits: 1500, priceCents: 70_000 },
-  { credits: 5000, priceCents: 220_000 },
-] as const
-
-/** How long after a failed monthly charge building carries on. Published apps keep running after it too. */
+/** How long after a failed renewal charge building carries on. Published apps keep running after it too. */
 export const GRACE_DAYS = 7
 
-/** Below this share of the monthly allowance, the owner is told credits are running low. */
-export const LOW_CREDITS_SHARE = 0.15
+/**
+ * What each app may keep, by environment: the files in its bucket and the size of its
+ * database, in bytes. A Test app is a place to try things, so it gets a tenth of an Online one.
+ */
+export const storageLimits = {
+  test: { files: 100_000_000, database: 100_000_000 },
+  live: { files: 1_000_000_000, database: 1_000_000_000 },
+} as const
 
 const pad = (n: number) => String(n).padStart(2, '0')
 const iso = (year: number, month: number, day: number) => `${year}-${pad(month)}-${pad(day)}`

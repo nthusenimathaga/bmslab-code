@@ -78,6 +78,27 @@
       "when": 1794511507902,
       "tag": "0010_site_prompt",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1794591601552,
+      "tag": "0011_plan_usage",
+      "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1794591637912,
+      "tag": "0012_drop_credits",
+      "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1794620323889,
+      "tag": "0013_exchange_rates",
+      "breakpoints": true
     }
   ]
 }

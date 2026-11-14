@@ -10,14 +10,21 @@ import type { AppsConfig, BuildConfig } from '../../core/config'
 import type { Notifier } from '../../core/notify'
 import type { AppService } from '../apps/service'
 import type { Audit } from '../audit/service'
-import { charge, creditsFor, usdFor } from '../credits/service'
+import { OVER_LIMIT_SHARE } from '@bms/shared/usage'
+import { microZar, type ExchangeRates } from '../usage/rates'
+import { budgetLeftCents, building, creditsFor, heldCents, onPaidPlan, outOfRoom, roomCents } from '../usage/service'
 import type { Events } from './events'
 
 /**
  * The run service. A run is one piece of work for the builder: a plan step, a change the owner
  * asked for, a question in Plan mode, or bringing an old version back. Runs wait in a queue,
  * one at a time per app, and each gets a sandbox of its own. Whatever a sandbox reports
- * (a question, a pause for credits, a finished version, a failure) is decided here, by code.
+ * (a question, a pause for a bigger step, a finished version, a failure) is decided here, by code.
+ *
+ * Build usage limits: a run gets no further than OVER_LIMIT_SHARE past the workspace's tightest
+ * limit, then saves its work and pauses for the owner. Runs of different apps share what is left,
+ * so together they cannot pass it either. On a paid plan an app's first build, its plan steps,
+ * always finishes; on the trial it pauses like any other run.
  */
 
 /** Credits a change the owner asks for in chat may use before they are asked. */
@@ -105,8 +112,10 @@ export function createRunService(deps: {
   storage: S3Client
   notify: Notifier
   audit: Audit
-  /** Told after credits are used, so the owner hears when they run low. */
-  creditsUsed: (workspaceId: string) => Promise<void>
+  /** Rand to the dollar: what each cost is counted at when a sandbox reports it, and what budgets are given to the builder at. */
+  rates: ExchangeRates
+  /** Told after a step finished, so the owner hears when the month's build usage runs low. */
+  buildingUsed: (workspaceId: string) => Promise<void>
   log: FastifyBaseLogger
 }) {
   const { db, config, apps, events, storage, notify, log } = deps
@@ -220,6 +229,59 @@ export function createRunService(deps: {
     return enqueue({ appId, chatId, mode: 'build', prompt: step.title, stepKey: step.key, budget: step.budget ?? step.estimate, userId })
   }
 
+  /**
+   * Whether a queued run may start, given its workspace's building. Restoring a version or a new
+   * look needs no builder, so it always may. Otherwise a run waits while others in the workspace
+   * hold what is left of the room, and is held for the owner once a limit is used up.
+   */
+  async function fits(run: Run): Promise<'go' | 'wait' | 'hold'> {
+    if (run.budget <= 0) return 'go'
+    const app = await workspaceOf(run.appId)
+    if (!app?.workspaceId || (await unlimited(run, app.workspaceId))) return 'go'
+    const free = roomCents(await building(db, app.workspaceId))
+    if (free <= 0) return 'hold'
+    const others = await heldCents(db, app.workspaceId, config, run.id)
+    return others > 0 && free - others < budgetLeftCents(run, config) ? 'wait' : 'go'
+  }
+
+  /** A plan step of a workspace on a paid plan: the first build, which finishes past any limit. */
+  const unlimited = async (run: Pick<Run, 'stepKey'>, workspaceId: string) => Boolean(run.stepKey) && (await onPaidPlan(db, workspaceId))
+
+  /**
+   * What a run may spend at the model, in US dollars at today's rate: what is left of its budget,
+   * but no further than a little past the tightest limit. `limited` says the limit was the smaller.
+   */
+  async function spendable(run: Run): Promise<{ usd: number; limited: boolean }> {
+    const usdZar = await deps.rates.usdZar()
+    const budget = budgetLeftCents(run, config)
+    const app = await workspaceOf(run.appId)
+    if (run.budget <= 0 || !app?.workspaceId || (await unlimited(run, app.workspaceId))) return { usd: budget / 100 / usdZar, limited: false }
+    const room = roomCents(await building(db, app.workspaceId), OVER_LIMIT_SHARE) - (await heldCents(db, app.workspaceId, config, run.id))
+    return { usd: Math.min(budget, room) / 100 / usdZar, limited: room < budget }
+  }
+
+  /** A run that may not start because a limit is used up waits paused, holding its app, until the owner carries on. */
+  async function hold(run: Run) {
+    const [held] = await db
+      .update(schema.runs)
+      .set({ status: 'paused' })
+      .where(and(eq(schema.runs.id, run.id), eq(schema.runs.status, 'queued')))
+      .returning()
+    if (held) await pauseAtLimit(held, `${titleOf(held)} is waiting for build usage.`, true)
+  }
+
+  /** Tell the owner a run is paused at a building limit, and how to carry on. */
+  async function pauseAtLimit(run: Run, lead: string, held: boolean) {
+    const app = await workspaceOf(run.appId)
+    const full = app?.workspaceId ? outOfRoom(await building(db, app.workspaceId)) : null
+    // A first build on the trial finishes at once when the plan is paid.
+    const pay = run.stepKey ? ' Or pay for your plan on the Billing page to finish it now.' : ''
+    const text = `${lead} ${full ? `${full} Press Carry on once it’s back.` : 'Press Carry on when you’re ready.'}${pay}`
+    await say(run, 'overrun', text, { limit: true, held, planned: run.budget, used: creditsFor(run.costMicroZar, config), needs: 0, choice: null })
+    await events.emit(run.appId, run.id, 'paused')
+    await tell(run, 'question', 'build usage limit reached', text)
+  }
+
   /** Give queued runs a sandbox, oldest first, while there is room and their app is free. */
   async function dispatch() {
     const [busy] = await db.select({ n: sql<number>`count(*)::int` }).from(schema.runs).where(eq(schema.runs.status, 'running'))
@@ -228,6 +290,8 @@ export function createRunService(deps: {
     const queued = await db.select().from(schema.runs).where(eq(schema.runs.status, 'queued')).orderBy(asc(schema.runs.createdAt)).limit(50)
     for (const run of queued) {
       if (room <= 0) return
+      const fit = await fits(run)
+      if (fit === 'wait') continue
       // One update decides who has the app. A run that paused for the owner still holds it.
       const claimed = await db
         .update(schema.apps)
@@ -235,6 +299,10 @@ export function createRunService(deps: {
         .where(and(eq(schema.apps.id, run.appId), sql`(${schema.apps.activeRunId} is null or ${schema.apps.activeRunId} = ${run.id})`))
         .returning({ id: schema.apps.id })
       if (!claimed.length) continue
+      if (fit === 'hold') {
+        await hold(run)
+        continue
+      }
       await launch(run).catch(async (err: Error) => {
         log.error(err)
         await fail({ ...run, status: 'running' }, 'Builder couldn’t start. Nothing changed—please try again.', [])
@@ -289,7 +357,7 @@ export function createRunService(deps: {
       if ((await sandboxState(kube, jobName(run))) === 'running') continue
       // Give a report that is on its way a moment to land.
       await new Promise((r) => setTimeout(r, 5000))
-      await fail(run, 'Builder stopped early. No credits were used and your last working version is safe.', [])
+      await fail(run, 'Builder stopped early. This try doesn’t count toward your build usage, and your last working version is safe.', [])
     }
   }
 
@@ -321,6 +389,8 @@ export function createRunService(deps: {
 
   /** Take the run out of its sandbox: only the first report for a launch gets through. */
   async function leave(run: Run, outcome: { sessionId: string | null; costUsd: number }, status: schema.RunState, more: Partial<Run> = {}) {
+    // What this sandbox cost is turned into rand once, now, at the rate in use, and kept that way.
+    const costMicroZar = run.costMicroZar + microZar(outcome.costUsd, await deps.rates.usdZar())
     const [left] = await db
       .update(schema.runs)
       .set({
@@ -328,6 +398,9 @@ export function createRunService(deps: {
         tokenHash: null,
         sessionId: outcome.sessionId ?? run.sessionId,
         costMicroUsd: run.costMicroUsd + Math.round(outcome.costUsd * 1_000_000),
+        costMicroZar,
+        // A finished run is charged what it cost in all; any other outcome says for itself.
+        ...(status === 'done' && { charged: creditsFor(costMicroZar, config) }),
         workedMs: run.workedMs + (run.launchedAt ? Date.now() - run.launchedAt.getTime() : 0),
         finishedAt: status === 'done' || status === 'failed' ? new Date() : null,
         ...more,
@@ -388,12 +461,16 @@ export function createRunService(deps: {
     if (outcome.kind === 'overran') {
       const paused = await leave(run, outcome, 'paused')
       if (!paused) return
-      const used = creditsFor(paused.costMicroUsd / 1_000_000, config)
+      // This sandbox was given less than the budget because of a limit, so the limit is what stopped it.
+      if (paused.limited) {
+        return pauseAtLimit(paused, `${titleOf(paused)} reached your build usage limit, so I saved the work so far and paused.`, false)
+      }
+      const used = creditsFor(paused.costMicroZar, config)
       // Nobody knows how much more a step needs. Half of what was planned is a fair first ask.
       const needs = Math.max(5, Math.ceil(paused.budget / 2 / 5) * 5)
       await say(paused, 'overrun', `${titleOf(paused)} is turning out bigger than planned. I’ve paused until you decide.`, { planned: paused.budget, used, needs, choice: null })
       await events.emit(run.appId, run.id, 'paused')
-      await tell(paused, 'question', 'a step needs more credits', `${titleOf(paused)} needs more credits than planned. Nothing more is spent until you decide.`)
+      await tell(paused, 'question', 'a step is bigger than planned', `${titleOf(paused)} is bigger than planned. The builder waits until you decide how to finish it.`)
       return
     }
 
@@ -407,14 +484,11 @@ export function createRunService(deps: {
         return fail(run, `The checks passed, but the new version would not start in Test: ${(err as Error).message}`, outcome.gates, outcome)
       }
     }
-    const credits = creditsFor((run.costMicroUsd + Math.round(outcome.costUsd * 1_000_000)) / 1_000_000, config)
-    const done = await leave(run, outcome, 'done', { summary: outcome.summary, gates: outcome.gates, version, charged: credits })
+    const done = await leave(run, outcome, 'done', { summary: outcome.summary, gates: outcome.gates, version })
     if (!done) return
     const app = await workspaceOf(run.appId)
-    if (app?.workspaceId) {
-      await charge(db, app.workspaceId, credits, { appId: run.appId, reason: titleOf(run) })
-      await deps.creditsUsed(app.workspaceId).catch((err: unknown) => log.error(err))
-    }
+    // What it cost counts toward the workspace's building from here, as a finished run.
+    if (app?.workspaceId) await deps.buildingUsed(app.workspaceId).catch((err: unknown) => log.error(err))
     await setStep(done, 'done')
     await say(done, 'text', outcome.summary, { workedMs: done.workedMs, ...(done.mode === 'plan' && { readOnly: true }) })
     if (version) {
@@ -473,7 +547,7 @@ export function createRunService(deps: {
   // What the owner decided
 
   /** Put a run that was waiting on the owner back in the queue. */
-  async function requeue(run: Run, from: 'waiting' | 'paused', resume: schema.RunResume, more: Partial<Run> = {}) {
+  async function requeue(run: Run, from: 'waiting' | 'paused', resume: schema.RunResume | null, more: Partial<Run> = {}) {
     const [queued] = await db
       .update(schema.runs)
       .set({ status: 'queued', resume, ...more })
@@ -504,6 +578,9 @@ export function createRunService(deps: {
 
     /** Everything a sandbox needs to know to do its run. */
     async spec(run: Run) {
+      // What this sandbox may spend, and whether a build usage limit made it less than the budget.
+      const spend = await spendable(run)
+      await db.update(schema.runs).set({ limited: spend.limited }).where(eq(schema.runs.id, run.id))
       const [app] = await db.select().from(schema.apps).where(eq(schema.apps.id, run.appId)).limit(1)
       const plan = await approvedPlan(run.appId)
       const [brief] = await db.select().from(schema.briefs).where(eq(schema.briefs.appId, run.appId)).orderBy(desc(schema.briefs.version)).limit(1)
@@ -511,7 +588,6 @@ export function createRunService(deps: {
       const current = versions.at(-1) ?? null
       const step = plan?.steps.find((s) => s.key === run.stepKey) ?? null
       const restored = run.restores ? versions.find((v) => v.n === run.restores) : null
-      const spent = run.costMicroUsd / 1_000_000
       const [session] = run.sessionId
         ? await db.select({ micro: sql<number>`coalesce(sum(${schema.runs.costMicroUsd}), 0)::int` }).from(schema.runs).where(eq(schema.runs.sessionId, run.sessionId))
         : []
@@ -534,8 +610,8 @@ export function createRunService(deps: {
         context: run.context,
         sessionId: run.sessionId,
         resume: run.resume,
-        /** What the run may still spend at the model, in US dollars. */
-        budgetUsd: Math.max(0.01, usdFor(run.budget, config) - spent),
+        /** What the run may still spend at the model, in US dollars. Past it the run saves its work and pauses. */
+        budgetUsd: Math.max(0.01, spend.usd),
         /** What the run's session has cost so far, over every run that used it. */
         sessionSpentUsd: (session?.micro ?? 0) / 1_000_000,
         brief: brief ? briefSchema.parse(brief.data) : null,
@@ -611,23 +687,27 @@ export function createRunService(deps: {
       return 'ok' as const
     },
 
-    /** The owner chose what to do about a step that needs more credits. */
+    /** The owner chose what to do about a step that is bigger than planned. */
     async decide(run: Run, message: { id: string; data: Record<string, unknown> }, choice: 'approve' | 'simple' | 'stop') {
       if (run.status !== 'paused') return false
       await db.update(schema.chatMessages).set({ data: { ...message.data, choice } }).where(eq(schema.chatMessages.id, message.id))
       if (choice === 'stop') {
+        // What the builder did before it was stopped was work done, so it counts toward building.
+        const charged = creditsFor(run.costMicroZar, config)
         const [stopped] = await db
           .update(schema.runs)
-          .set({ status: 'failed', summary: 'Stopped early.', charged: 0, finishedAt: new Date() })
+          .set({ status: 'failed', summary: 'Stopped early.', charged, finishedAt: new Date() })
           .where(and(eq(schema.runs.id, run.id), eq(schema.runs.status, 'paused')))
           .returning()
         if (!stopped) return false
         await setStep(stopped, 'failed')
-        await say(stopped, 'failed', 'You stopped this step before it finished. Try again when you are ready; it starts from your last working version.', { title: `${titleOf(stopped)} is stopped`, open: true })
+        await say(stopped, 'failed', 'You stopped this step before it finished. Try again when you are ready; it starts from your last working version.', { title: `${titleOf(stopped)} is stopped`, open: true, counted: charged > 0 })
         await events.emit(run.appId, run.id, 'failed')
         await release(stopped)
         return true
       }
+      // At a building limit there is budget left: the run picks up where it stopped, or starts if it never did.
+      if (message.data.limit) return choice === 'approve' && requeue(run, 'paused', message.data.held ? run.resume : { kind: 'budget', choice: 'approve' })
       // "Keep it simple" still needs a little room to wrap up what is half done.
       const extra = choice === 'approve' ? Number(message.data.needs) : Math.max(5, Math.ceil(run.budget * 0.15))
       return requeue(run, 'paused', { kind: 'budget', choice }, { budget: run.budget + extra })

@@ -17,7 +17,7 @@ import { createWorkspace } from './workspace'
  *   3. Run the nine checks. If they fail, the builder gets one more try.
  *   4. Hand back a commit and a built app, or say why there is none.
  *
- * A question for the owner, or a step that runs out of credits, ends the sandbox early with
+ * A question for the owner, or a step that uses up its budget, ends the sandbox early with
  * the work in progress saved; a later sandbox picks the same session up.
  */
 

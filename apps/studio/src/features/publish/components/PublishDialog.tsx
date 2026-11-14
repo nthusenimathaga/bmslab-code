@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { Icon } from '../../../components/Icon'
 import { Problem } from '../../../components/Problem'
 import { api } from '../../../lib/api'
+import { rand } from '../../../lib/format'
 import { useAction } from '../../../lib/hooks'
 import { useLoad } from '../../dashboard/useLoad'
 import { Popup } from '../../workspace/components/Popup'
@@ -14,11 +15,12 @@ export function PublishDialog({ appId, onClose }: { appId: string; onClose: () =
   const router = useRouter()
   const { data, refusal } = useLoad<Preflight>(`/apps/${appId}/publish`)
   const [understood, setUnderstood] = useState(false)
+  const [extra, setExtra] = useState(false)
   const action = useAction()
-  const ready = Boolean(data?.canPublish) && (!data?.first || understood)
+  const ready = Boolean(data?.canPublish) && (!data?.first || understood) && (!data?.extra || extra)
 
   const publish = async () => {
-    const ok = await action.run(() => api<Release>(`/apps/${appId}/publish`, { body: { understood } }))
+    const ok = await action.run(() => api<Release>(`/apps/${appId}/publish`, { body: { understood, extra } }))
     if (ok) await router.navigate({ to: '/apps/$appId/release', params: { appId } })
   }
 
@@ -52,7 +54,12 @@ export function PublishDialog({ appId, onClose }: { appId: string; onClose: () =
                     Fix
                   </button>
                 )}
-                {check.fix && check.fix !== 'builder' && check.state !== 'pass' && (
+                {check.fix === 'billing' && check.state !== 'pass' && (
+                  <Link to="/billing" onClick={onClose}>
+                    Fix
+                  </Link>
+                )}
+                {check.fix && check.fix !== 'builder' && check.fix !== 'billing' && check.state !== 'pass' && (
                   <Link to="/apps/$appId" params={{ appId }} search={{ view: 'dashboard', section: check.fix }} onClick={onClose}>
                     Fix
                   </Link>
@@ -62,7 +69,15 @@ export function PublishDialog({ appId, onClose }: { appId: string; onClose: () =
           </ul>
           {data.first && data.canPublish && (
             <label className="pub-know">
-              <input type="checkbox" className="ck" checked={understood} onChange={(e) => setUnderstood(e.target.checked)} />I understand Online data starts empty (Test records stay in Test)
+              <input type="checkbox" className="ck" checked={understood} onChange={(e) => setUnderstood(e.target.checked)} />I understand Online data starts
+              empty (Test records stay in Test)
+            </label>
+          )}
+          {data.extra && data.canPublish && (
+            <label className="pub-know">
+              <input type="checkbox" className="ck" checked={extra} onChange={(e) => setExtra(e.target.checked)} />
+              Your plan includes {data.extra.included} published apps. This one is {rand(data.extra.monthlyCents)} a month, and {rand(data.extra.todayCents)} for
+              the rest of this month, charged to your card when it goes online.
             </label>
           )}
           {data.review && data.canPublish && (

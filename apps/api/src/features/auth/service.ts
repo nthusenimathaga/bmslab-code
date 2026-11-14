@@ -6,7 +6,7 @@ import { and, desc, eq, gt, isNull, sql } from 'drizzle-orm'
 import parsePhoneNumber from 'libphonenumber-js/min'
 import { refuse, type Viewer } from '../../core/http'
 import type { Mailer } from '../../core/mail'
-import { balance } from '../credits/service'
+import { buildBars, building, planState } from '../usage/service'
 import { suspension } from '../safety/service'
 
 /**
@@ -71,7 +71,8 @@ export async function describeViewer(db: Db, viewer: Viewer) {
     },
     role,
     workspaces,
-    credits: workspace ? await balance(db, workspace.id) : null,
+    usage: workspace ? buildBars(await building(db, workspace.id)) : null,
+    plan: workspace ? await planOf(db, workspace) : null,
     // Why nothing can be built or published in this workspace now, when BMS has it on hold.
     suspended: workspace ? ((await suspension(db, workspace.id))?.reason ?? null) : null,
     // First setup: an owner describes the business once, and everyone accepts the current terms.
@@ -79,6 +80,12 @@ export async function describeViewer(db: Db, viewer: Viewer) {
     // What they typed on the website before they were invited, until their first app exists.
     idea,
   }
+}
+
+/** Where the workspace's plan stands: on its trial, paid, or held until it is paid. */
+async function planOf(db: Db, workspace: NonNullable<Viewer['workspace']>) {
+  const [row] = await db.select({ failedAt: schema.billing.failedAt }).from(schema.billing).where(eq(schema.billing.workspaceId, workspace.id)).limit(1)
+  return { state: planState(workspace, row?.failedAt ?? null), trialEndsAt: workspace.paidUntil ? null : (workspace.trialEndsAt?.toISOString() ?? null) }
 }
 
 /** The app this person described on the website, while their workspace has no app yet. */
@@ -162,20 +169,14 @@ export async function verifyCode(db: Db, email: string, code: string, browser: {
         workspaceId = invite.workspaceId
         await tx.insert(schema.memberships).values({ workspaceId, userId: user!.id, role: invite.role }).onConflictDoNothing()
       } else {
+        // A new workspace starts on its free trial.
+        const [plan] = await tx.select({ trialDays: schema.plansCatalog.trialDays }).from(schema.plansCatalog).where(eq(schema.plansCatalog.key, STARTER_PLAN)).limit(1)
         const [workspace] = await tx
           .insert(schema.workspaces)
-          .values({ name: invite.business ?? 'My business', plan: STARTER_PLAN })
+          .values({ name: invite.business ?? 'My business', plan: STARTER_PLAN, trialEndsAt: new Date(Date.now() + (plan?.trialDays ?? 14) * 24 * 60 * 60 * 1000) })
           .returning({ id: schema.workspaces.id })
         workspaceId = workspace!.id
         await tx.insert(schema.memberships).values({ workspaceId, userId: user!.id, role: 'owner' })
-        if (invite.credits > 0) {
-          await tx.insert(schema.creditLedger).values({
-            workspaceId,
-            kind: 'adjustment',
-            amount: invite.credits,
-            reason: `Starting credits from invite ${invite.code}`,
-          })
-        }
       }
       await tx.update(schema.invites).set({ usedAt: new Date(), usedBy: user!.id }).where(eq(schema.invites.code, invite.code))
     }

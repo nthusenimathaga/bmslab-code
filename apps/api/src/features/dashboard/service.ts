@@ -24,20 +24,22 @@ import {
   type Settings,
 } from '@bms/shared/dashboard'
 import { payfastApi, payfastKeysLookRight, type PayfastKeys } from '@bms/providers'
-import { and, desc, eq, inArray, sql } from 'drizzle-orm'
+import { storageLimits } from '@bms/shared/limits'
+import { and, desc, eq } from 'drizzle-orm'
 import type { FastifyBaseLogger } from 'fastify'
 import { parsePhoneNumberFromString } from 'libphonenumber-js'
 import { z } from 'zod'
 import type { AppsConfig } from '../../core/config'
 import { refuse, type Member } from '../../core/http'
 import { zipWriter } from '../../core/zip'
-import { BUCKET_BYTES, PURGE_DAYS, type AppService } from '../apps/service'
+import { PURGE_DAYS, type AppService } from '../apps/service'
 import { findApp } from '../briefs/service'
 import type { RunService } from '../builds/service'
 import { addRow, changeRow, changeUser, figure, inviteUser, listTables, listUsers, readRows, series, tableCsv, withDatabase } from './database'
 import type { Logs, LogType } from './logs'
 import type { Privacy } from '../privacy/service'
 import { certificateLine, uptimeLine, type Health } from '../health/service'
+import { messages as messageUsage } from '../usage/service'
 import { BACKUP_DUE_HOURS, lastBackups } from '../watch/service'
 
 /** Every version is checked by the nine build checks before it can run. */
@@ -308,7 +310,7 @@ export function createDashboard(deps: {
       const at = await open(viewer, appId, env, 'files')
       const files = await listFiles(at.app.id, env)
       files.sort((a, b) => b.at.localeCompare(a.at))
-      return { files, usedBytes: files.reduce((sum, f) => sum + f.size, 0), quotaBytes: BUCKET_BYTES }
+      return { files, usedBytes: files.reduce((sum, f) => sum + f.size, 0), quotaBytes: storageLimits[env].files }
     },
 
     async file(viewer: Member, appId: string, env: Env, key: string) {
@@ -337,19 +339,11 @@ export function createDashboard(deps: {
       const at = await open(viewer, appId, env, 'messages')
       const inEnv = and(eq(schema.messageLog.appId, at.app.id), eq(schema.messageLog.env, env))
       const log = await db.select().from(schema.messageLog).where(inEnv).orderBy(desc(schema.messageLog.createdAt)).limit(100)
-      // "Today" is the day in South Africa.
-      const today = await db
-        .select({ channel: schema.messageLog.channel, n: sql<number>`count(*)::int` })
-        .from(schema.messageLog)
-        .where(and(inEnv, inArray(schema.messageLog.status, ['sent', 'delivered', 'bounced', 'complained', 'queued']), sql`${schema.messageLog.createdAt} >= date_trunc('day', now() at time zone 'Africa/Johannesburg') at time zone 'Africa/Johannesburg'`))
-        .groupBy(schema.messageLog.channel)
       const testers = await db.select({ contact: schema.testers.contact }).from(schema.testers).where(eq(schema.testers.appId, at.app.id)).orderBy(schema.testers.createdAt)
-      const [plan] = await db.select().from(schema.plansCatalog).where(eq(schema.plansCatalog.key, viewer.workspace.plan)).limit(1)
       return {
         smsPrefix: `${at.app.businessName ?? at.app.name}:`,
         emailFrom: `${at.app.slug}@${config.MAIL_DOMAIN}`,
-        today: { sms: today.find((t) => t.channel === 'sms')?.n ?? 0, email: today.find((t) => t.channel === 'email')?.n ?? 0 },
-        limit: { sms: plan?.dailySms ?? 0, email: plan?.dailyEmails ?? 0 },
+        month: await messageUsage(db, viewer.workspace.id),
         stopped: at.app.stoppedAt ? (at.app.stoppedReason ?? 'BMS has stopped this app from sending.') : null,
         log: log.map((m) => ({
           id: m.id,
@@ -492,7 +486,10 @@ export function createDashboard(deps: {
     async setPaused(viewer: Member, appId: string, paused: boolean) {
       const app = await findApp(db, viewer, appId)
       if (!app.slug) throw refuse(409, 'not_built', 'App not ready yet.')
+      // An app billing paused comes back when the plan is paid, not from here.
+      if (!paused && app.pausedBy === 'billing') throw refuse(402, 'trial_over', 'This app is taking a break until your plan is paid. Pay for it on the Billing page.')
       await apps.setPaused(app.id, paused)
+      await db.update(schema.apps).set({ pausedBy: paused ? 'owner' : null }).where(eq(schema.apps.id, app.id))
     },
 
     /**

@@ -3,9 +3,12 @@ import { inArray, sql } from 'drizzle-orm'
 import type { FastifyBaseLogger } from 'fastify'
 import type { Mailer as PlatformMailer } from '../../core/mail'
 import type { Metrics } from '../admin/metrics'
+import { RATE_CHECKED } from '../usage/rates'
 
 /** A backup older than this is a problem: it runs every night. */
 export const BACKUP_DUE_HOURS = 26
+/** The rand's rate is read every day; unread this long, AI costs are counted at an old rate. */
+export const RATE_DUE_HOURS = 48
 const DISK_FULL = 0.85
 const STATE = 'watch_problems'
 
@@ -29,6 +32,7 @@ export async function lastBackups(db: Db): Promise<{ database: Date | null; file
  */
 export function createWatch(deps: { db: Db; mail: Mailer; metrics: Metrics; alertPhone?: string; alertEmail?: string; log: FastifyBaseLogger }) {
   const { db, mail, metrics, log } = deps
+  const bootedAt = new Date()
 
   async function problems(): Promise<Problem[]> {
     const found: Problem[] = []
@@ -37,7 +41,7 @@ export function createWatch(deps: { db: Db; mail: Mailer; metrics: Metrics; aler
       metrics.disks(),
       db.execute<{ failing: boolean }>(sql`select coalesce(last_failed_time > coalesce(last_archived_time, 'epoch'), false) as failing from pg_stat_archiver`),
       lastBackups(db),
-      db.select().from(schema.platformMeta).where(inArray(schema.platformMeta.key, ['installed_at'])),
+      db.select().from(schema.platformMeta).where(inArray(schema.platformMeta.key, ['installed_at', RATE_CHECKED])),
     ])
     if (nodes === null) found.push({ key: 'metrics', text: 'The servers’ figures cannot be read.' })
     for (const node of nodes ?? []) if (!node.ready) found.push({ key: `node:${node.name}`, text: `Server ${node.name} is not ready.` })
@@ -46,10 +50,16 @@ export function createWatch(deps: { db: Db; mail: Mailer; metrics: Metrics; aler
     if (archiver.rows[0]?.failing) found.push({ key: 'archive', text: 'Database changes are not reaching the backup.' })
 
     // A new platform gets a day to make its first backups.
-    const since = installed[0] ? new Date(installed[0].value) : new Date()
+    const meta = (key: string) => installed.find((m) => m.key === key)
+    const since = meta('installed_at') ? new Date(meta('installed_at')!.value) : new Date()
     const due = Date.now() - BACKUP_DUE_HOURS * 3_600_000
     if ((backups.database ?? since).getTime() < due) found.push({ key: 'backup:database', text: 'The nightly database backup has not run.' })
     if ((backups.files ?? since).getTime() < due) found.push({ key: 'backup:files', text: 'The nightly file backup has not run.' })
+    // Before the first good read, the two days count from when this server started.
+    const rateRead = meta(RATE_CHECKED) ? new Date(meta(RATE_CHECKED)!.value) : bootedAt
+    if (rateRead.getTime() < Date.now() - RATE_DUE_HOURS * 3_600_000) {
+      found.push({ key: 'rate', text: 'The rand to dollar rate has not been read for two days. AI costs count at the last rate; set one with ops rate:set if the feed stays down.' })
+    }
     return found
   }
 

@@ -66,7 +66,7 @@ export function workspaceRoutes(app: FastifyInstance, { db }: Context, deps: { w
     return views.chatOf(run)
   })
 
-  // What to do about a step that needs more credits than planned.
+  // What to do about a step that is bigger than planned.
   app.post<{ Params: { id: string; runId: string } }>('/api/apps/:id/runs/:runId/budget', async (req) => {
     const viewer = member(req, 'editor')
     const { choice } = z.object({ choice: z.enum(['approve', 'simple', 'stop']) }).parse(req.body)

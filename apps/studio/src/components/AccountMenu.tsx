@@ -17,7 +17,7 @@ export function AccountMenu({ me, current }: { me: Me; current: boolean }) {
   }
 
   return (
-    <div className="acct" ref={ref} style={me.credits === null ? { marginLeft: 'auto' } : undefined}>
+    <div className="acct" ref={ref}>
       <button className={`avatar${current || open ? ' on' : ''}`} aria-haspopup="menu" aria-expanded={open} aria-label="Account" onClick={() => setOpen(!open)}>
         {initials(me.user)}
       </button>

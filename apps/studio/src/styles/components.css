@@ -21,7 +21,35 @@
 .top nav { display: flex; gap: 20px; margin-left: 12px; }
 .nl { font-size: 14px; color: var(--muted); text-decoration: none; }
 .nl.on { color: var(--ink); font-weight: 500; }
-.top .credits { margin-left: auto; font-size: 13px; color: var(--muted); }
+.top .push { margin-left: auto; }
+/* The ring beside the avatar, and the three bars it opens */
+.ring-wrap { position: relative; flex: none; }
+.ring { width: 30px; height: 30px; padding: 0; border: 0; border-radius: 15px; background: transparent; display: flex; align-items: center; justify-content: center; }
+.ring:hover, .ring.on { background: var(--surface); }
+.ring circle { fill: none; stroke-width: 3; }
+.ring .under { stroke: var(--well); }
+.ring .over { stroke: var(--navy); stroke-linecap: round; transition: stroke-dashoffset 0.3s; }
+.ring.warn .over { stroke: var(--orange); }
+.ring.full .over { stroke: var(--alert); }
+.ring-wrap .usage-menu { top: 36px; left: auto; right: 0; width: 220px; padding: 4px; z-index: 30; }
+.usage-menu .title { padding: 6px 8px 0; font-size: 13px; font-weight: 600; }
+.usage-menu hr { height: 1px; margin: 2px 0; border: 0; background: var(--line); }
+.usage-menu a { height: 30px; padding: 0 8px; border-radius: 6px; color: var(--ink); font-size: 13px; text-decoration: none; display: flex; align-items: center; }
+.usage-menu a:hover { background: var(--surface); }
+.bars { list-style: none; margin: 0; padding: 6px 8px 8px; display: flex; flex-direction: column; gap: 9px; }
+.bars li { display: flex; flex-direction: column; gap: 3px; font-size: 12px; }
+.bars b { font-weight: 500; }
+.bars .row span, .bars small { color: var(--muted); font-variant-numeric: tabular-nums; }
+.bars small { font-size: 11px; color: var(--subtle); }
+.bars .bar-track { height: 4px; }
+.bar-track { display: block; height: 6px; border-radius: 3px; background: var(--surface); overflow: hidden; }
+.bar-track span { display: block; height: 100%; border-radius: 3px; background: var(--navy); }
+.bar-track.warn span { background: var(--orange); }
+.bar-track.full span { background: var(--alert); }
+/* The free trial, under the top bar */
+.trial-banner { margin: 0; padding: 8px 24px; border-bottom: 1px solid var(--line); background: var(--navy-tint); color: var(--navy); font-size: 13px; display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: center; }
+.trial-banner a { color: inherit; font-weight: 500; }
+.trial-banner.over { background: var(--danger-tint); color: var(--danger); }
 .avatar { width: 30px; height: 30px; border-radius: 15px; background: var(--surface); color: var(--ink); font-size: 12px; font-weight: 600; text-decoration: none; display: flex; align-items: center; justify-content: center; flex: none; }
 .avatar.on { background: var(--navy); color: #fff; }
 .avatar.sm { font-size: 11px; }

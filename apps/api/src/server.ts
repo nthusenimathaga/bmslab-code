@@ -14,6 +14,7 @@ import { healthRoutes } from './features/health/routes'
 import { createHealth } from './features/health/service'
 import { adminRoutes } from './features/admin/routes'
 import { createAdmin } from './features/admin/service'
+import { createRates } from './features/usage/rates'
 import { createAudit } from './features/audit/service'
 import { createAppService } from './features/apps/service'
 import { authRoutes } from './features/auth/routes'
@@ -29,7 +30,6 @@ import { runApiRoutes } from './features/builds/sandbox.routes'
 import { createRunService } from './features/builds/service'
 import { createWorkspaceViews } from './features/builds/views'
 import { createWorkspaceService } from './features/builds/workspace'
-import { creditRoutes } from './features/credits/routes'
 import { createLogs } from './features/dashboard/logs'
 import { dashboardRoutes } from './features/dashboard/routes'
 import { createDashboard } from './features/dashboard/service'
@@ -92,19 +92,20 @@ app.log.info(`briefing agent: ${config.AI_DRIVER}`)
 const apps = createAppService(db, building)
 const events = createEvents(db, building.DATABASE_DIRECT_URL, app.log)
 const notify = createNotifier({ db, mail: context.mail, studioUrl: config.STUDIO_URL, log: app.log })
-const billing = createBilling({ db, config: { ...paying, STUDIO_URL: config.STUDIO_URL, SECRETS_KEY: building.SECRETS_KEY }, notify, log: app.log })
+const billing = createBilling({ db, config: { ...paying, STUDIO_URL: config.STUDIO_URL, SECRETS_KEY: building.SECRETS_KEY }, apps, notify, log: app.log })
 const audit = createAudit({ db, storage: s3, bucket: config.S3_PLATFORM_BUCKET })
-const runs = createRunService({ db, config: building, apps, events, storage: s3, notify, audit, creditsUsed: billing.creditsUsed, log: app.log })
+const rates = createRates({ db, floor: building.USD_ZAR_FLOOR, audit, log: app.log })
+const runs = createRunService({ db, config: building, apps, events, storage: s3, notify, audit, rates, buildingUsed: billing.buildingUsed, log: app.log })
 const help = createHelpService({ db, mail: context.mail, studioUrl: config.STUDIO_URL, supportEmail: paying.SUPPORT_EMAIL, log: app.log })
 const safety = createSafety({ db, apps, audit, notify, help, log: app.log })
 const team = createTeamService(context)
 const briefs = createBriefService({ db, agent, storage: s3, bucket: config.S3_PLATFORM_BUCKET })
-const plans = createPlanService({ db, agent, apps, runs, safety })
+const plans = createPlanService({ db, agent, apps, runs, safety, credit: building })
 const router = createRouter({ ...config, ...building }, app.log)
-const workspace = createWorkspaceService({ db, runs, apps, router, storage: s3, bucket: config.S3_PLATFORM_BUCKET })
+const workspace = createWorkspaceService({ db, runs, apps, router, storage: s3, bucket: config.S3_PLATFORM_BUCKET, credit: building })
 const share = createShareService({ db, config: building, apps })
 const logs = createLogs(building.LOGS_URL, app.log)
-const publish = createPublishService({ db, config: building, apps, logs, share, notify, safety, audit, log: app.log })
+const publish = createPublishService({ db, config: building, apps, logs, share, notify, safety, audit, billing, log: app.log })
 const domains = createDomainService({ db, config: building, apps, log: app.log, billing, notify })
 // A domain is registered, or renewed, when its invoice is paid.
 billing.onPaid('domain', domains.registerPaid)
@@ -120,14 +121,13 @@ const health = createHealth({
 const dashboard = createDashboard({ db, apps, runs, logs, privacy, health, config: { ...building, PAYFAST_ONLINE: paying.PAYFAST_ONLINE }, storage: s3, log: app.log })
 const access = createAdminAccess({ db, secretsKey: building.SECRETS_KEY })
 const metrics = createMetrics(building.METRICS_URL, app.log)
-const admin = createAdmin({ db, config: { ...building, STUDIO_URL: config.STUDIO_URL }, apps, runs, share, help, mail: context.mail, audit, metrics })
+const admin = createAdmin({ db, config: { ...building, STUDIO_URL: config.STUDIO_URL }, rates, apps, runs, share, help, mail: context.mail, audit, metrics, billing })
 const watch = createWatch({ db, mail: context.mail, metrics, alertPhone: config.ALERT_PHONE, alertEmail: config.ALERT_EMAIL, log: app.log })
 
 handleErrors(app)
 guardRequests(app, context)
 authRoutes(app, context, audit)
 accountRoutes(app, context, audit)
-creditRoutes(app, context)
 teamRoutes(app, team, audit)
 briefRoutes(app, briefs)
 planRoutes(app, plans)
@@ -156,19 +156,19 @@ dashboard
   })
 
 // Housekeeping that follows the clock: the edge's routes, domains waiting for their DNS record,
-// owners to tell about a Safety stop or a data request, the servers' own health, deleted apps
-// whose 30 days are up, the monthly charge with its reminders, domain renewals, and the audit
-// log's nightly export.
+// owners to tell about a Safety stop, a data request or messages running low, the servers' own
+// health, deleted apps whose 30 days are up, trials, renewals and their reminders, the rand's rate, the apps'
+// storage, domain renewals, and the audit log's nightly export.
 const stopEdge = apps.edge.start(app.log)
 const everyMinute = () => {
-  for (const job of [() => domains.tick(), () => safety.tick(), () => privacy.tick(), () => watch.tick()]) void job().catch((err: unknown) => app.log.error(err))
+  for (const job of [() => domains.tick(), () => safety.tick(), () => privacy.tick(), () => watch.tick(), () => billing.messagesUsed()]) void job().catch((err: unknown) => app.log.error(err))
 }
 const minutely = setInterval(everyMinute, 60_000)
 const everyHour = () => {
-  for (const job of [() => apps.purge(), () => billing.tick(), () => domains.renewals(), () => audit.exportDue()]) void job().catch((err: unknown) => app.log.error(err))
+  for (const job of [() => apps.purge(), () => billing.tick(), () => rates.refresh(), () => billing.storageChecked(), () => domains.renewals(), () => audit.exportDue()]) void job().catch((err: unknown) => app.log.error(err))
 }
 const hourly = setInterval(everyHour, 60 * 60_000)
-// Once soon after starting too, so a restart on the 1st does not put the charge off by an hour.
+// Once soon after starting too, so a restart does not put a renewal off by an hour.
 setTimeout(everyHour, 60_000).unref()
 
 async function shutdown() {

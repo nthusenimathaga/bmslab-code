@@ -64,8 +64,14 @@ export type Overview = {
   buildsQueued: number
   reviewsWaiting: number
   oldestReview: string | null
-  creditsToday: number
+  /** What building cost BMS today across every workspace, in rand cents, and how many workspaces built. */
+  buildingTodayCents: number
   workspacesToday: number
+  /**
+   * Rand to the dollar that AI costs count at now: the market rate with a buffer, or the floor.
+   * `source` is feed, operator or floor; `checkedAt` is when the daily feed was last read.
+   */
+  usdZar: { rate: number; market: number | null; day: string | null; source: string; checkedAt: string | null }
   /** Null when the metrics could not be read. */
   nodes: NodeState[] | null
   emailThisHour: number
@@ -86,7 +92,10 @@ export type WorkspaceRow = {
   owner: string
   ownerEmail: string
   apps: { id: string; name: string; live: boolean; offline: boolean }[]
-  credits: number
+  /** This month's building, as a percent of the month's limit. */
+  building: number
+  plan: 'trial' | 'paid' | 'ended' | 'unpaid'
+  trialEndsAt: string | null
   status: 'active' | 'low' | 'suspended'
   /** Why it is suspended, and whether an open Safety flag did it, in which case dismissing the flag lifts it. */
   suspended: { reason: string; byFlag: boolean } | null
@@ -99,7 +108,6 @@ export type InviteRow = {
   code: string
   business: string | null
   email: string | null
-  credits: number
   status: 'used' | 'waiting' | 'expired' | 'revoked'
   createdAt: string
 }

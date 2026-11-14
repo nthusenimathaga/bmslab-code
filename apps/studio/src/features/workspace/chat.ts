@@ -9,7 +9,8 @@ export type ChatActions = {
   appId: string
   canEdit: boolean
   busy: boolean
-  balance: number
+  /** Why the last action was refused, said next to where it was taken. */
+  error: string | null
   undo: () => Promise<boolean>
   restore: (version: number) => Promise<boolean>
   answer: (questionId: string, answers: Record<string, string>) => Promise<boolean>

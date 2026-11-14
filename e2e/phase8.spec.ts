@@ -5,7 +5,7 @@ import { SANDBOX, lastMail, newPage, ops, signIn } from './helpers'
 
 /**
  * Phase 8: one operator creates an invite, reviews an app, takes it offline from a Safety
- * flag and adjusts credits, and every action is in the audit log. No database role can change
+ * flag and gives extra building, and every action is in the audit log. No database role can change
  * or delete an audit row.
  * Along the way: the admin console opens only with a second factor, first setup links to the
  * terms, an app cannot be published without its privacy notice, a member of the public reports
@@ -39,8 +39,6 @@ let appId = ''
 let inviteCode = ''
 let testLink = ''
 let customer: APIRequestContext
-/** The owner's credits when they signed up: the month's allowance and what the invite gave. */
-let credits = 0
 
 const origin = (page: Page) => ({ origin: new URL(page.url()).origin })
 const getJson = async <T>(page: Page, path: string) => (await (await page.request.get(`/api${path}`)).json()) as T
@@ -143,7 +141,6 @@ test('the operator creates an invite, and the owner it is for signs up and reads
   await operator.goto('/admin/invites')
   await operator.getByLabel('Owner’s email').fill(OWNER)
   await operator.getByLabel('Business name').fill(BUSINESS)
-  await operator.getByLabel('Starting credits').fill('1,500')
   await operator.getByLabel('Expires after').selectOption('30')
   await operator.getByRole('button', { name: 'Create invite' }).click()
   await expect(operator.getByRole('status')).toContainText(`Invite emailed to ${OWNER}`)
@@ -164,10 +161,8 @@ test('the operator creates an invite, and the owner it is for signs up and reads
   await terms.context().close()
   await firstSetup(owner)
   await owner.request.patch('/api/me', { headers: origin(owner), data: { name: 'Naledi Dlamini', phone: null } })
-  // Their starting credits came with the invite, on top of the month's allowance.
-  credits = (await getJson<{ credits: number }>(owner, '/me')).credits
-  const { entries } = await getJson<{ entries: { amount: number; reason: string }[] }>(owner, '/credits')
-  expect(entries).toContainEqual(expect.objectContaining({ amount: 1500, reason: `Starting credits from invite ${inviteCode}` }))
+  // A new workspace starts on its free trial.
+  expect((await getJson<{ plan: { state: string } }>(owner, '/me')).plan.state).toBe('trial')
 
   await operator.reload()
   await expect(operator.getByRole('row', { name: new RegExp(inviteCode) })).toContainText('Used')
@@ -288,7 +283,7 @@ test('a member of the public reports a problem, and the operator takes the app o
   expect(lastMail(OWNER)).toMatchObject({ subject: 'Naledi Bookings is back online' })
 })
 
-test('the operator adjusts credits, and a suspended workspace cannot publish', async () => {
+test('the operator gives building & more trial, and a suspended workspace cannot publish', async () => {
   test.setTimeout(4 * MINUTE)
   await operator.goto('/admin/workspaces')
   await operator.getByRole('searchbox', { name: 'Search workspaces' }).fill(BUSINESS)
@@ -297,16 +292,22 @@ test('the operator adjusts credits, and a suspended workspace cannot publish', a
   await expect(side).toContainText(`Naledi Dlamini · ${OWNER}`)
   await expect(side).toContainText('Naledi Bookings (online)')
   await expect(side).toContainText('Sipho Mokoena')
-  await expect(side.getByTestId('credits-left')).toHaveText(credits.toLocaleString('en-US'))
+  await expect(side.getByTestId('plan-state')).toContainText('Free trial')
+  await expect(side.getByTestId('building')).toHaveText(/^\d+%$/)
 
-  // Credits, with the reason, which is kept.
-  await side.getByLabel('Credits to add or remove').fill('+500')
+  // Extra building for this month, with the reason, which is kept.
+  await side.getByLabel('Rand of build usage to give').fill('50')
   await side.getByLabel('Reason').fill('goodwill, failed build')
   await side.getByRole('button', { name: 'Apply' }).click()
-  await expect(side.getByTestId('credits-left')).toHaveText((credits + 500).toLocaleString('en-US'))
-  const ledger = await getJson<{ balance: number; entries: { kind: string; amount: number; reason: string }[] }>(owner, '/credits')
-  expect(ledger.balance).toBe(credits + 500)
-  expect(ledger.entries[0]).toMatchObject({ kind: 'adjustment', amount: 500, reason: 'goodwill, failed build' })
+  await expect(side.getByLabel('Reason')).toHaveValue('')
+
+  // A longer trial.
+  const before = (await getJson<{ plan: { trialEndsAt: string } }>(owner, '/me')).plan.trialEndsAt
+  await side.getByLabel('Days to add').fill('7')
+  await side.getByRole('button', { name: 'Add days' }).click()
+  await expect
+    .poll(async () => new Date((await getJson<{ plan: { trialEndsAt: string } }>(owner, '/me')).plan.trialEndsAt).getTime() - new Date(before).getTime())
+    .toBe(7 * 24 * 60 * 60 * 1000)
 
   // Suspend: nothing is built or published until it is lifted, and the owner is shown why.
   await side.getByRole('button', { name: 'Freeze workspace' }).click()
@@ -386,7 +387,8 @@ test('every action is in the audit log', async () => {
   await finds('Naledi Bookings', /Sipho Mokoena.*Approved Naledi Bookings v1/)
   await finds('Naledi Bookings', /Sipho Mokoena.*Took Naledi Bookings offline · “Reminders are going to people who never booked\.”/)
   await finds('Naledi Bookings', /Sipho Mokoena.*Put Naledi Bookings back online/)
-  await finds(BUSINESS, new RegExp(`Sipho Mokoena.*Added 500 credits to ${BUSINESS} · “goodwill, failed build”`))
+  await finds(BUSINESS, new RegExp(`Sipho Mokoena.*Gave ${BUSINESS} R50 more build usage this month · “goodwill, failed build”`))
+  await finds(BUSINESS, new RegExp(`Sipho Mokoena.*Extended the trial of ${BUSINESS} by 7 days`))
   await finds(BUSINESS, new RegExp(`Sipho Mokoena.*Suspended workspace ${BUSINESS} · “Waiting for proof of a licence\\.”`))
   await finds(BUSINESS, new RegExp(`Sipho Mokoena.*Lifted the suspension of ${BUSINESS}`))
   await finds('second factor', /Sipho Mokoena.*Set up their second factor and opened the admin console/)
@@ -406,7 +408,7 @@ test('every action is in the audit log', async () => {
   // It downloads as CSV, and downloading it is itself in the log.
   const csv = await (await operator.request.get(`/api/admin/audit.csv?q=${encodeURIComponent(BUSINESS)}`)).text()
   expect(csv.split('\n')[0]).toBe('When,Who,Role,Action,Where')
-  expect(csv).toContain(`Added 500 credits to ${BUSINESS} · “goodwill, failed build”`)
+  expect(csv).toContain(`Gave ${BUSINESS} R50 more build usage this month · “goodwill, failed build”`)
   await operator.getByRole('tab', { name: 'Team' }).click()
   await finds('CSV', /Sipho Mokoena.*Downloaded the audit log as CSV/)
 })

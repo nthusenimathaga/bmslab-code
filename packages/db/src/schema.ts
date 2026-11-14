@@ -1,6 +1,8 @@
 import { sql } from 'drizzle-orm'
 import {
+  bigint,
   boolean,
+  doublePrecision,
   index,
   integer,
   jsonb,
@@ -14,6 +16,30 @@ import {
 
 const at = (name: string) => timestamp(name, { withTimezone: true })
 const createdAt = () => at('created_at').notNull().defaultNow()
+
+/** How a workspace pays for its plan: a month at a time, or a year at a time. */
+export const cycles = ['monthly', 'yearly'] as const
+
+/**
+ * Rand to the US dollar, one row each time it changes: what the market said, and what BMS
+ * counts, which is the market rate with a buffer on top. The newest row is the rate in use.
+ */
+export const exchangeRates = pgTable(
+  'exchange_rates',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    /** The day the source dates the rate, such as 2026-11-13. */
+    day: text('day').notNull(),
+    /** Rand to one US dollar, as the source gave it. */
+    market: doublePrecision('market').notNull(),
+    /** Rand to one US dollar that BMS counts AI costs at. */
+    rate: doublePrecision('rate').notNull(),
+    /** Where it came from: the daily feed, or an operator who set it by hand. */
+    source: text('source').notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [index('exchange_rates_created_idx').on(t.createdAt)],
+)
 
 /** Small facts about this installation, such as when it was first set up. */
 export const platformMeta = pgTable('platform_meta', {
@@ -50,15 +76,30 @@ export const users = pgTable('users', {
 export const plansCatalog = pgTable('plans_catalog', {
   key: text('key').primaryKey(),
   name: text('name').notNull(),
-  monthlyCredits: integer('monthly_credits').notNull(),
   /** What the plan costs each month, in cents. */
   priceCents: integer('price_cents').notNull().default(0),
-  /** How many texts and emails each app may send in a day. */
-  dailySms: integer('daily_sms').notNull().default(100),
-  dailyEmails: integer('daily_emails').notNull().default(200),
+  /** A month's price when paid twelve months at a time, in cents. The year is charged at once. */
+  yearlyPriceCents: integer('yearly_price_cents').notNull().default(0),
+  /** How long a new workspace builds for free before it pays. */
+  trialDays: integer('trial_days').notNull().default(14),
+  /**
+   * What building may cost BMS in AI each day, each week (from Monday) and each month (from the
+   * renewal day), in rand cents. Owners see only how much of each is used, as a percent.
+   */
+  buildDayCents: integer('build_day_cents').notNull().default(4500),
+  buildWeekCents: integer('build_week_cents').notNull().default(8000),
+  buildMonthCents: integer('build_month_cents').notNull().default(12000),
+  /** Texts and emails all the workspace's apps may send each month, Test and Online together. */
+  monthlySms: integer('monthly_sms').notNull().default(100),
+  monthlyEmails: integer('monthly_emails').notNull().default(2000),
+  /** Online apps the price includes, and what each one more costs a month, in cents. */
+  onlineApps: integer('online_apps').notNull().default(3),
+  extraAppCents: integer('extra_app_cents').notNull().default(19900),
+  /** Apps a workspace may have that are not online. */
+  testApps: integer('test_apps').notNull().default(50),
 })
 
-/** One business. It owns the apps, the credits and the team. */
+/** One business. It owns the apps, the plan and the team. */
 export const workspaces = pgTable('workspaces', {
   id: uuid('id').primaryKey().defaultRandom(),
   name: text('name').notNull(),
@@ -73,6 +114,22 @@ export const workspaces = pgTable('workspaces', {
   suspendedAt: at('suspended_at'),
   /** Why, in words the owner is shown. */
   suspendedReason: text('suspended_reason'),
+  /** When the free trial ends. Building pauses then until the plan is paid. */
+  trialEndsAt: at('trial_ends_at'),
+  /** Which trial notices were sent: 'soon' three days before it ends, 'ended' when it did. */
+  trialTold: text('trial_told'),
+  /**
+   * The day the workspace's months are counted from: the day it first paid, or the day it was
+   * made while it is on its trial. The month's building limit and message allowances reset then.
+   */
+  anchorAt: at('anchor_at').notNull().defaultNow(),
+  cycle: text('cycle', { enum: cycles }).notNull().default('monthly'),
+  /** The cycle the owner chose for the next renewal, when it differs. */
+  nextCycle: text('next_cycle', { enum: cycles }),
+  /** What the plan is paid up to. Empty until the first payment. */
+  paidUntil: at('paid_until'),
+  /** On a yearly plan: what the extra Online apps are paid up to. They are charged month by month. */
+  appsPaidUntil: at('apps_paid_until'),
   createdAt: createdAt(),
 })
 
@@ -96,7 +153,7 @@ export const memberships = pgTable(
 
 /**
  * An invite code (BMS-XXXX-XXXX). With no workspace it lets someone sign up and start their own,
- * with some starting credits. With a workspace and a role it adds them to that team.
+ * on a free trial. With a workspace and a role it adds them to that team.
  */
 export const invites = pgTable(
   'invites',
@@ -105,7 +162,6 @@ export const invites = pgTable(
     /** Who it is for. Empty means anyone holding the code. */
     email: text('email'),
     business: text('business'),
-    credits: integer('credits').notNull().default(0),
     /** What the person typed on the website's "Build" box. Their first app starts from it. */
     prompt: text('prompt'),
     workspaceId: uuid('workspace_id').references(() => workspaces.id, { onDelete: 'cascade' }),
@@ -273,8 +329,10 @@ export const apps = pgTable(
     createdBy: uuid('created_by').references(() => users.id, { onDelete: 'set null' }),
     /** The business as customers see it, on messages and receipts. Empty means the app's name. */
     businessName: text('business_name'),
-    /** Set while the owner has the Live app paused. Its data is kept and its pod is stopped. */
+    /** Set while the Live app is paused. Its data is kept and its pod is stopped. */
     pausedAt: at('paused_at'),
+    /** Who paused it: the owner, or billing when the trial ended unpaid. Paying resumes only billing's. */
+    pausedBy: text('paused_by', { enum: ['owner', 'billing'] }),
     /** The address customers are sent to: one of the app's verified domains. Empty means its own bmslab address. */
     primaryHost: text('primary_host'),
     /** Set when the owner deleted the app. It is offline from then on, and purged 30 days later. */
@@ -327,6 +385,12 @@ export const appEnvs = pgTable(
     manifest: jsonb('manifest'),
     /** Live only: the version it ran before this one, which Roll back returns to. Empty when there is none to go back to. */
     previous: integer('previous'),
+    /** What the bucket and the database held when last measured, in bytes, and when that was. */
+    filesBytes: bigint('files_bytes', { mode: 'number' }),
+    databaseBytes: bigint('database_bytes', { mode: 'number' }),
+    measuredAt: at('measured_at'),
+    /** The storage notice the owner was last sent: 'warn' near the limit, 'full' at it. */
+    storageTold: text('storage_told'),
     createdAt: createdAt(),
   },
   (t) => [primaryKey({ columns: [t.appId, t.env] })],
@@ -676,7 +740,7 @@ export const planSteps = pgTable(
     /** Every plan has these; the owner cannot remove them. */
     fixed: boolean('fixed').notNull().default(false),
     removed: boolean('removed').notNull().default(false),
-    /** Credits. */
+    /** In builder credits: R0.25 of AI cost each. Owners never see them, only shares of their building limits. */
     estimate: integer('estimate').notNull(),
     /** Credits the step may use before the owner is asked. Set when the plan is approved. */
     budget: integer('budget'),
@@ -718,7 +782,7 @@ export type RunMode = (typeof runModes)[number]
  * queued: waiting for a sandbox, or for the app's other run to finish.
  * running: in a sandbox.
  * waiting: the builder asked the owner a question.
- * paused: the step needs more credits than its budget.
+ * paused: the step is bigger than its budget, and the owner decides how to go on.
  * done, failed: finished.
  * A run that is waiting or paused holds no sandbox; the owner's answer puts it back in the queue.
  */
@@ -760,7 +824,14 @@ export const runs = pgTable(
     budget: integer('budget').notNull(),
     /** What the model has cost so far, in millionths of a US dollar, across every sandbox. */
     costMicroUsd: integer('cost_micro_usd').notNull().default(0),
-    /** Credits charged when the run finished. A failed run is charged nothing. */
+    /**
+     * The same cost in millionths of a rand, each sandbox's part turned into rand at the rate of
+     * the moment it reported. Build usage counts this, so a later rate never changes it.
+     */
+    costMicroZar: bigint('cost_micro_zar', { mode: 'number' }).notNull().default(0),
+    /** True while the current sandbox was given less than the run's budget, because of a build usage limit. */
+    limited: boolean('limited').notNull().default(false),
+    /** Builder credits the run cost when it was charged: it finished, or the owner stopped it. Failures are never charged. */
     charged: integer('charged'),
     /** What to tell the builder when the run goes back into a sandbox. */
     resume: jsonb('resume').$type<RunResume>(),
@@ -791,7 +862,7 @@ export type RunContext = {
 export type RunResume =
   /** The owner answered the builder's question. */
   | { kind: 'answer'; toolUseId: string; answers: Record<string, string> }
-  /** The owner allowed more credits, or asked for the step to be finished more simply. */
+  /** The owner chose to finish the step in full, or more simply. */
   | { kind: 'budget'; choice: 'approve' | 'simple' }
 
 /** What a run reported while it worked, in order. The studio shows these as they arrive. */
@@ -875,7 +946,7 @@ export const chatMessages = pgTable(
     role: text('role', { enum: ['user', 'assistant'] }).notNull(),
     /**
      * text: something said. version: a version was saved. question: the builder asked.
-     * failed: a step did not pass its checks. overrun: a step needs more credits.
+     * failed: a step did not pass its checks. overrun: a step is bigger than planned.
      */
     kind: text('kind', { enum: ['text', 'version', 'question', 'failed', 'overrun'] }).notNull(),
     text: text('text').notNull().default(''),
@@ -915,38 +986,6 @@ export const versions = pgTable(
 // ---------------------------------------------------------------------------------------
 // Money
 
-export const ledgerKinds = ['allowance', 'topup', 'charge', 'adjustment', 'refund'] as const
-
-/**
- * Every change to a workspace's credits. Rows are only ever added.
- * A row with a period (YYYY-MM) belongs to that month's allowance and counts only during it;
- * a row without one never expires. The balance is the sum of the rows that count today.
- */
-export const creditLedger = pgTable(
-  'credit_ledger',
-  {
-    id: uuid('id').primaryKey().defaultRandom(),
-    workspaceId: uuid('workspace_id')
-      .notNull()
-      .references(() => workspaces.id, { onDelete: 'cascade' }),
-    kind: text('kind', { enum: ledgerKinds }).notNull(),
-    /** Credits added (positive) or used (negative). */
-    amount: integer('amount').notNull(),
-    period: text('period'),
-    reason: text('reason'),
-    appId: text('app_id'),
-    createdBy: uuid('created_by').references(() => users.id, { onDelete: 'set null' }),
-    createdAt: createdAt(),
-  },
-  (t) => [
-    index('credit_ledger_workspace_idx').on(t.workspaceId, t.createdAt),
-    // One allowance per workspace per month, however many requests ask for it at once.
-    uniqueIndex('credit_ledger_allowance_idx')
-      .on(t.workspaceId, t.period)
-      .where(sql`${t.kind} = 'allowance'`),
-  ],
-)
-
 /**
  * How a workspace pays BMS: the saved card, as PayFast's token for it, and where its
  * monthly plan stands. There is a row once the workspace has paid for something.
@@ -961,12 +1000,13 @@ export const billing = pgTable('billing', {
   failedAt: at('failed_at'),
   /** When the owner was last reminded about that failed charge. */
   remindedAt: at('reminded_at'),
-  /** The month (YYYY-MM) in which the owner was told their credits are running low, so they are told once. */
-  lowCreditsTold: text('low_credits_told'),
+  /** The usage notices sent in the current month, so each goes once: such as 'building', 'sms-80', 'email-100'. */
+  notices: jsonb('notices').$type<{ month: string; sent: string[] }>(),
   updatedAt: at('updated_at').notNull().defaultNow(),
 })
 
-export const invoiceKinds = ['plan', 'topup', 'domain'] as const
+/** plan: the plan for a month or a year. apps: extra Online apps. topup: messages. domain: a web address. */
+export const invoiceKinds = ['plan', 'apps', 'topup', 'domain'] as const
 
 /**
  * Everything a workspace was asked to pay BMS for. It is made before the card is charged
@@ -984,10 +1024,14 @@ export const invoices = pgTable(
     kind: text('kind', { enum: invoiceKinds }).notNull(),
     description: text('description').notNull(),
     amountCents: integer('amount_cents').notNull(),
-    /** The month (YYYY-MM) a plan invoice is for. */
+    /** The day (YYYY-MM-DD) a plan or extra-apps invoice starts, so each is invoiced once. */
     period: text('period'),
-    /** Credits a top-up adds once it is paid. */
-    credits: integer('credits'),
+    /** What a plan or extra-apps invoice pays up to, and a plan invoice's cycle. */
+    until: at('until'),
+    cycle: text('cycle', { enum: cycles }),
+    /** The texts and emails a top-up adds once it is paid. */
+    sms: integer('sms'),
+    emails: integer('emails'),
     /** The domain a domain invoice pays for, and the app it belongs to. */
     domain: text('domain'),
     appId: text('app_id'),
@@ -1007,6 +1051,45 @@ export const invoices = pgTable(
       .on(t.workspaceId, t.period)
       .where(sql`${t.kind} = 'plan'`),
   ],
+)
+
+/**
+ * Messages bought on top of the monthly allowance. They are used only once the allowance is
+ * gone, oldest first, and lapse twelve months after they were bought.
+ */
+export const messageTopUps = pgTable(
+  'message_top_ups',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    workspaceId: uuid('workspace_id')
+      .notNull()
+      .references(() => workspaces.id, { onDelete: 'cascade' }),
+    channel: text('channel', { enum: ['email', 'sms'] }).notNull(),
+    amount: integer('amount').notNull(),
+    used: integer('used').notNull().default(0),
+    invoiceId: uuid('invoice_id').references(() => invoices.id, { onDelete: 'set null' }),
+    expiresAt: at('expires_at').notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [index('message_top_ups_workspace_idx').on(t.workspaceId, t.channel, t.expiresAt), uniqueIndex('message_top_ups_invoice_idx').on(t.invoiceId)],
+)
+
+/** Extra building the BMS team gave a workspace for one month, in rand cents of AI cost. */
+export const buildingGrants = pgTable(
+  'building_grants',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    workspaceId: uuid('workspace_id')
+      .notNull()
+      .references(() => workspaces.id, { onDelete: 'cascade' }),
+    amountCents: integer('amount_cents').notNull(),
+    /** The start of the month it is for. */
+    monthStart: at('month_start').notNull(),
+    reason: text('reason').notNull(),
+    createdBy: uuid('created_by').references(() => users.id, { onDelete: 'set null' }),
+    createdAt: createdAt(),
+  },
+  (t) => [index('building_grants_workspace_idx').on(t.workspaceId, t.monthStart)],
 )
 
 // ---------------------------------------------------------------------------------------

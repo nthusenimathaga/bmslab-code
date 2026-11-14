@@ -1,8 +1,9 @@
 import { schema, type Db } from '@bms/db'
 import { newInviteCode } from '@bms/shared'
 import type { BuildDetail, BuildRow, InviteRow, Invites, Overview, WorkspaceRow } from '@bms/shared/admin'
-import { EMAIL_HOURLY_CAP, LOW_CREDITS_SHARE } from '@bms/shared/limits'
-import { and, asc, desc, eq, gte, ilike, inArray, isNull, or, sql } from 'drizzle-orm'
+import { EMAIL_HOURLY_CAP } from '@bms/shared/limits'
+import { percentOf, WARN_PERCENT } from '@bms/shared/usage'
+import { and, asc, desc, eq, gt, gte, ilike, inArray, isNull, or, sql } from 'drizzle-orm'
 import type { FastifyRequest } from 'fastify'
 import type { BuildConfig } from '../../core/config'
 import { refuse } from '../../core/http'
@@ -11,7 +12,9 @@ import type { AppService } from '../apps/service'
 import { lastBackups } from '../watch/service'
 import type { Audit } from '../audit/service'
 import type { RunService } from '../builds/service'
-import { balance, creditsFor } from '../credits/service'
+import type { BillingService } from '../billing/service'
+import { RATE_CHECKED, type ExchangeRates } from '../usage/rates'
+import { building, creditsFor, planState, zarCents } from '../usage/service'
 import type { HelpService } from '../help/service'
 import type { ShareService } from '../share/service'
 import { suspension } from '../safety/service'
@@ -32,7 +35,9 @@ const WORKSPACES_SHOWN = 50
 
 export function createAdmin(deps: {
   db: Db
-  config: Pick<BuildConfig, 'USD_ZAR' | 'CREDIT_RAND'> & { STUDIO_URL: string }
+  config: Pick<BuildConfig, 'CREDIT_RAND'> & { STUDIO_URL: string }
+  /** Rand to the dollar, shown on the overview. */
+  rates: Pick<ExchangeRates, 'current'>
   apps: AppService
   runs: RunService
   share: ShareService
@@ -40,10 +45,17 @@ export function createAdmin(deps: {
   mail: Mailer
   audit: Audit
   metrics: Metrics
+  billing: Pick<BillingService, 'setOnlinePaused'>
 }) {
   const { db, config, apps, runs, share, help, mail, audit, metrics } = deps
   const firstName = (req: FastifyRequest) => req.viewer!.user.name?.split(' ')[0] ?? 'The team'
-  const used = (run: Pick<Run, 'costMicroUsd'>) => creditsFor(run.costMicroUsd / 1_000_000, config)
+  /** The rate AI costs count at now, and when the daily feed was last read. */
+  const exchange = async (): Promise<Overview['usdZar']> => {
+    const now = await deps.rates.current()
+    const [checked] = await db.select().from(schema.platformMeta).where(eq(schema.platformMeta.key, RATE_CHECKED)).limit(1)
+    return { rate: now.rate, market: now.market, day: now.day, source: now.source, checkedAt: checked?.value ?? null }
+  }
+  const used = (run: Pick<Run, 'costMicroZar'>) => creditsFor(run.costMicroZar, config)
 
   async function buildRows(where: ReturnType<typeof and>, limit: number): Promise<{ run: Run; row: BuildRow }[]> {
     const rows = await db
@@ -81,7 +93,7 @@ export function createAdmin(deps: {
   return {
     async overview(): Promise<Overview> {
       const one = async <T>(query: Promise<T[]>) => (await query)[0]!
-      const [live, fresh, running, queued, reviews, credits, email, rates, nodes, builds, auditExported, backups] = await Promise.all([
+      const [live, fresh, running, queued, reviews, spent, email, rates, nodes, builds, auditExported, backups] = await Promise.all([
         one(
           db
             .select({ n: count })
@@ -96,9 +108,11 @@ export function createAdmin(deps: {
         one(db.select({ n: count, oldest: sql<Date | null>`min(${schema.releases.createdAt})` }).from(schema.releases).where(eq(schema.releases.status, 'review'))),
         one(
           db
-            .select({ used: sql<number>`coalesce(-sum(${schema.creditLedger.amount}), 0)::int`, workspaces: sql<number>`count(distinct ${schema.creditLedger.workspaceId})::int` })
-            .from(schema.creditLedger)
-            .where(and(eq(schema.creditLedger.kind, 'charge'), gte(schema.creditLedger.createdAt, startOfToday))),
+            .select({ micro: sql<string>`coalesce(sum(${schema.runs.costMicroZar}), 0)`, workspaces: sql<number>`count(distinct ${schema.apps.workspaceId})::int` })
+            .from(schema.runs)
+            .innerJoin(schema.apps, eq(schema.apps.id, schema.runs.appId))
+            // What runs were charged today: finished, or stopped part way by the owner.
+            .where(and(gt(schema.runs.charged, 0), gte(schema.runs.finishedAt, startOfToday))),
         ),
         one(
           db
@@ -128,8 +142,9 @@ export function createAdmin(deps: {
         buildsQueued: queued.n,
         reviewsWaiting: reviews.n,
         oldestReview: reviews.oldest ? new Date(reviews.oldest).toISOString() : null,
-        creditsToday: credits.used,
-        workspacesToday: credits.workspaces,
+        buildingTodayCents: Math.round(zarCents(Number(spent.micro))),
+        usdZar: await exchange(),
+        workspacesToday: spent.workspaces,
         nodes,
         emailThisHour: email.n,
         emailCap: EMAIL_HOURLY_CAP,
@@ -148,9 +163,9 @@ export function createAdmin(deps: {
     async workspaces(search: string): Promise<WorkspaceRow[]> {
       const q = search.trim()
       const found = await db
-        .select({ workspace: schema.workspaces, allowance: schema.plansCatalog.monthlyCredits })
+        .select({ workspace: schema.workspaces, failedAt: schema.billing.failedAt })
         .from(schema.workspaces)
-        .innerJoin(schema.plansCatalog, eq(schema.plansCatalog.key, schema.workspaces.plan))
+        .leftJoin(schema.billing, eq(schema.billing.workspaceId, schema.workspaces.id))
         .where(
           q
             ? or(
@@ -162,7 +177,7 @@ export function createAdmin(deps: {
         .orderBy(desc(schema.workspaces.createdAt))
         .limit(WORKSPACES_SHOWN)
       const out: WorkspaceRow[] = []
-      for (const { workspace, allowance } of found) {
+      for (const { workspace, failedAt } of found) {
         const members = await db
           .select({ id: schema.users.id, name: schema.users.name, email: schema.users.email, role: schema.memberships.role })
           .from(schema.memberships)
@@ -185,7 +200,8 @@ export function createAdmin(deps: {
               .where(and(eq(schema.invites.usedBy, owner.id), isNull(schema.invites.workspaceId)))
               .limit(1)
           : []
-        const credits = await balance(db, workspace.id)
+        const used = await building(db, workspace.id)
+        const month = percentOf(used.used.month, used.limits.month)
         const held = await suspension(db, workspace.id)
         out.push({
           id: workspace.id,
@@ -193,8 +209,10 @@ export function createAdmin(deps: {
           owner: owner?.name ?? owner?.email ?? 'No owner',
           ownerEmail: owner?.email ?? '',
           apps: ownApps.map((a) => ({ id: a.id, name: a.name, live: a.version !== null, offline: Boolean(a.offlineAt) })),
-          credits,
-          status: held ? 'suspended' : credits < allowance * LOW_CREDITS_SHARE ? 'low' : 'active',
+          building: month,
+          plan: planState(workspace, failedAt),
+          trialEndsAt: workspace.paidUntil ? null : (workspace.trialEndsAt?.toISOString() ?? null),
+          status: held ? 'suspended' : month >= WARN_PERCENT ? 'low' : 'active',
           suspended: held,
           joined: workspace.createdAt.toISOString(),
           team: members.length,
@@ -204,12 +222,24 @@ export function createAdmin(deps: {
       return out
     },
 
-    /** Add or take away credits, with the reason. The reason is on the ledger and in the audit log. */
-    async adjustCredits(req: FastifyRequest, workspaceId: string, amount: number, reason: string) {
+    /** Give a workspace extra building for the rest of this month, in rand of AI cost, with the reason. */
+    async giveBuilding(req: FastifyRequest, workspaceId: string, rand: number, reason: string) {
       const workspace = await workspaceNamed(workspaceId)
-      if (amount < 0 && (await balance(db, workspace.id)) + amount < 0) throw refuse(400, 'invalid', 'That would take the balance below zero.')
-      await db.insert(schema.creditLedger).values({ workspaceId: workspace.id, kind: 'adjustment', amount, reason, createdBy: req.viewer!.user.id })
-      await audit.team(req, `${amount > 0 ? `Added ${amount} credits to` : `Took ${-amount} credits from`} ${workspace.name} · “${reason}”`, { workspaceId: workspace.id })
+      const { windows } = await building(db, workspace.id)
+      await db.insert(schema.buildingGrants).values({ workspaceId: workspace.id, amountCents: rand * 100, monthStart: windows.month.start, reason, createdBy: req.viewer!.user.id })
+      await audit.team(req, `Gave ${workspace.name} R${rand} more build usage this month · “${reason}”`, { workspaceId: workspace.id })
+    },
+
+    /** Make a workspace's free trial longer. One whose trial had ended gets its Online apps back. */
+    async extendTrial(req: FastifyRequest, workspaceId: string, days: number) {
+      const workspace = await workspaceNamed(workspaceId)
+      const [row] = await db.select().from(schema.workspaces).where(eq(schema.workspaces.id, workspace.id)).limit(1)
+      if (row!.paidUntil) throw refuse(409, 'paid', 'This workspace has already paid, so it has no trial.')
+      const from = Math.max(Date.now(), row!.trialEndsAt?.getTime() ?? 0)
+      const trialEndsAt = new Date(from + days * DAY)
+      await db.update(schema.workspaces).set({ trialEndsAt, trialTold: null }).where(eq(schema.workspaces.id, workspace.id))
+      if (row!.trialTold === 'ended') await deps.billing.setOnlinePaused(workspace.id, false)
+      await audit.team(req, `Extended the trial of ${workspace.name} by ${days} days`, { workspaceId: workspace.id })
     },
 
     async messageOwner(req: FastifyRequest, workspaceId: string, text: string) {
@@ -236,13 +266,13 @@ export function createAdmin(deps: {
       const rows = await db.select().from(schema.invites).where(isNull(schema.invites.workspaceId)).orderBy(desc(schema.invites.createdAt)).limit(200)
       const waitlist = await db.select().from(schema.waitlist).orderBy(desc(schema.waitlist.createdAt)).limit(200)
       return {
-        invites: rows.map((i) => ({ code: i.code, business: i.business, email: i.email, credits: i.credits, status: inviteStatus(i), createdAt: i.createdAt.toISOString() })),
+        invites: rows.map((i) => ({ code: i.code, business: i.business, email: i.email, status: inviteStatus(i), createdAt: i.createdAt.toISOString() })),
         waitlist: waitlist.map((w) => ({ email: w.email, prompt: w.prompt, at: w.createdAt.toISOString() })),
       }
     },
 
     /** Make an invite and email it. With no email it is an open invite: anyone holding the code can use it, once. */
-    async createInvite(req: FastifyRequest, input: { email?: string; business?: string; credits: number; days: 14 | 30 }): Promise<InviteRow> {
+    async createInvite(req: FastifyRequest, input: { email?: string; business?: string; days: 14 | 30 }): Promise<InviteRow> {
       // Someone who came through the website's "Build" box keeps what they typed.
       const [asked] = input.email ? await db.select({ prompt: schema.waitlist.prompt }).from(schema.waitlist).where(eq(schema.waitlist.email, input.email)).limit(1) : []
       const invite = {
@@ -250,7 +280,6 @@ export function createAdmin(deps: {
         prompt: asked?.prompt ?? null,
         email: input.email ?? null,
         business: input.business ?? null,
-        credits: input.credits,
         createdBy: req.viewer!.user.id,
         expiresAt: new Date(Date.now() + input.days * DAY),
       }
@@ -269,7 +298,7 @@ export function createAdmin(deps: {
         await db.delete(schema.waitlist).where(eq(schema.waitlist.email, invite.email))
       }
       await audit.team(req, `Created invite ${invite.code} for ${invite.business ?? invite.email ?? 'anyone holding it'}`)
-      return { code: invite.code, business: invite.business, email: invite.email, credits: invite.credits, status: 'waiting', createdAt: new Date().toISOString() }
+      return { code: invite.code, business: invite.business, email: invite.email, status: 'waiting', createdAt: new Date().toISOString() }
     },
 
     async revokeInvite(req: FastifyRequest, code: string) {
@@ -317,7 +346,7 @@ export function createAdmin(deps: {
 
     async cancelBuild(req: FastifyRequest, id: string) {
       const { run, row } = await findRun(id)
-      if (!(await runs.cancel(run, 'BMS stopped this build. No credits were used and your last working version is safe.'))) {
+      if (!(await runs.cancel(run, 'BMS stopped this build. It doesn’t count toward your build usage, and your last working version is safe.'))) {
         throw refuse(409, 'finished', 'That build has already finished.')
       }
       await audit.team(req, `Cancelled the build of ${row.app} · “${row.title}”`, { workspaceId: row.workspaceId, appId: run.appId })
@@ -370,7 +399,7 @@ function eventText(type: string, data: Record<string, unknown>): string {
     started: 'Running in isolated box',
     activity: 'Working',
     question: 'Waiting for Owner’s answer',
-    paused: 'Paused (needs credits)',
+    paused: 'Paused (bigger than planned)',
     version: 'Saved version',
     done: 'Finished',
     failed: 'Failed',

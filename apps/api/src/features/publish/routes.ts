@@ -12,8 +12,8 @@ export function publishRoutes(app: FastifyInstance, publish: PublishService, aud
   app.get<AppRoute>('/api/apps/:id/publish', async (req) => publish.preflight(member(req), req.params.id))
 
   app.post<AppRoute>('/api/apps/:id/publish', async (req) => {
-    const { understood } = z.object({ understood: z.boolean().default(false) }).parse(req.body ?? {})
-    const release = await publish.publish(member(req, 'editor'), req.params.id, understood)
+    const { understood, extra } = z.object({ understood: z.boolean().default(false), extra: z.boolean().default(false) }).parse(req.body ?? {})
+    const release = await publish.publish(member(req, 'editor'), req.params.id, understood, extra)
     await audit.client(req, `${release.status === 'review' ? 'Submitted' : 'Published'} version ${release.version} of ${release.address}${release.status === 'review' ? ' for review' : ''}`, { appId: req.params.id })
     return release
   })

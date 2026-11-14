@@ -1,4 +1,6 @@
+import type { PlanState } from '@bms/shared/account'
 import type { Brief, BriefMessage } from '@bms/shared/brief'
+import type { BuildUsage } from '@bms/shared/usage'
 import type { AppStatus } from '@bms/shared/workspace'
 
 /** Talks to the platform API, which is served under /api on the studio's own address. */
@@ -37,7 +39,10 @@ export type Me = {
   workspace: { id: string; name: string; businessType: string | null; town: string | null; phone: string | null } | null
   role: Role | null
   workspaces: { id: string; name: string; role: Role }[]
-  credits: number | null
+  /** How much of today's, this week's and this month's building is used. Null outside a workspace. */
+  usage: BuildUsage | null
+  /** Where the plan stands, for the trial banner and the pay screen. */
+  plan: { state: PlanState['state']; trialEndsAt: string | null } | null
   /** Why BMS has building and publishing on hold for this workspace, or null. */
   suspended: string | null
   needs: { business: boolean; terms: boolean }
@@ -80,8 +85,13 @@ export type Plan = {
   status: 'draft' | 'approved'
   approvedAt: string | null
   steps: PlanStep[]
+  /** Builder credits the steps are estimated at, and that as a share of a month's building. */
   total: number
-  balance: number
+  share: number
+  /** Why the build cannot start now, when a building limit is used up. */
+  blocked: string | null
+  /** When the steps look bigger than the building left: they start, and may pause part way. */
+  tight: string | null
 }
 
 export type Team = {

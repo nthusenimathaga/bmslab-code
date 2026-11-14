@@ -71,6 +71,18 @@ export class GarageAdmin {
     })
   }
 
+  /** How many bytes a bucket holds now, or null when there is no such bucket. */
+  async bucketBytes(alias: string): Promise<number | null> {
+    const found = await this.call<{ bytes: number }>('GET', `/v2/GetBucketInfo?globalAlias=${encodeURIComponent(alias)}`)
+    return found ? found.bytes : null
+  }
+
+  /** Cap how much a bucket may hold, found by its name. */
+  async setQuotaByAlias(alias: string, quota: { maxBytes: number; maxObjects: number }) {
+    const found = await this.call<{ id: string }>('GET', `/v2/GetBucketInfo?globalAlias=${encodeURIComponent(alias)}`)
+    if (found) await this.setQuota(found.id, quota)
+  }
+
   /** Let Garage's web endpoint serve a bucket's files to anyone who can reach that endpoint. */
   async serveAsWebsite(bucketId: string) {
     await this.call('POST', `/v2/UpdateBucket?id=${encodeURIComponent(bucketId)}`, {

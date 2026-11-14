@@ -13,7 +13,7 @@ export type AppStatus =
   | 'queued' // approved, waiting for a sandbox
   | 'building'
   | 'waiting' // the builder asked a question
-  | 'paused' // a step needs more credits
+  | 'paused' // a step is bigger than planned
   | 'attention' // a step failed its checks twice
   | 'ready' // built; nothing running
   | 'review' // submitted; someone at BMS is looking
@@ -24,7 +24,7 @@ export const appStatusLabel: Record<AppStatus, string> = {
   queued: 'Starting soon',
   building: 'Building…',
   waiting: 'Needs your answer',
-  paused: 'Needs credits',
+  paused: 'Needs your decision',
   attention: 'Needs attention',
   ready: 'In Test',
   review: 'Being checked',
@@ -92,6 +92,8 @@ export type ChatMessage = MessageBase &
         text: string
         /** False once the owner has pressed Try again. */
         open: boolean
+        /** True when what the builder did counts toward building: the owner stopped it part way. */
+        counted: boolean
       }
     | {
         role: 'assistant'
@@ -101,8 +103,10 @@ export type ChatMessage = MessageBase &
         text: string
         planned: number
         used: number
-        /** Roughly how many more credits finishing as planned would take. */
+        /** Roughly how much more finishing as planned would take, in the builder's own units. */
         needs: number
+        /** Paused at a building limit rather than for being bigger than planned: the owner carries on or stops. */
+        limit: boolean
         /** What the owner chose; null until they do. */
         choice: 'approve' | 'simple' | 'stop' | null
       }
@@ -154,7 +158,6 @@ export type WorkspaceView = {
   chats: ChatSummary[]
   /** The app's unfinished run, in whichever chat it belongs to. */
   run: RunView | null
-  balance: number
 }
 
 export type ChatView = { id: string; title: string; messages: ChatMessage[] }

@@ -15,7 +15,6 @@ import { and, asc, desc, eq, inArray, sql } from 'drizzle-orm'
 import type { Member } from '../../core/http'
 import type { AppService } from '../apps/service'
 import { findApp, latestPlan } from '../briefs/service'
-import { balance } from '../credits/service'
 import type { PublishService } from '../publish/service'
 import type { ShareService } from '../share/service'
 import { appStatus, openRun, unfinished, type RunService } from './service'
@@ -42,6 +41,8 @@ type MessageData = {
   planned: number
   used: number
   needs: number
+  limit?: boolean
+  counted?: boolean
   choice: 'approve' | 'simple' | 'stop' | null
 }
 
@@ -136,7 +137,6 @@ export function createWorkspaceViews(deps: { db: Db; runs: RunService; apps: App
       plan: await planProgress(appId),
       chats: await chatSummaries(appId),
       run: run && (await runView(run)),
-      balance: await balance(db, viewer.workspace.id),
     }
   }
 
@@ -166,7 +166,7 @@ export function createWorkspaceViews(deps: { db: Db; runs: RunService; apps: App
           return question ? [{ ...base, role: 'assistant', kind: 'question', questionId: question.id, asked: question.asked, answers: question.answers }] : []
         }
         case 'failed':
-          return [{ ...base, role: 'assistant', kind: 'failed', runId: row.runId ?? '', title: data.title, text: row.text, open: data.open }]
+          return [{ ...base, role: 'assistant', kind: 'failed', runId: row.runId ?? '', title: data.title, text: row.text, open: data.open, counted: Boolean(data.counted) }]
         case 'overrun': {
           const run = chatRuns.find((r) => r.id === row.runId)
           return [
@@ -175,11 +175,12 @@ export function createWorkspaceViews(deps: { db: Db; runs: RunService; apps: App
               role: 'assistant',
               kind: 'overrun',
               runId: row.runId ?? '',
-              title: `${run ? runs.titleOf(run) : 'This step'} needs more credits`,
+              title: data.limit ? 'Build usage limit reached' : `${run ? runs.titleOf(run) : 'This step'} is bigger than planned`,
               text: row.text,
               planned: data.planned,
               used: data.used,
               needs: data.needs,
+              limit: Boolean(data.limit),
               choice: data.choice,
             },
           ]

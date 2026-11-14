@@ -27,8 +27,9 @@ import {
   type Env,
 } from '@bms/orchestrator'
 import { hashToken, newId, open, randomToken, seal } from '@bms/shared'
+import { storageLimits } from '@bms/shared/limits'
 import { validateManifest, type Manifest } from '@bmslab/sdk/manifest'
-import { and, desc, eq, isNotNull, lt, sql } from 'drizzle-orm'
+import { and, desc, eq, isNotNull, isNull, lt, sql } from 'drizzle-orm'
 import pg from 'pg'
 import type { AppsConfig } from '../../core/config'
 import { createEdge } from '../edge/service'
@@ -105,8 +106,7 @@ function dataProblem(err: Error & { code?: string; table?: string; detail?: stri
   }
 }
 
-/** How much each environment's bucket may hold. */
-export const BUCKET_BYTES = 1_000_000_000
+/** How many files each environment's bucket may hold. How many bytes is the plan's storage limit. */
 const BUCKET_OBJECTS = 10_000
 
 const names = (appId: string, env: Env) => ({
@@ -490,7 +490,7 @@ export function createAppService(db: Db, config: AppsConfig) {
     await garage.ensureKey({ ...key, name: n.bucket })
     const bucketId = await garage.ensureBucket(n.bucket)
     await garage.allow(bucketId, key.accessKeyId, { read: true, write: true })
-    await garage.setQuota(bucketId, { maxBytes: BUCKET_BYTES, maxObjects: BUCKET_OBJECTS })
+    await garage.setQuota(bucketId, { maxBytes: storageLimits[env].files, maxObjects: BUCKET_OBJECTS })
     // The nightly file backup reads every bucket with the platform's key.
     await garage.allow(bucketId, config.S3_ACCESS_KEY_ID, { read: true })
     if (env === 'live') {
@@ -709,6 +709,36 @@ export function createAppService(db: Db, config: AppsConfig) {
       for (const resource of historyResources(app, 0)) await kube.delete(resource)
       await removeAppSandboxes(kube, app.id)
       await deleteTenant(kube, { appId: app.id, slug: app.slug, platformNamespace: config.PLATFORM_NAMESPACE })
+    },
+
+    /**
+     * Measure what every app keeps: the files in each bucket and the size of each database.
+     * Each bucket's limit is set again on the way, so a change to the limits reaches old apps too.
+     */
+    async measureStorage() {
+      const envs = await db
+        .select({ appId: schema.appEnvs.appId, env: schema.appEnvs.env })
+        .from(schema.appEnvs)
+        .innerJoin(schema.apps, eq(schema.apps.id, schema.appEnvs.appId))
+        .where(isNull(schema.apps.deletedAt))
+      if (!envs.length) return
+      const client = new pg.Client({ connectionString: config.POSTGRES_ADMIN_URL })
+      await client.connect()
+      try {
+        const { rows } = await client.query<{ name: string; bytes: string }>(`select datname as name, pg_database_size(datname)::text as bytes from pg_database where datname like 'app\\_%'`)
+        for (const { appId, env } of envs) {
+          const n = names(appId, env)
+          await garage.setQuotaByAlias(n.bucket, { maxBytes: storageLimits[env].files, maxObjects: BUCKET_OBJECTS })
+          const files = await garage.bucketBytes(n.bucket)
+          const database = rows.find((r) => r.name === n.database)
+          await db
+            .update(schema.appEnvs)
+            .set({ filesBytes: files ?? 0, databaseBytes: database ? Number(database.bytes) : 0, measuredAt: new Date() })
+            .where(and(eq(schema.appEnvs.appId, appId), eq(schema.appEnvs.env, env)))
+        }
+      } finally {
+        await client.end()
+      }
     },
 
     /** Remove for good every app that was deleted more than 30 days ago. */

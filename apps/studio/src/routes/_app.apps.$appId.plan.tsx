@@ -33,13 +33,12 @@ function BuildPlan() {
   const approved = plan.status === 'approved'
   const canEdit = loaded.app.canEdit && !approved
 
-  const toggle = (key: string, removed: boolean) =>
-    action.run(async () => setPlan(await api<Plan>(`/apps/${appId}/plan/steps/${key}`, { body: { removed } })))
+  const toggle = (key: string, removed: boolean) => action.run(async () => setPlan(await api<Plan>(`/apps/${appId}/plan/steps/${key}`, { body: { removed } })))
 
   const approve = async () => {
     const ok = await action.run(async () => setPlan(await api<Plan>(`/apps/${appId}/plan/approve`, { method: 'POST' })))
     if (!ok) return
-    // The header's balance and the apps list both show this app differently now.
+    // The apps list shows this app differently now.
     await router.invalidate()
     await router.navigate({ to: '/apps/$appId', params: { appId } })
   }
@@ -61,7 +60,9 @@ function BuildPlan() {
           <main>
             <h1>Build Steps</h1>
             <p className="mut" style={{ marginTop: 6 }}>
-              {approved ? 'Approved! Each build step has its credit limit.' : 'Built in this order. Remove build steps you don’t need to save credits.'}
+              {approved
+                ? 'Approved! The build steps run in this order.'
+                : 'Built in this order. Remove build steps you don’t need to use less of your build usage.'}
             </p>
 
             <PlanSteps steps={plan.steps} canEdit={canEdit} busy={action.busy} onToggle={toggle} />

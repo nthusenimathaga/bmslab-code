@@ -8,7 +8,7 @@ import { SANDBOX, asForm, lastMail, md5, newPage, ops, payfastNotification, php,
 /**
  * Phase 7: the salon app takes a PayFast sandbox deposit and records it from the verified
  * notification. A reminder reaches a tester and nobody else. STOP opts a number out. A top-up
- * adds credits. A send over quota is refused.
+ * adds messages. A send over quota is refused.
  * Along the way: an outside call goes only where the manifest allows and waits for the owner's
  * key, a monthly charge that fails gives a week before building pauses, and a help request
  * reaches the team and is answered.
@@ -38,7 +38,7 @@ const MINUTE = 60_000
 type Message = { providerId: string | null; detail: string | null; channel: string; to: string; body: string; status: string; env: string }
 type Booking = { id: string; depositCents: number; depositPaid: boolean; startsAt: string }
 type Refusal = { code: string; message: string }
-type Billing = { balance: number; due: { invoiceId: string; paused: boolean } | null; invoices: { number: number; description: string; status: string }[]; card: { saved: boolean } }
+type Billing = { messages: Record<'sms' | 'email', { used: number; topUps: number }>; due: { invoiceId: string; paused: boolean } | null; invoices: { number: number; description: string; status: string }[]; card: { saved: boolean } }
 
 let owner: Page
 let appId = ''
@@ -262,21 +262,21 @@ test('a send over quota is refused', async () => {
   test.setTimeout(3 * MINUTE)
   // The stranger becomes a tester, so texts to them are really sent and count.
   expect((await owner.request.post(`/api/apps/${appId}/dashboard/testers`, { headers: origin(), data: { contact: STRANGER } })).status()).toBe(200)
-  // The plan's daily limit is set to one more text than the app has sent today.
-  const sentToday = messages().filter((m) => m.channel === 'sms' && m.env === 'test' && ['sent', 'delivered', 'queued'].includes(m.status)).length
-  expect(ops('plan:set', 'starter', '--sms', String(sentToday + 1))).toMatchObject({ dailySms: sentToday + 1 })
+  // The month's allowance is set to one more text than the workspace has sent this month.
+  const used = (await getJson<Billing>(owner, '/billing')).messages.sms.used
+  expect(ops('plan:set', 'starter', '--sms', String(used + 1))).toMatchObject({ monthlySms: used + 1 })
 
   expect((await remind(strangerBooking)).status()).toBe(200)
   expect(smsTo(STRANGER)[0]).toMatchObject({ status: 'sent' })
 
   const over = await remind(strangerBooking)
-  expect(over.status()).toBe(409)
-  expect((await over.json()) as Refusal).toMatchObject({ code: 'over_quota' })
+  expect(over.status()).toBe(402)
+  expect((await over.json()) as Refusal).toMatchObject({ code: 'sms_used_up' })
   expect(smsTo(STRANGER)[0]).toMatchObject({ status: 'refused' })
-  expect(smsTo(STRANGER)[0]!.detail).toContain(`limit of ${sentToday + 1} texts for today`)
+  expect(smsTo(STRANGER)[0]!.detail).toContain(`This month’s ${used + 1} SMS are used up`)
 
   await dashboard('messages')
-  await expect(panel().getByText(`At your plan’s daily limit of ${sentToday + 1} SMS`)).toBeVisible()
+  await expect(panel().getByText('SMS this month')).toBeVisible()
   ops('plan:set', 'starter', '--sms', '100')
 })
 
@@ -340,54 +340,52 @@ test('an outside call goes only where the manifest allows, and waits for the own
   if (through.status === 502) expect(through.body.code).toBe('call_failed')
 })
 
-test('a top-up adds credits', async ({ request }) => {
+test('a top-up adds messages', async ({ request }) => {
   test.setTimeout(4 * MINUTE)
-  const before = (await getJson<Billing>(owner, '/billing')).balance
+  const left = async () => (await getJson<Billing>(owner, '/billing')).messages
+  const before = await left()
 
   // With no card saved yet, buying sends the owner to PayFast's page, which also saves the card.
-  const first = await owner.request.post('/api/billing/topup', { headers: origin(), data: { credits: 500 } })
+  const first = await owner.request.post('/api/billing/topup', { headers: origin(), data: { channel: 'sms', amount: 500 } })
   const { paid, redirect } = (await first.json()) as { paid: boolean; redirect: string }
   expect(paid).toBe(false)
   const page = await (await owner.request.get(redirect)).text()
   expect(page).toContain('action="https://sandbox.payfast.co.za/eng/process"')
   const fields = Object.fromEntries(fieldsOf(page))
-  expect(fields).toMatchObject({ amount: '250.00', subscription_type: '2', item_name: 'BMS Lab: 500 credit top-up' })
+  expect(fields).toMatchObject({ amount: '260.00', subscription_type: '2', item_name: 'BMS: 500 SMS top-up' })
   const invoiceId = fields.m_payment_id!
 
   // Nothing is added until PayFast says the money moved.
-  expect((await getJson<Billing>(owner, '/billing')).balance).toBe(before)
-  const forged = await request.post('/api/hooks/payfast', { headers: form, data: notification(invoiceId, '250.00', [], 'not-the-passphrase') })
+  expect((await left()).sms.topUps).toBe(before.sms.topUps)
+  const forged = await request.post('/api/hooks/payfast', { headers: form, data: notification(invoiceId, '260.00', [], 'not-the-passphrase') })
   expect(forged.status()).toBe(400)
-  expect((await getJson<Billing>(owner, '/billing')).balance).toBe(before)
+  expect((await left()).sms.topUps).toBe(before.sms.topUps)
 
   const token: [string, string][] = [
     ['token', `tok-${run}`],
     ['billing_date', new Date().toISOString().slice(0, 10)],
   ]
-  const real = notification(invoiceId, '250.00', token)
+  const real = notification(invoiceId, '260.00', token)
   expect((await request.post('/api/hooks/payfast', { headers: form, data: real })).status()).toBe(200)
   // Twice is once.
   expect((await request.post('/api/hooks/payfast', { headers: form, data: real })).status()).toBe(200)
-  const after = await getJson<Billing>(owner, '/billing')
-  expect(after.balance).toBe(before + 500)
-  expect(after.card.saved).toBe(true)
+  expect((await left()).sms.topUps).toBe(before.sms.topUps + 500)
+  expect((await getJson<Billing>(owner, '/billing')).card.saved).toBe(true)
 
-  // With the card saved, the next top-up is one click.
-  await owner.goto('/billing')
-  await expect(owner.getByTestId('balance')).toHaveText((before + 500).toLocaleString('en-US'))
-  await owner.getByRole('button', { name: 'Top up' }).click()
-  await owner.getByRole('dialog').getByRole('button', { name: /Buy for R700/ }).click()
-  await expect(owner.getByRole('status')).toContainText('1,500 credits added.')
-  await expect(owner.getByTestId('balance')).toHaveText((before + 2000).toLocaleString('en-US'))
-  await expect(owner.getByTestId('credits')).toContainText((before + 2000).toLocaleString('en-US'))
+  // With the card saved, the next top-up is one click: the slider starts on 20,000 emails.
+  await owner.goto('/billing?tab=messages')
+  await owner.getByRole('button', { name: 'Top up emails' }).click()
+  await owner.getByRole('dialog').getByRole('button', { name: 'Pay R440' }).click()
+  await expect(owner.getByRole('status')).toContainText('20k emails added.')
+  expect((await left()).email.topUps).toBe(before.email.topUps + 20_000)
+  await expect(owner.getByTestId('messages-email')).toContainText('top-up emails left')
 
   // Each charge has an invoice, which downloads as a PDF. With usage this month, invoices are the second tab.
-  const tab = owner.getByRole('tab', { name: 'Invoices' })
-  if (await tab.isVisible()) await tab.click()
+  await owner.getByRole('tab', { name: 'Invoices' }).click()
   const invoices = owner.getByTestId('invoices')
   await expect(invoices.getByRole('row')).toHaveCount(2)
-  await expect(invoices).toContainText('1,500 credit top-up')
-  await expect(invoices).toContainText('R700')
+  await expect(invoices).toContainText('20,000 emails top-up')
+  await expect(invoices).toContainText('R440')
   const [download] = await Promise.all([owner.waitForEvent('download'), invoices.getByRole('button', { name: /Download invoice/ }).first().click()])
   expect(readFileSync(await download.path(), 'latin1').startsWith('%PDF-1.4')).toBe(true)
   await owner.screenshot({ path: 'test-results/phase7-billing.png' })

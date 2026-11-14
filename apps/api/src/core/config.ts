@@ -135,7 +135,7 @@ export const billingConfig = () =>
 
 export type BillingConfig = ReturnType<typeof billingConfig>
 
-/** Settings for building apps: the sandboxes, the models and what a credit is worth. */
+/** Settings for building apps: the sandboxes, the models and what the AI costs in rand. */
 export const buildConfig = () =>
   loadEnv({
     // Straight to Postgres: LISTEN does not work through PgBouncer.
@@ -156,9 +156,11 @@ export const buildConfig = () =>
     PLAN_MODEL: z.string().default('claude-haiku-5-5'),
     // The second attempt at a step whose first attempt failed its checks.
     ESCALATION_MODEL: z.string().default('claude-opus-5-5'),
-    // What the model costs is metered in US dollars, turned into rand, then into credits.
-    // Both are placeholders until prices are set.
-    USD_ZAR: z.coerce.number().positive().default(16.8),
+    // What the model costs is metered in US dollars and turned into rand at the day's rate
+    // (features/usage/rates.ts), for the build usage limits. The rate is never counted lower than
+    // this floor, which is also the rate in use until the first one is read. The builder sizes
+    // its steps in credits of CREDIT_RAND each.
+    USD_ZAR_FLOOR: z.coerce.number().positive().default(16.8),
     CREDIT_RAND: z.coerce.number().positive().default(0.25),
   })
 

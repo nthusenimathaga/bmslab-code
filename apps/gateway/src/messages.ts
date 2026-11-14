@@ -2,6 +2,7 @@ import { createHmac, timingSafeEqual } from 'node:crypto'
 import { schema, type Db } from '@bms/db'
 import { bulksmsEvents, emailDriver, resendEvent, smsDriver, type EmailMessage } from '@bms/providers'
 import { BOUNCE_LIMIT, BULK_RECIPIENTS_PER_HOUR, COMPLAINT_LIMIT, RATE_MIN_EMAILS, isStop, marketingBlocked } from '@bms/shared/limits'
+import { monthWindow } from '@bms/shared/usage'
 import { and, asc, desc, eq, gte, inArray, sql } from 'drizzle-orm'
 import type { FastifyBaseLogger, FastifyInstance } from 'fastify'
 import { z } from 'zod'
@@ -18,8 +19,11 @@ import { mayReceiveTest, tenantOf, type Tenant } from './tenant'
  *   - nobody who opted out is written to again, and a text to them is never sent;
  *   - marketing needs the app to have declared it, the person's recorded consent, and an hour
  *     the law allows;
- *   - each app has a daily limit by plan, and all apps together an hourly limit on email,
- *     under which the rest wait their turn.
+ *   - a workspace's apps share a monthly allowance of texts and emails, Test and Online
+ *     together, then any top-ups it bought; past both, nothing more is sent until the month
+ *     resets. All apps together have an hourly limit on email, under which the rest wait.
+ *     A sign-in code by SMS that is refused for this reason goes by email instead, where the
+ *     person has an address: the app's own sign-in does that.
  * Two Safety checks watch the sending itself. An app whose mail bounces or draws complaints too
  * often is stopped, and an app that writes to many different people within an hour is flagged
  * for a person at BMS to look at.
@@ -40,7 +44,6 @@ class Refused extends Error {
 
 /** Statuses that mean a message went out, or will: the ones that count against a limit. */
 const counted = ['sent', 'delivered', 'bounced', 'complained', 'queued'] as const
-const startOfToday = sql`date_trunc('day', now() at time zone 'Africa/Johannesburg') at time zone 'Africa/Johannesburg'`
 
 const emailBody = z.object({
   to: z.email(),
@@ -106,12 +109,37 @@ export function createMessages(deps: { db: Db; config: GatewayConfig; events: Ap
       if (hours) throw new Refused(403, 'outside_hours', hours)
     }
 
-    const limit = tenant.daily[message.channel]
-    const today = await sentSince(and(eq(schema.messageLog.appId, tenant.appId), eq(schema.messageLog.env, tenant.env), eq(schema.messageLog.channel, message.channel), gte(schema.messageLog.createdAt, startOfToday)))
-    if (today >= limit) {
-      throw new Refused(429, 'over_quota', `This app has reached its package’s limit of ${limit} ${message.channel === 'sms' ? 'SMSes' : 'emails'} for today.`)
-    }
+    return allowance(tenant, message.channel)
   }
+
+  /**
+   * Room for one more message this month: within the allowance, or paid by a top-up, oldest
+   * first. Gives the top-up it used, to hand back if the provider then refuses the message.
+   */
+  async function allowance(tenant: Tenant, channel: 'email' | 'sms'): Promise<{ topUpId: string | null }> {
+    const month = monthWindow(new Date(), tenant.anchorAt)
+    const mine = tenant.workspaceId
+      ? sql`${schema.messageLog.appId} in (select id from apps where workspace_id = ${tenant.workspaceId})`
+      : eq(schema.messageLog.appId, tenant.appId)
+    const used = await sentSince(and(mine, eq(schema.messageLog.channel, channel), gte(schema.messageLog.createdAt, month.start)))
+    if (used < tenant.allowance[channel]) return { topUpId: null }
+    if (tenant.workspaceId) {
+      const { rows } = await db.execute<{ id: string }>(sql`
+        update message_top_ups set used = used + 1
+        where id = (
+          select id from message_top_ups
+          where workspace_id = ${tenant.workspaceId} and channel = ${channel} and expires_at > now() and used < amount
+          order by created_at limit 1 for update skip locked
+        )
+        returning id`)
+      if (rows[0]) return { topUpId: rows[0].id }
+    }
+    const name = channel === 'sms' ? 'SMS' : 'emails'
+    throw new Refused(402, `${channel}_used_up`, `This month’s ${tenant.allowance[channel].toLocaleString('en-US')} ${name} are used up. The owner can top up on the Billing page.`)
+  }
+
+  /** Give back a top-up's message that was never sent. */
+  const handBack = (topUpId: string | null) => (topUpId ? db.update(schema.messageTopUps).set({ used: sql`${schema.messageTopUps.used} - 1` }).where(eq(schema.messageTopUps.id, topUpId)) : null)
 
   const emailsThisHour = () => sentSince(and(eq(schema.messageLog.channel, 'email'), sql`${schema.messageLog.status} <> 'queued'`, gte(schema.messageLog.createdAt, sql`now() - interval '1 hour'`)))
 
@@ -130,8 +158,9 @@ export function createMessages(deps: { db: Db; config: GatewayConfig; events: Ap
     // app is told nothing different, so it behaves in Test as it will in Live.
     if (tenant.env === 'test' && !tenant.stopped && !(await mayReceiveTest(db, tenant, recipient))) return log_({ status: 'dropped' })
 
+    let paid: { topUpId: string | null }
     try {
-      await check(tenant, message)
+      paid = await check(tenant, message)
     } catch (err) {
       if (err instanceof Refused) await log_({ status: 'refused', detail: err.message })
       throw err
@@ -144,6 +173,7 @@ export function createMessages(deps: { db: Db; config: GatewayConfig; events: Ap
     const result = await (message.channel === 'email' ? emails.send(message.email) : texts.send({ to: recipient, text: body })).catch((err: Error) => err)
     if (result instanceof Error) {
       log.error(result)
+      await handBack(paid.topUpId)
       await log_({ status: 'failed', detail: 'The provider did not accept it.' })
       throw new Refused(502, 'send_failed', 'The message could not be sent.')
     }
@@ -175,7 +205,7 @@ export function createMessages(deps: { db: Db; config: GatewayConfig; events: Ap
       rule: 'bulk-sending',
       reason: 'The app wrote to many different people within an hour, so it is not clear each of them asked to hear from it.',
       evidence: `${hour.people} different ${channel === 'sms' ? 'numbers were texted' : 'addresses were emailed'} in the last hour`,
-      done: 'Nothing was stopped. Sending stays inside the app’s daily limit and the hourly cap on email.',
+      done: 'Nothing was stopped. Sending stays inside the workspace’s monthly allowance and the hourly cap on email.',
     })
   }
 

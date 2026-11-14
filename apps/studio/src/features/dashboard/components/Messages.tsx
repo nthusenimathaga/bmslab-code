@@ -1,9 +1,11 @@
+import type { MessageUsage } from '@bms/shared/account'
 import type { Messages as MessagesData, MessageEntry } from '@bms/shared/dashboard'
+import { Link } from '@tanstack/react-router'
 import { useState, type FormEvent } from 'react'
 import { Icon } from '../../../components/Icon'
 import { Problem } from '../../../components/Problem'
 import { api } from '../../../lib/api'
-import { when } from '../../../lib/format'
+import { count, when } from '../../../lib/format'
 import { useAction } from '../../../lib/hooks'
 import type { SectionProps } from '../sections'
 import { useLoad } from '../useLoad'
@@ -63,9 +65,15 @@ export function Messages({ appId, env, canChange }: SectionProps) {
       )}
 
       <div className="sent-today">
-        <Allowance icon="message" label="SMSes today" used={data.today.sms} limit={data.limit.sms} />
-        <Allowance icon="mail" label="Emails today" used={data.today.email} limit={data.limit.email} />
+        <Allowance icon="message" label="SMS this month" usage={data.month.sms} />
+        <Allowance icon="mail" label="Emails this month" usage={data.month.email} />
       </div>
+      <p className="sub" style={{ marginTop: 10 }}>
+        Shared by all your apps.{' '}
+        <Link to="/billing" search={{ tab: 'messages' }}>
+          Top up on Billing
+        </Link>
+      </p>
       <p className="sub" style={{ marginTop: 10 }}>
         Texts start with “{data.smsPrefix}” · Emails come from {data.emailFrom}
       </p>
@@ -153,8 +161,11 @@ export function Messages({ appId, env, canChange }: SectionProps) {
 }
 
 /** One kind of message: how many went out today, against what the plan allows. */
-function Allowance(props: { icon: 'message' | 'mail'; label: string; used: number; limit: number }) {
-  const full = props.used >= props.limit
+/** The workspace's month of one kind of message: the allowance first, then any top-ups. */
+function Allowance(props: { icon: 'message' | 'mail'; label: string; usage: MessageUsage }) {
+  const { used, allowance, topUps } = props.usage
+  const total = allowance + topUps
+  const full = used >= total
   return (
     <div className="card">
       <span className="ico-tile">
@@ -163,10 +174,14 @@ function Allowance(props: { icon: 'message' | 'mail'; label: string; used: numbe
       <div>
         <p className="sub">{props.label}</p>
         <b>
-          {props.used} <span className="sub">of {props.limit}</span>
+          {count(used)}{' '}
+          <span className="sub">
+            of {count(allowance)}
+            {topUps ? ` + ${count(topUps)} top-up` : ''}
+          </span>
         </b>
         <span className={`track${full ? ' full' : ''}`}>
-          <span style={{ width: `${Math.min(100, (props.used / Math.max(1, props.limit)) * 100)}%` }} />
+          <span style={{ width: `${Math.min(100, (used / Math.max(1, total)) * 100)}%` }} />
         </span>
       </div>
     </div>

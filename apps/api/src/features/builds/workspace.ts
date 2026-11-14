@@ -9,7 +9,7 @@ import type { AppService } from '../apps/service'
 import { attachmentTypes, findApp, latestPlan } from '../briefs/service'
 import { requireBuilding } from '../billing/service'
 import { requireActive } from '../safety/service'
-import { balance } from '../credits/service'
+import { building, heldCents, onPaidPlan, requireRoom, wontFit, type Credit } from '../usage/service'
 import type { RequestRouter } from './router'
 import { CHANGE_BUDGET, QUESTION_BUDGET, openRun, type RunService } from './service'
 
@@ -21,7 +21,7 @@ import { CHANGE_BUDGET, QUESTION_BUDGET, openRun, type RunService } from './serv
 type Run = typeof schema.runs.$inferSelect
 type Chat = typeof schema.chats.$inferSelect
 
-export function createWorkspaceService(deps: { db: Db; runs: RunService; apps: AppService; router: RequestRouter; storage: S3Client; bucket: string }) {
+export function createWorkspaceService(deps: { db: Db; runs: RunService; apps: AppService; router: RequestRouter; storage: S3Client; bucket: string; credit: Credit }) {
   const { db, runs, apps } = deps
 
   async function findChat(viewer: Member, appId: string, chatId: string) {
@@ -105,12 +105,11 @@ export function createWorkspaceService(deps: { db: Db; runs: RunService; apps: A
       const plan = await latestPlan(db, chat.appId)
       if (!plan) throw refuse(409, 'no_plan', 'Finish your summary and create build steps first.')
       if (said.mode === 'build' && plan.status !== 'approved') throw refuse(409, 'not_approved', 'Approve the build steps first (or use Plan mode to ask questions).')
-      const credits = await balance(db, viewer.workspace.id)
-      if (credits <= 0) throw refuse(402, 'credits', '0 credits left. Top up to keep building.')
-      if (said.mode === 'build') {
-        await requireBuilding(db, viewer.workspace.id)
-        await requireActive(db, viewer.workspace.id)
-      }
+      // A question or a change is something new, so it needs the plan paid or on its trial, and room
+      // in today's, this week's and this month's building.
+      await requireBuilding(db, viewer.workspace.id)
+      await requireRoom(db, viewer.workspace.id)
+      if (said.mode === 'build') await requireActive(db, viewer.workspace.id)
 
       const { text, mode, ...context } = said
       await db.insert(schema.chatMessages).values({ chatId: chat.id, role: 'user', kind: 'text', text, data: { mode, ...context } })
@@ -119,6 +118,10 @@ export function createWorkspaceService(deps: { db: Db; runs: RunService; apps: A
       }
       // A question goes to the quick model; a change is sized first and sent to the model that fits.
       const routed = mode === 'build' ? await deps.router.route(text, context, CHANGE_BUDGET) : { model: undefined, budget: QUESTION_BUDGET }
+      // Work that may pass a limit still starts; the owner hears first that it may pause part way.
+      const size = routed.budget * deps.credit.CREDIT_RAND * 100 + (await heldCents(db, viewer.workspace.id, deps.credit))
+      const warning = wontFit(await building(db, viewer.workspace.id), size)
+      if (warning) await db.insert(schema.chatMessages).values({ chatId: chat.id, role: 'assistant', kind: 'text', text: warning, data: {} })
       await runs.enqueue({
         appId: chat.appId,
         chatId: chat.id,
@@ -126,7 +129,7 @@ export function createWorkspaceService(deps: { db: Db; runs: RunService; apps: A
         prompt: text,
         context,
         model: routed.model,
-        budget: Math.min(routed.budget, credits),
+        budget: routed.budget,
         sessionId: chat.sessionId,
         userId: viewer.user.id,
       })
@@ -161,11 +164,15 @@ export function createWorkspaceService(deps: { db: Db; runs: RunService; apps: A
 
     /** "Try again" on a step that failed. */
     async retry(viewer: Member, run: Run) {
-      if ((await balance(db, viewer.workspace.id)) <= 0) throw refuse(402, 'credits', '0 credits left. Top up to keep building.')
+      await requireBuilding(db, viewer.workspace.id)
+      await requireRoom(db, viewer.workspace.id)
       if (!(await runs.retry(run, viewer.user.id))) throw refuse(409, 'not_failed', 'That build is not waiting to be tried again.')
     },
 
-    /** What to do about a step that needs more credits than planned. */
+    /**
+     * What to do about a step that paused: bigger than planned, or at a building limit. Carrying on
+     * from a limit needs room again; any other choice is checked against the limits when it starts.
+     */
     async decide(viewer: Member, run: Run, choice: 'approve' | 'simple' | 'stop') {
       const [message] = await db
         .select()
@@ -174,8 +181,10 @@ export function createWorkspaceService(deps: { db: Db; runs: RunService; apps: A
         .orderBy(desc(schema.chatMessages.createdAt))
         .limit(1)
       if (!message || run.status !== 'paused') throw refuse(409, 'not_paused', 'That step is not waiting for a decision.')
-      if (choice === 'approve' && Number(message.data.needs) > (await balance(db, viewer.workspace.id))) {
-        throw refuse(402, 'credits', 'Not enough credits. Choose Keep it simple or top up first.')
+      if (message.data.limit && choice !== 'stop') {
+        await requireBuilding(db, viewer.workspace.id)
+        // Once the plan is paid, a first build that paused on the trial carries on whatever is left.
+        if (!run.stepKey || !(await onPaidPlan(db, viewer.workspace.id))) await requireRoom(db, viewer.workspace.id)
       }
       await runs.decide(run, message, choice)
     },

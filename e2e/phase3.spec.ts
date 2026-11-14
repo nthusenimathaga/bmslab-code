@@ -16,17 +16,16 @@ const VIEWER = `thabo+${run}@example.co.za`
 const BUSINESS = "Lerato's Hair Studio"
 const ONE_PIXEL_PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==', 'base64')
 
-/** The plan page's steps as [title, credits]; a removed step has no credits. */
-const planSteps = (page: Page) =>
-  page.locator('ol.steps li').evaluateAll((rows) =>
-    rows.map((row) => ({
-      key: row.getAttribute('data-step')!,
-      title: row.querySelector('b')!.textContent!,
-      credits: Number(row.querySelector('.cr')!.textContent) || 0,
-      removed: row.classList.contains('off'),
-    })),
-  )
-const planTotal = async (page: Page) => Number((await page.getByTestId('plan-total').textContent())!.replace(/\D/g, ''))
+/** The plan the page shows, from the API: owners see shares of their building, the builder sizes steps in credits. */
+type PlanStep = { key: string; title: string; removed: boolean; estimate: number; budget: number | null }
+const planOf = async (page: Page) => {
+  const appId = /\/apps\/([^/?]+)/.exec(page.url())![1]!
+  return (await (await page.request.get(`/api/apps/${appId}/plan`)).json()) as { total: number; share: number; steps: PlanStep[] }
+}
+/** The steps as [title, credits]; a removed step has no credits. */
+const planSteps = async (page: Page) =>
+  (await planOf(page)).steps.map((s) => ({ key: s.key, title: s.title, credits: s.removed ? 0 : (s.budget ?? s.estimate), removed: s.removed }))
+const planTotal = async (page: Page) => (await planOf(page)).total
 
 test.describe.configure({ mode: 'serial' })
 
@@ -69,8 +68,8 @@ test('an invited owner signs in and finishes setup', async () => {
 
   await expect(owner.getByRole('heading', { name: 'No apps yet' })).toBeVisible()
   await expect(owner.getByText(BUSINESS)).toBeVisible()
-  // The month's allowance is there from the start.
-  await expect(owner.getByTestId('credits')).toHaveText('2,000 credits')
+  // The building ring is there from the start, with nothing used yet.
+  await expect(owner.getByTestId('usage')).toHaveAttribute('aria-label', 'Build usage: 0% used')
 
   // The invite is used up.
   const again = await owner.request.post('/api/auth/start', {
@@ -171,7 +170,7 @@ test('the owner removes and restores a plan step', async () => {
   expect(await planTotal(owner)).toBe(before)
 })
 
-test('the owner approves the plan, and the ledger shows the budgets', async () => {
+test('the owner approves the plan, and each step keeps its budget', async () => {
   // Approve with one step left out, so budgets are seen to follow the plan as approved.
   await owner.getByRole('button', { name: 'Remove Change or cancel' }).click()
   await expect(owner.getByRole('button', { name: 'Restore Change or cancel' })).toBeVisible()
@@ -190,13 +189,10 @@ test('the owner approves the plan, and the ledger shows the budgets', async () =
   for (const step of plan.steps) expect(step.budget).toBe(step.removed ? null : step.estimate)
   expect(plan.steps.find((s) => s.key === 'change-cancel')?.removed).toBe(true)
 
-  type Entry = { kind: string; amount: number; period: string | null }
-  const ledger = (await (await owner.request.get('/api/credits')).json()) as { balance: number; period: string; resetsOn: string; entries: Entry[] }
-  expect(ledger.balance).toBe(2000)
-  expect(ledger.entries).toEqual([expect.objectContaining({ kind: 'allowance', amount: 2000, period: ledger.period })])
-  expect(ledger.resetsOn).toMatch(/^\d{4}-\d{2}-01$/)
-  // Budgets fit inside what the workspace has.
-  expect(total).toBeLessThanOrEqual(ledger.balance)
+  // Approving uses nothing: building counts only what finished steps cost.
+  const me = (await (await owner.request.get('/api/me')).json()) as { usage: Record<'day' | 'week' | 'month', { percent: number }>; plan: { state: string } }
+  expect(me.plan.state).toBe('trial')
+  expect(me.usage.month.percent).toBe(0)
 
   // An approved brief is locked.
   const edit = await owner.request.post(`/api/apps/${chatAppId}/brief/messages`, {
@@ -207,7 +203,7 @@ test('the owner approves the plan, and the ledger shows the budgets', async () =
 
   // An approved plan can no longer be trimmed.
   await owner.goto(`/apps/${chatAppId}/plan`)
-  await expect(owner.getByText('Approved. Each step has its credit budget.')).toBeVisible()
+  await expect(owner.getByText('Approved! The build steps run in this order.')).toBeVisible()
   await expect(owner.getByRole('button', { name: /^Remove / })).toHaveCount(0)
 
   await owner.goto('/')
@@ -263,6 +259,7 @@ test('the owner completes a brief one question at a time', async () => {
   await expect(owner.getByRole('heading', { name: 'Build Steps' })).toBeVisible()
   // An ordinary salon brief costs what the recipes cost.
   expect(await planTotal(owner)).toBe(420)
+  await expect(owner.getByTestId('plan-total')).toContainText('of this month’s build usage')
   expect((await planSteps(owner)).find((s) => s.key === 'deposits')).toMatchObject({ title: 'Deposits', credits: 65 })
 })
 

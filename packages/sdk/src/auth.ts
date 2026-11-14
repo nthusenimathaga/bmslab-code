@@ -1,6 +1,6 @@
 import { betterAuth } from 'better-auth'
 import { drizzleAdapter } from 'better-auth/adapters/drizzle'
-import { createAuthMiddleware } from 'better-auth/api'
+import { APIError, createAuthMiddleware } from 'better-auth/api'
 import { fromNodeHeaders } from 'better-auth/node'
 import { phoneNumber } from 'better-auth/plugins/phone-number'
 import { eq } from 'drizzle-orm'
@@ -9,6 +9,7 @@ import type { FastifyInstance, FastifyRequest } from 'fastify'
 import { record } from './activity'
 import { email, type Email } from './email'
 import { HttpError } from './errors'
+import { GatewayError } from './gateway'
 import { signInList, type SignInMethod } from './manifest'
 import { authAccounts, authRateLimits, authSessions, authUsers, authVerifications } from './schema'
 import { appSettings, authSettings } from './settings'
@@ -125,8 +126,19 @@ export function createAuth<TSchema extends Record<string, unknown>>(options: Aut
           phoneNumber({
             expiresIn: CODE_MINUTES * 60,
             phoneNumberValidator: (phone) => /^\+[1-9]\d{7,14}$/.test(phone),
+            // When the business's SMS are used up, the code goes by email to a person who has one.
             sendOTP: async ({ phoneNumber: to, code }) => {
-              await sms.send({ to, text: `Your sign-in code is ${code}. It expires in ${CODE_MINUTES} minutes.` })
+              const text = `Your sign-in code is ${code}. It expires in ${CODE_MINUTES} minutes.`
+              try {
+                await sms.send({ to, text })
+              } catch (err) {
+                if (!(err instanceof GatewayError) || err.code !== 'sms_used_up') throw err
+                const [user] = await options.db.select({ email: authUsers.email }).from(authUsers).where(eq(authUsers.phoneNumber, to)).limit(1)
+                if (!user || user.email.endsWith(NO_EMAIL)) {
+                  throw new APIError('FORBIDDEN', { message: 'Logins by SMS are paused for now. Ask the business to top up, or log in with email.' })
+                }
+                await email.send({ to: user.email, subject: 'Your sign-in code', text: `${text}\n\nIt came by email because this app’s SMS are paused for now.` })
+              }
             },
             // The first right code creates the account. The person adds their name afterwards.
             signUpOnVerification: {

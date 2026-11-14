@@ -11,7 +11,9 @@ export function FailedCard({ m, on }: { m: Of<'failed'>; on: ChatActions }) {
   const help = useAction()
   // A help request with this build attached, so the team sees what failed without being told.
   const getHelp = async () => {
-    const sent = await help.run(() => api('/help', { body: { topic: 'build', appId: on.appId, runId: m.runId, message: `${m.title}\n\n${m.text}`, access: true } }))
+    const sent = await help.run(() =>
+      api('/help', { body: { topic: 'build', appId: on.appId, runId: m.runId, message: `${m.title}\n\n${m.text}`, access: true } }),
+    )
     if (sent) setAsked(true)
   }
   return (
@@ -44,7 +46,7 @@ export function FailedCard({ m, on }: { m: Of<'failed'>; on: ChatActions }) {
         </p>
       )}
       {help.error && <p className="sub">{help.error}</p>}
-      <p className="sub">No credits were used for this failed try.</p>
+      {!m.counted && <p className="sub">This failed try doesn’t count toward your build usage.</p>}
       {details && <RunDetailsPopup appId={on.appId} runId={m.runId} onClose={() => setDetails(false)} />}
     </div>
   )

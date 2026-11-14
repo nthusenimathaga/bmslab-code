@@ -2,7 +2,7 @@ import type { BuildRow, Overview as OverviewData } from '@bms/shared/admin'
 import { Link, createFileRoute } from '@tanstack/react-router'
 import { Meter, percent } from '../features/admin/parts'
 import { api } from '../lib/api'
-import { ago, credits } from '../lib/format'
+import { ago, rand } from '../lib/format'
 
 export const Route = createFileRoute('/_app/admin/')({
   loader: () => api<OverviewData>('/admin/overview'),
@@ -48,13 +48,19 @@ export function BuildsTable({ builds }: { builds: BuildRow[] }) {
   )
 }
 
+/** The rand to the dollar AI costs count at, and where it came from. */
+const usdZar = (r: { rate: number; market: number | null; day: string | null; source: string }) =>
+  r.source.startsWith('floor')
+    ? `R${r.rate.toFixed(2)} a dollar (the floor)`
+    : `R${r.rate.toFixed(2)} a dollar (market R${r.market!.toFixed(2)} on ${r.day}${r.source === 'operator' ? ', set by hand' : ''})`
+
 function Overview() {
   const o = Route.useLoaderData()
   const kpis = [
     ['Online apps', o.liveApps, `+${o.liveThisWeek} this week`],
     ['Builds running', o.buildsRunning, `${o.buildsQueued} queued`],
     ['Waiting for check', o.reviewsWaiting, o.oldestReview ? `Oldest ${ago(o.oldestReview).replace(' ago', '')}` : 'Nothing waiting'],
-    ['Credits today', credits(o.creditsToday), `${o.workspacesToday} ${o.workspacesToday === 1 ? 'workspace' : 'workspaces'}`],
+    ['Build usage today', rand(Math.round(o.buildingTodayCents)), `${o.workspacesToday} ${o.workspacesToday === 1 ? 'workspace' : 'workspaces'}`],
   ] as const
   const limits = [
     ['Emails this hour', `${o.emailThisHour} / ${o.emailCap}`],
@@ -62,6 +68,8 @@ function Overview() {
     ['Spam report %', percent(o.complaintRate, 2)],
     ['Security log exported', o.auditExported ?? 'Not yet'],
     ['Last backup', o.lastBackup ? ago(o.lastBackup) : 'Not yet'],
+    ['AI costs count at', usdZar(o.usdZar)],
+    ['Rand rate read', o.usdZar.checkedAt ? ago(o.usdZar.checkedAt) : 'Not yet'],
   ] as const
   return (
     <>

@@ -3,7 +3,7 @@ import { parseArgs } from 'node:util'
 import { createDb, schema } from '@bms/db'
 import { newInviteCode } from '@bms/shared'
 import { desc, eq } from 'drizzle-orm'
-import { appsConfig, billingConfig, serverConfig } from './core/config'
+import { appsConfig, billingConfig, buildConfig, serverConfig } from './core/config'
 import { createMailer } from './core/mail'
 import { createNotifier } from './core/notify'
 import { createAppService } from './features/apps/service'
@@ -13,6 +13,7 @@ import { createBilling } from './features/billing/service'
 import { createHelpService } from './features/help/service'
 import { createDomainService } from './features/domains/service'
 import { createShareService } from './features/share/service'
+import { createRates } from './features/usage/rates'
 
 /**
  * Operator commands, run inside the API pod. The admin console is how the platform is run
@@ -27,7 +28,7 @@ import { createShareService } from './features/share/service'
  * Each prints its result as JSON.
  */
 const usage = `Usage:
-  invite:create [--email <address>] [--business "<name>"] [--credits <n>] [--days 14|30]
+  invite:create [--email <address>] [--business "<name>"] [--days 14|30]
   mail:last <address>          the newest email the platform sent to an address
   flag:list                    open Safety flags
   flag:dismiss <id>
@@ -55,8 +56,14 @@ const usage = `Usage:
   help:list                            help requests waiting for the team
   help:reply <request id> "<text>" [--name <your name>] [--close]
   help:open <request id>               a link to the app in Test, while the owner's permission lasts
-  billing:run [--date <YYYY-MM-DD>] [--workspace <a member's email>]   run the monthly charge and its reminders now or as if on a date, for every workspace or one
-  plan:set <key> [--price <cents>] [--credits <n>] [--sms <a day>] [--emails <a day>]   change what a plan costs and allows`
+  billing:run [--date <YYYY-MM-DD>] [--workspace <a member's email>]   run trials, renewals and reminders now or as if on a date, for every workspace or one
+  trial:set <a member's email> --days <n>   end the workspace's trial that many days from now; 0 ends it now
+  storage:measure                      measure every app's files and database now, and tell owners who are near a limit
+  plan:set <key> [--price <cents a month>] [--yearly <cents a month, paid yearly>] [--sms <a month>] [--emails <a month>]
+           [--day <cents>] [--week <cents>] [--month <cents>]   change what a plan costs and allows; build usage limits are rand cents of AI cost
+  rate:show                            the rand to the dollar AI costs count at now, and where it came from
+  rate:refresh                         read the day's rate from the feed now
+  rate:set <rand to one dollar>        set the market rate by hand, when the feed is down or wrong; the buffer goes on top`
 
 async function main() {
   const { positionals, values } = parseArgs({
@@ -67,7 +74,6 @@ async function main() {
       limit: { type: 'string' },
       email: { type: 'string' },
       business: { type: 'string' },
-      credits: { type: 'string' },
       days: { type: 'string' },
       workspace: { type: 'string' },
       version: { type: 'string' },
@@ -77,6 +83,10 @@ async function main() {
       price: { type: 'string' },
       sms: { type: 'string' },
       emails: { type: 'string' },
+      yearly: { type: 'string' },
+      day: { type: 'string' },
+      week: { type: 'string' },
+      month: { type: 'string' },
     },
   })
   const [command, arg, ...rest] = positionals
@@ -111,7 +121,7 @@ async function main() {
       const paying = billingConfig()
       return {
         help: createHelpService({ db, mail, studioUrl: server.STUDIO_URL, supportEmail: paying.SUPPORT_EMAIL, log }),
-        billing: createBilling({ db, config: { ...paying, STUDIO_URL: server.STUDIO_URL, SECRETS_KEY: config.SECRETS_KEY }, notify, log }),
+        billing: createBilling({ db, config: { ...paying, STUDIO_URL: server.STUDIO_URL, SECRETS_KEY: config.SECRETS_KEY }, apps, notify, log }),
         notify,
       }
     }
@@ -119,9 +129,13 @@ async function main() {
       const server = serverConfig()
       return createAudit({ db, storage: createStorage(server), bucket: server.S3_PLATFORM_BUCKET })
     }
+    const exchange = () => createRates({ db, floor: buildConfig().USD_ZAR_FLOOR, audit: audit(), log })
     /** Commands that only look. The rest are written to the audit log. */
-    const readOnly = ['mail:last', 'flag:list', 'edge:routes', 'app:probe-live', 'app:live-reads', 'app:messages', 'app:payments', 'run:events', 'help:list', 'audit:verify']
+    const readOnly = ['rate:show', 'mail:last', 'flag:list', 'edge:routes', 'app:probe-live', 'app:live-reads', 'app:messages', 'app:payments', 'run:events', 'help:list', 'audit:verify']
     const commands: Record<string, () => Promise<unknown>> = {
+      'rate:show': () => exchange().current(),
+      'rate:refresh': async () => (await exchange().refresh(new Date(), true)) ?? 'The feed could not be read. The last rate stays in use.',
+      'rate:set': () => exchange().set(Number(need())),
       'app:stop': async () => {
         const [reason] = rest
         if (!reason) throw new Error(usage)
@@ -171,12 +185,40 @@ async function main() {
         await platform().billing.tick(now, member?.workspaceId)
         return { ran: now.toISOString(), workspace: values.workspace ?? 'all' }
       },
+      'trial:set': async () => {
+        const days = Number(values.days)
+        if (!values.days || !Number.isInteger(days) || days < 0) throw new Error(usage)
+        const [member] = await db
+          .select({ workspaceId: schema.memberships.workspaceId })
+          .from(schema.memberships)
+          .innerJoin(schema.users, eq(schema.users.id, schema.memberships.userId))
+          .where(eq(schema.users.email, need().toLowerCase()))
+          .orderBy(schema.memberships.createdAt)
+          .limit(1)
+        if (!member) throw new Error(`${need()} is not in a workspace`)
+        const trialEndsAt = new Date(Date.now() + days * 24 * 60 * 60_000)
+        const [workspace] = await db
+          .update(schema.workspaces)
+          .set({ trialEndsAt, trialTold: null })
+          .where(eq(schema.workspaces.id, member.workspaceId))
+          .returning({ name: schema.workspaces.name, paidUntil: schema.workspaces.paidUntil })
+        // A trial put back in the future gets its Online apps back; one ended now is held by the next billing:run.
+        if (days > 0) await platform().billing.setOnlinePaused(member.workspaceId, false)
+        return { workspace: workspace!.name, trialEndsAt: trialEndsAt.toISOString(), paid: Boolean(workspace!.paidUntil) }
+      },
+      'storage:measure': async () => {
+        await platform().billing.storageChecked()
+        return db.select({ app: schema.appEnvs.appId, env: schema.appEnvs.env, files: schema.appEnvs.filesBytes, database: schema.appEnvs.databaseBytes }).from(schema.appEnvs)
+      },
       'plan:set': async () => {
         const set = {
           ...(values.price && { priceCents: Number(values.price) }),
-          ...(values.credits && { monthlyCredits: Number(values.credits) }),
-          ...(values.sms && { dailySms: Number(values.sms) }),
-          ...(values.emails && { dailyEmails: Number(values.emails) }),
+          ...(values.yearly && { yearlyPriceCents: Number(values.yearly) }),
+          ...(values.sms && { monthlySms: Number(values.sms) }),
+          ...(values.emails && { monthlyEmails: Number(values.emails) }),
+          ...(values.day && { buildDayCents: Number(values.day) }),
+          ...(values.week && { buildWeekCents: Number(values.week) }),
+          ...(values.month && { buildMonthCents: Number(values.month) }),
         }
         if (!Object.keys(set).length) throw new Error(usage)
         const [plan] = await db.update(schema.plansCatalog).set(set).where(eq(schema.plansCatalog.key, need())).returning()
@@ -190,7 +232,6 @@ async function main() {
           code: newInviteCode(),
           email: values.email?.trim().toLowerCase(),
           business: values.business,
-          credits: Number(values.credits ?? 0),
           expiresAt: new Date(Date.now() + days * 24 * 60 * 60_000),
         }
         await db.insert(schema.invites).values(invite)

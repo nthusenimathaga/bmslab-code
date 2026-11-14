@@ -4,10 +4,11 @@ import { schema, type Db } from '@bms/db'
 import { newId } from '@bms/shared'
 import { briefSchema, emptyBrief, type Brief, type BriefMessage } from '@bms/shared/brief'
 import { themeSchema } from '@bmslab/sdk/manifest'
-import { and, desc, eq, isNull } from 'drizzle-orm'
+import { and, desc, eq, isNull, sql } from 'drizzle-orm'
 import type { FastifyBaseLogger } from 'fastify'
 import { refuse, type Member } from '../../core/http'
 import { appStatus } from '../builds/service'
+import { terms } from '../usage/service'
 import type { BriefAgent } from './agent'
 
 /**
@@ -89,9 +90,18 @@ export function createBriefService(deps: { db: Db; agent: BriefAgent; storage: S
       )
     },
 
-    /** Start an app: a draft with an empty brief. */
+    /** Start an app: a draft with an empty brief. The plan allows so many apps that are not online. */
     async create(viewer: Member) {
       const { workspace, user } = viewer
+      const { plan } = await terms(db, workspace.id)
+      const [notOnline] = await db
+        .select({ n: sql<number>`count(*)::int` })
+        .from(schema.apps)
+        .leftJoin(schema.appEnvs, and(eq(schema.appEnvs.appId, schema.apps.id), eq(schema.appEnvs.env, 'live')))
+        .where(and(eq(schema.apps.workspaceId, workspace.id), isNull(schema.apps.deletedAt), sql`${schema.appEnvs.version} is null`))
+      if ((notOnline?.n ?? 0) >= plan.testApps) {
+        throw refuse(409, 'too_many_apps', `You have ${plan.testApps} apps in Test. Delete one you no longer need to make another.`)
+      }
       const id = newId()
       await db.transaction(async (tx) => {
         await tx.insert(schema.apps).values({ id, name: 'New app', workspaceId: workspace.id, createdBy: user.id })

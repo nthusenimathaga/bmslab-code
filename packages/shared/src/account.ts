@@ -3,6 +3,8 @@
  * Nothing here touches Node.
  */
 
+import type { BuildUsage, Channel } from './usage'
+
 export type Invoice = {
   id: string
   number: number
@@ -12,24 +14,65 @@ export type Invoice = {
   status: 'pending' | 'paid' | 'failed'
 }
 
+export const cycles = ['monthly', 'yearly'] as const
+export type Cycle = (typeof cycles)[number]
+
+/** Where the workspace's plan stands: on its free trial, paid up, or held until it is paid. */
+export type PlanState = {
+  name: string
+  /** A month's price on each cycle, in cents. The yearly one is charged twelve months at a time. */
+  monthlyCents: number
+  yearlyCents: number
+  cycle: Cycle
+  /** The cycle chosen for the next renewal, when it differs. */
+  nextCycle: Cycle | null
+  /** While on the trial: when it ends. */
+  trialEndsAt: string | null
+  /** Once paid: when the plan renews. */
+  renewsAt: string | null
+  /**
+   * trial: free for now. paid: all well. ended: the trial is over and nothing is paid, so
+   * building is paused and Online apps are on a break. unpaid: a renewal failed.
+   */
+  state: 'trial' | 'paid' | 'ended' | 'unpaid'
+}
+
+/** One kind of message: this month's allowance, what is used of it, and the top-ups left after it. */
+export type MessageUsage = { used: number; allowance: number; topUps: number; resetsAt: string }
+
+/** One app on the Usage tab. */
+export type AppUsage = {
+  id: string
+  name: string
+  online: boolean
+  /** Its share of this month's building, as a percent of the month's limit. */
+  building: number
+  /** Bytes used and allowed, in Test and, once it is online, Online. Null when not measured yet. */
+  test: { files: number; database: number } | null
+  live: { files: number; database: number } | null
+}
+
 export type Billing = {
   workspace: string
-  balance: number
-  /** Credits used this month, across every app. */
-  used: number
-  allowance: number
-  /** The date the next allowance arrives, as YYYY-MM-DD. */
-  resetsOn: string
-  plan: { name: string; priceCents: number }
-  packs: { credits: number; priceCents: number }[]
+  plan: PlanState
+  building: BuildUsage
+  messages: Record<Channel, MessageUsage>
+  apps: {
+    online: number
+    /** Online apps the plan includes, and what each one more costs a month, in cents. */
+    included: number
+    extraCents: number
+    test: number
+    testLimit: number
+  }
+  usage: AppUsage[]
   card: {
     saved: boolean
     /** PayFast's page for changing the saved card, where it has one. */
     changeUrl: string | null
   }
-  /** This month's plan, when it is not paid yet: what is owed, and when building pauses. */
+  /** A renewal that is not paid yet: what is owed, and when building pauses. */
   due: { invoiceId: string; amountCents: number; pausesOn: string; paused: boolean } | null
-  usage: { app: string; credits: number }[]
   invoices: Invoice[]
   /** Only an owner pays. */
   canManage: boolean

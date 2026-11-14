@@ -1,7 +1,7 @@
 import { Icon } from '../../../components/Icon'
 import type { PlanStep } from '../../../lib/api'
 
-/** The steps of the build plan in the order they are built, each with its credits. A step that is not fixed can be removed and put back. */
+/** The steps of the build plan in the order they are built, A step that is not fixed can be removed and put back. */
 export function PlanSteps({
   steps,
   canEdit,
@@ -22,7 +22,6 @@ export function PlanSteps({
             <b>{step.title}</b>
             <small>{step.detail}</small>
           </span>
-          <span className="cr">{step.removed ? '—' : (step.budget ?? step.estimate)}</span>
           {canEdit && !step.fixed ? (
             <button
               className="icon-b"

@@ -12,7 +12,7 @@ import { join, relative } from 'node:path'
  * situations they need:
  *   a booking step                   asks the owner a question before it finishes
  *   a step named "fail the checks"   writes code that does not typecheck, every time
- *   a step named "over budget"       reports heavy usage, so the step runs out of credits
+ *   a step named "over budget"       reports heavy usage, so the step uses up its budget
  *   a Plan mode question             tries to write a file first, then counts rows in Test
  */
 

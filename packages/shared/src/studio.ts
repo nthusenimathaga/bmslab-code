@@ -97,7 +97,7 @@ export const notificationEvents = [
     email: true,
     sms: true,
   },
-  { event: 'credits', label: 'Credits running low', email: true, sms: false },
+  { event: 'usage', label: 'Build usage or messages running low', email: true, sms: false },
   {
     event: 'attention',
     label: 'Payment or web address needs attention',

@@ -86,14 +86,14 @@ The checks failed a second time, so this stops here and the owner's last working
 Change nothing. In two or three plain sentences for the owner, with no code terms, say what did not work and the most likely cause.
 </task>`
 
-/** When the owner chose "Keep it simple" for a step that ran out of credits. */
+/** When the owner chose "Keep it simple" for a step that used up its budget. */
 export const simplePrompt = (title: string, cwd: string) => `<task ${attrs({ kind: 'simplify', title, cwd })}>
-This step has used its credits. The owner chose to keep it simple: drop whatever is not finished and not essential, leave the step working with what is there, run the checks and finish as before.
+This step has used its budget. The owner chose to keep it simple: drop whatever is not finished and not essential, leave the step working with what is there, run the checks and finish as before.
 </task>`
 
-/** When the owner approved more credits. */
+/** When the owner chose to finish the step in full. */
 export const continuePrompt = (title: string, cwd: string) => `<task ${attrs({ kind: 'continue', title, cwd })}>
-The owner approved more credits for this step. Carry on from where you stopped and finish as planned.
+The owner wants this step finished in full. Carry on from where you stopped and finish as planned.
 </task>`
 
 /** Split the builder's last message into what the owner reads and the version's name. */

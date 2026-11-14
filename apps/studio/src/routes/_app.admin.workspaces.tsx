@@ -4,7 +4,6 @@ import { useState, type FormEvent } from 'react'
 import { Problem } from '../components/Problem'
 import { AskText } from '../features/admin/parts'
 import { api } from '../lib/api'
-import { credits } from '../lib/format'
 import { useAction } from '../lib/hooks'
 
 export const Route = createFileRoute('/_app/admin/workspaces')({
@@ -14,7 +13,8 @@ export const Route = createFileRoute('/_app/admin/workspaces')({
   component: Workspaces,
 })
 
-const state = { active: ['Active', 'dot green'], low: ['Low credits', 'dot orange'], suspended: ['Frozen', 'dot red'] } as const
+const plans = { trial: 'Free trial', paid: 'Paid', ended: 'Trial ended', unpaid: 'Payment failed' } as const
+const state = { active: ['Active', 'dot green'], low: ['Build usage low', 'dot orange'], suspended: ['Frozen', 'dot red'] } as const
 
 function Workspaces() {
   const rows = Route.useLoaderData()
@@ -34,7 +34,13 @@ function Workspaces() {
         </div>
         <label style={{ flex: '0 1 260px' }}>
           <span className="sr">Search workspaces</span>
-          <input className="in" type="search" placeholder="Search business or owner" defaultValue={q ?? ''} onChange={(e) => void navigate({ search: e.target.value ? { q: e.target.value } : {}, replace: true })} />
+          <input
+            className="in"
+            type="search"
+            placeholder="Search business or owner"
+            defaultValue={q ?? ''}
+            onChange={(e) => void navigate({ search: e.target.value ? { q: e.target.value } : {}, replace: true })}
+          />
         </label>
         <Link className="b bp" to="/admin/invites">
           New invite
@@ -53,7 +59,7 @@ function Workspaces() {
                 <tr>
                   <th scope="col">Workspace</th>
                   <th scope="col">Apps</th>
-                  <th scope="col">Credits</th>
+                  <th scope="col">Build usage</th>
                   <th scope="col">Status</th>
                 </tr>
               </thead>
@@ -67,7 +73,7 @@ function Workspaces() {
                       <small>{r.owner}</small>
                     </td>
                     <td className="mut">{r.apps.length}</td>
-                    <td className="num">{credits(r.credits)}</td>
+                    <td className="num">{r.building}%</td>
                     <td className="mut" style={{ whiteSpace: 'nowrap' }}>
                       <span className={state[r.status][1]} />
                       {state[r.status][0]}
@@ -87,8 +93,9 @@ function Workspaces() {
 function Details({ workspace: w }: { workspace: WorkspaceRow }) {
   const router = useRouter()
   const action = useAction()
-  const [amount, setAmount] = useState('+500')
+  const [amount, setAmount] = useState('50')
   const [reason, setReason] = useState('')
+  const [days, setDays] = useState('7')
   const [asking, setAsking] = useState<'message' | 'suspend' | null>(null)
   const at = `/admin/workspaces/${w.id}`
 
@@ -97,14 +104,20 @@ function Details({ workspace: w }: { workspace: WorkspaceRow }) {
       await work()
       await router.invalidate()
     })
-  const adjust = (e: FormEvent) => {
+  const give = (e: FormEvent) => {
     e.preventDefault()
-    const n = Number(amount.replace(/[\s,]/g, ''))
-    if (!Number.isInteger(n) || n === 0) return action.setError('Enter how many credits to add or take away, such as +500 or -200.')
+    const rand = Number(amount.replace(/[\sR,]/gi, ''))
+    if (!Number.isInteger(rand) || rand < 1 || rand > 2000) return action.setError('Enter whole rand from 1 to 2,000, such as 50.')
     void act(async () => {
-      await api(`${at}/credits`, { body: { amount: n, reason } })
+      await api(`${at}/building`, { body: { rand, reason } })
       setReason('')
     })
+  }
+  const extend = (e: FormEvent) => {
+    e.preventDefault()
+    const n = Number(days)
+    if (!Number.isInteger(n) || n < 1 || n > 60) return action.setError('Enter whole days from 1 to 60.')
+    void act(() => api(`${at}/trial`, { body: { days: n } }))
   }
 
   return (
@@ -126,9 +139,16 @@ function Details({ workspace: w }: { workspace: WorkspaceRow }) {
           <dd>{w.apps.length ? w.apps.map((a) => `${a.name}${a.offline ? ' (offline)' : a.live ? ' (online)' : ''}`).join(', ') : 'None'}</dd>
         </div>
         <div>
-          <dt className="mut">Credits left</dt>
-          <dd className="num" data-testid="credits-left">
-            {credits(w.credits)}
+          <dt className="mut">Plan</dt>
+          <dd data-testid="plan-state">
+            {plans[w.plan]}
+            {w.plan === 'trial' && w.trialEndsAt && ` to ${new Date(w.trialEndsAt).toLocaleDateString('en-ZA', { day: 'numeric', month: 'short' })}`}
+          </dd>
+        </div>
+        <div>
+          <dt className="mut">Build usage this month</dt>
+          <dd className="num" data-testid="building">
+            {w.building}%
           </dd>
         </div>
         <div>
@@ -143,13 +163,13 @@ function Details({ workspace: w }: { workspace: WorkspaceRow }) {
         </div>
       </dl>
 
-      <form onSubmit={adjust} style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+      <form onSubmit={give} style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
         <p className="small" style={{ fontWeight: 500 }}>
-          Adjust credits
+          Give extra building this month (rand of AI cost)
         </p>
         <div className="inline">
           <label style={{ flex: '0 0 90px' }}>
-            <span className="sr">Credits to add or remove</span>
+            <span className="sr">Rand of build usage to give</span>
             <input className="in" value={amount} onChange={(e) => setAmount(e.target.value)} />
           </label>
           <label>
@@ -161,6 +181,22 @@ function Details({ workspace: w }: { workspace: WorkspaceRow }) {
           </button>
         </div>
       </form>
+      {(w.plan === 'trial' || w.plan === 'ended') && (
+        <form onSubmit={extend} style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+          <p className="small" style={{ fontWeight: 500 }}>
+            Extend free trial
+          </p>
+          <div className="inline">
+            <label style={{ flex: '0 0 90px' }}>
+              <span className="sr">Days to add</span>
+              <input className="in" inputMode="numeric" value={days} onChange={(e) => setDays(e.target.value)} />
+            </label>
+            <button className="b" disabled={action.busy}>
+              Add days
+            </button>
+          </div>
+        </form>
+      )}
       <Problem>{action.error}</Problem>
 
       <div className="row wrap">
@@ -178,7 +214,6 @@ function Details({ workspace: w }: { workspace: WorkspaceRow }) {
         ) : (
           <button className="b bd" onClick={() => setAsking('suspend')}>
             Freeze workspace
-
           </button>
         )}
       </div>

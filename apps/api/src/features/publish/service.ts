@@ -1,5 +1,6 @@
 import { schema, type Db } from '@bms/db'
 import { briefSchema } from '@bms/shared/brief'
+import { storageLimits } from '@bms/shared/limits'
 import type { Check, Preflight, Release, Review } from '@bms/shared/publish'
 import { TERMS_VERSION } from '@bms/shared/studio'
 import type { Manifest } from '@bmslab/sdk/manifest'
@@ -7,7 +8,8 @@ import { and, asc, desc, eq, inArray, isNotNull, isNull } from 'drizzle-orm'
 import type { FastifyBaseLogger, FastifyRequest } from 'fastify'
 import type { AppsConfig } from '../../core/config'
 import type { Audit } from '../audit/service'
-import { refuse, type Member, type Viewer } from '../../core/http'
+import type { BillingService } from '../billing/service'
+import { Refusal, refuse, type Member, type Viewer } from '../../core/http'
 import type { Notifier } from '../../core/notify'
 import { NotPublished, type AppService } from '../apps/service'
 import { findApp } from '../briefs/service'
@@ -47,7 +49,18 @@ function usesOf(manifest: Manifest | null, domains: string[]): string[] {
   ]
 }
 
-export function createPublishService(deps: { db: Db; config: AppsConfig; apps: AppService; logs: Logs; share: ShareService; notify: Notifier; safety: Safety; audit: Audit; log: FastifyBaseLogger }) {
+export function createPublishService(deps: {
+  db: Db
+  config: AppsConfig
+  apps: AppService
+  logs: Logs
+  share: ShareService
+  notify: Notifier
+  safety: Safety
+  audit: Audit
+  billing: Pick<BillingService, 'extraApp' | 'chargeExtraApp'>
+  log: FastifyBaseLogger
+}) {
   const { db, apps, logs, share, notify, safety, log } = deps
 
   async function latest(appId: string): Promise<ReleaseRow | null> {
@@ -94,7 +107,7 @@ export function createPublishService(deps: { db: Db; config: AppsConfig; apps: A
     const live = app.slug ? await apps.running(app.id, 'live') : null
     if (!test) {
       const checks: Check[] = [{ id: 'built', text: 'Nothing built yet', state: 'block', fix: 'builder' }]
-      return { version: null, address, first: !live, review: false, reasons: [], checks, canPublish: false }
+      return { version: null, address, first: !live, review: false, reasons: [], checks, canPublish: false, extra: null }
     }
 
     const checks: Check[] = []
@@ -150,6 +163,19 @@ export function createPublishService(deps: { db: Db; config: AppsConfig; apps: A
       )
     }
 
+    // A database at its size limit has to shrink first. A full bucket already refuses new files by itself.
+    for (const env of ['test', 'live'] as const) {
+      const [row] = await db.select().from(schema.appEnvs).where(and(eq(schema.appEnvs.appId, app.id), eq(schema.appEnvs.env, env))).limit(1)
+      if ((row?.databaseBytes ?? 0) >= storageLimits[env].database) {
+        const where = env === 'live' ? 'Online' : 'Test'
+        checks.push({ id: `storage-${env}`, text: `The ${where} database is over its ${storageLimits[env].database / 1_000_000} MB. Delete data it no longer needs.`, state: 'block', fix: 'data' })
+      }
+    }
+
+    // One more Online app than the plan includes costs extra, charged as it goes online.
+    const extra = !live && app.workspaceId ? await deps.billing.extraApp(app.workspaceId) : null
+    if (extra?.problem) checks.push({ id: 'extra', text: extra.problem, state: 'block', fix: 'billing' })
+
     // Only worth asking when nothing else already stops the publish: it is the slow check.
     if (!checks.some((c) => c.state === 'block')) {
       const problems = await apps.liveCheck(app.id, test.version).catch((err: Error) => {
@@ -171,19 +197,37 @@ export function createPublishService(deps: { db: Db; config: AppsConfig; apps: A
     }
 
     const reasons = await reviewReasons(app, test.manifest, live)
-    return { version: test.version, address, first: !live, review: reasons.length > 0, reasons, checks, canPublish: !checks.some((c) => c.state === 'block') }
+    return {
+      version: test.version,
+      address,
+      first: !live,
+      review: reasons.length > 0,
+      reasons,
+      checks,
+      canPublish: !checks.some((c) => c.state === 'block'),
+      extra: extra && !extra.problem ? { monthlyCents: extra.monthlyCents, todayCents: extra.todayCents, included: extra.included } : null,
+    }
   }
 
   /** Put a release in Live and record how it went. Never throws: the release row carries the outcome. */
   async function go(release: ReleaseRow, app: App) {
     const end = (set: Partial<ReleaseRow>) => db.update(schema.releases).set(set).where(eq(schema.releases.id, release.id))
     try {
+      // One more Online app than the plan includes is paid for as it goes online.
+      if (app.workspaceId && !(await apps.running(app.id, 'live')) && (await deps.billing.extraApp(app.workspaceId))) {
+        await deps.billing.chargeExtraApp(app.workspaceId, app, release.submittedBy)
+      }
       await apps.rollout(app.id, release.version)
       await end({ status: 'live', liveAt: new Date() })
       await tell(app, 'is online', `Version ${release.version} of ${app.name} is online. You can restore an earlier version at any time from History.`)
     } catch (err) {
-      if (!(err instanceof NotPublished)) log.error(err)
-      const error = err instanceof NotPublished ? err.problems.join(' ') : 'Interrupted on our side—please try again. Your Online app was not changed.'
+      if (!(err instanceof NotPublished) && !(err instanceof Refusal)) log.error(err)
+      const error =
+        err instanceof NotPublished
+          ? err.problems.join(' ')
+          : err instanceof Refusal
+            ? err.message
+            : 'Interrupted on our side—please try again. Your Online app was not changed.'
       await end({ status: 'failed', error })
       await tell(app, 'could not go online', `Version ${release.version} of ${app.name} did not go online. ${error}`)
     }
@@ -235,17 +279,18 @@ export function createPublishService(deps: { db: Db; config: AppsConfig; apps: A
   return {
     async preflight(viewer: Member, appId: string): Promise<Preflight> {
       const pre = await preflight(await findApp(db, viewer, appId))
-      return { version: pre.version, address: pre.address, first: pre.first, review: pre.review, checks: pre.checks, canPublish: pre.canPublish }
+      return { version: pre.version, address: pre.address, first: pre.first, review: pre.review, checks: pre.checks, canPublish: pre.canPublish, extra: pre.extra }
     },
 
     /** Publish the Test version as it is now: into review when a person has to look, else straight out. */
-    async publish(viewer: Member, appId: string, understood: boolean): Promise<Release> {
+    async publish(viewer: Member, appId: string, understood: boolean, extraAgreed = false): Promise<Release> {
       const app = await findApp(db, viewer, appId)
       const pre = await preflight(app)
       if (!pre.canPublish || pre.version === null) {
         throw refuse(409, 'blocked', pre.checks.find((c) => c.state === 'block')?.text ?? 'This version can’t go online yet.')
       }
       if (pre.first && !understood) throw refuse(400, 'invalid', 'Tick the box to say you understand that Online data starts empty.')
+      if (pre.extra && !extraAgreed) throw refuse(400, 'invalid', 'Tick the box to agree to the monthly price of one more published app.')
       await requireActive(db, viewer.workspace.id)
       const [terms] = await db
         .select({ version: schema.termsAcceptances.version })

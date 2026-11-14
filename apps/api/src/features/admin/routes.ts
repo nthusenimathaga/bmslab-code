@@ -51,10 +51,15 @@ export function adminRoutes(app: FastifyInstance, { db }: Context, deps: { acces
     operator(req)
     return admin.workspaces((req.query.q ?? '').slice(0, 100))
   })
-  app.post<IdRoute>('/api/admin/workspaces/:id/credits', async (req) => {
+  app.post<IdRoute>('/api/admin/workspaces/:id/building', async (req) => {
     operator(req)
-    const body = reason.extend({ amount: z.number().int().min(-100_000).max(100_000).refine((n) => n !== 0, 'Enter how many credits to add or take away') }).parse(req.body)
-    await admin.adjustCredits(req, id(req), body.amount, body.reason)
+    const body = reason.extend({ rand: z.number().int().min(1, 'Enter how many rand of build usage to give').max(2000) }).parse(req.body)
+    await admin.giveBuilding(req, id(req), body.rand, body.reason)
+    return { ok: true }
+  })
+  app.post<IdRoute>('/api/admin/workspaces/:id/trial', async (req) => {
+    operator(req)
+    await admin.extendTrial(req, id(req), z.object({ days: z.number().int().min(1).max(60) }).parse(req.body).days)
     return { ok: true }
   })
   app.post<IdRoute>('/api/admin/workspaces/:id/message', async (req) => {
@@ -84,7 +89,6 @@ export function adminRoutes(app: FastifyInstance, { db }: Context, deps: { acces
       .object({
         email: z.string().trim().toLowerCase().pipe(z.email()).optional(),
         business: z.string().trim().min(1).max(120).optional(),
-        credits: z.number().int().min(0).max(100_000),
         days: z.union([z.literal(14), z.literal(30)]),
       })
       .parse(req.body)

@@ -189,7 +189,7 @@ export function useWorkspace(appId: string, loaded: WorkspaceView, search: { cha
     appId,
     canEdit: ws.app.canEdit,
     busy: action.busy,
-    balance: ws.balance,
+    error: action.error,
     undo: () =>
       act(async () => {
         await api(`/apps/${appId}/versions/undo`, { method: 'POST' })

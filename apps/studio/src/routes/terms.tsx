@@ -29,10 +29,21 @@ function Terms() {
       <p>BMS builds web apps for your business from what you tell it, hosts them in South Africa, and gives you a dashboard to run them. You own your business’s data. You may export it at any time.</p>
       <h3>Your account</h3>
       <p>You log in with a code sent to your email address. Keep that mailbox safe: whoever can read it can log in as you. You are responsible for what the people you add to your team do.</p>
-      <h3>Credits and payment</h3>
+      <h3>Your plan & payment</h3>
       <p>
-        Your monthly package is charged to the card you saved with PayFast and comes with a monthly allowance of credits, which building uses up. Allowance credits last for their month; credits you top up do not
-        expire. If a monthly charge fails you have seven days to pay before building is paused. Your online apps keep running during that time.
+        Every workspace starts with a 14-day free trial, with no card needed. After it, the plan is R399 a month, or R299 a month paid as R3,588 once a year,
+        charged to the card you save with PayFast. The day you first pay becomes your renewal day. If you have not paid when the trial ends, building pauses and
+        your published apps show a short break page until you do.
+      </p>
+      <h3 id="fair-use">Fair use</h3>
+      <p>
+        The plan includes fair-use build usage, counted per day, per week and per month. When a limit is used up, new builds wait until it resets. A build
+        under way may go a little over to save its work, then it pauses until then. On a paid plan, an app’s first build always finishes. It also includes 100 SMS and 2,000 emails a month, shared by all your apps, and 3 published apps. Each published app after that is
+        R199 a month, with the rest of the first month charged when it goes online. You can keep up to 50 apps in Test. Nothing unused rolls over.
+      </p>
+      <p>
+        You can top up SMS and emails at any time. Top-ups last 12 months and are used once the month’s allowance is gone. If a renewal charge fails you have
+        seven days to pay before building is paused. Your published apps keep running during that time.
       </p>
       <h3>Publishing apps</h3>
       <p>

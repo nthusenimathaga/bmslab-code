@@ -6,7 +6,7 @@ import { lastMail, newPage, ops, pods, requireScriptedAi, signIn } from './helpe
  * build and it resumes after the sandbox is gone. A step forced to fail stops after two attempts
  * and charges nothing. In Plan mode, an attempt to change a file fails.
  * Along the way: a change asked for in chat, undo, version history, device sizes, picking
- * something in the preview, and a step that runs out of credits.
+ * something in the preview, and a step that turns out bigger than planned.
  *
  * Runs against the local cluster with the scripted stand-in for the model, which builds the
  * salon example through the real agent runner. Every build happens in a real sandbox, so the
@@ -23,7 +23,7 @@ const MINUTE = 60_000
 
 type AppRow = { id: string; name: string; slug: string | null; status: string }
 type Version = { n: number; label: string; madeBy: string; current: boolean }
-type Entry = { kind: string; amount: number; reason: string | null }
+type Usage = { usage: Record<'day' | 'week' | 'month', { percent: number }> }
 
 let owner: Page
 let salon = { id: '', slug: '' }
@@ -32,7 +32,6 @@ let trouble = { id: '', slug: '' }
 const getJson = async <T>(path: string) => (await (await owner.request.get(`/api${path}`)).json()) as T
 const appRow = async (id: string) => (await getJson<AppRow[]>('/apps')).find((a) => a.id === id)!
 const versions = (id: string) => getJson<Version[]>(`/apps/${id}/versions`)
-const charges = async () => (await getJson<{ entries: Entry[] }>('/credits')).entries.filter((e) => e.kind === 'charge')
 
 const chat = () => owner.getByTestId('chat')
 const cards = (kind: string) => chat().locator(`[data-kind="${kind}"][data-role="assistant"]`)
@@ -142,14 +141,13 @@ test('the brief becomes a working Test app', async ({ browser }) => {
   test.setTimeout(15 * MINUTE)
   await expect(planCard()).toContainText('Plan · 5 of 5', { timeout: 8 * MINUTE })
   await expect.poll(async () => (await appRow(salon.id)).status, { timeout: MINUTE }).toBe('ready')
-  // Steps that changed the code became versions; every step that passed was charged.
+  // Steps that changed the code became versions, and what the build cost shows in today's building.
   expect((await versions(salon.id)).map((v) => v.label)).toEqual(['Safety checks', 'Booking page', 'Sign-in'])
-  const charged = await charges()
-  expect(charged.map((c) => c.reason).sort()).toEqual(['Booking page', 'Owner dashboard', 'Safety checks', 'Services and prices', 'Sign-in'])
-  for (const c of charged) expect(c.amount).toBeLessThan(0)
-  const { balance } = await getJson<{ balance: number }>('/credits')
-  expect(balance).toBe(2000 + charged.reduce((sum, c) => sum + c.amount, 0))
-  expect(balance).toBeLessThan(2000)
+  const { usage } = await getJson<Usage>('/me')
+  expect(usage.day.percent).toBeGreaterThan(0)
+  await owner.getByTestId('usage').click()
+  await expect(owner.getByRole('dialog', { name: 'Usage' })).toContainText('Today')
+  await owner.getByTestId('usage').click()
 
   // Select: the owner points at something in the preview, and the builder is told what and where it is.
   await expect(preview().getByRole('link', { name: 'Book now' }).first()).toBeVisible({ timeout: MINUTE })
@@ -213,7 +211,7 @@ test('in Plan mode, an attempt to change a file fails', async () => {
   await expect(answer).toContainText(/No such tool available: Write|Plan mode changes nothing/)
   await expect(answer).toContainText('[{"bookings":1}]')
   expect((await versions(salon.id)).length).toBe(3)
-  expect((await charges()).some((c) => c.reason === 'How many bookings do I have?')).toBe(true)
+  expect((await getJson<Usage>('/me')).usage.day.percent).toBeGreaterThan(0)
 })
 
 test('a change asked for in chat becomes a version, and Undo takes it back', async () => {
@@ -249,20 +247,19 @@ test('history shows an old version before restoring it', async () => {
   await expect(owner).toHaveURL(new RegExp(`/apps/${salon.id}(\\?|$)`))
 })
 
-test('a step that needs more credits pauses and asks', async () => {
+test('a step bigger than planned pauses and asks', async () => {
   test.setTimeout(12 * MINUTE)
   trouble = await briefAndApprove('An app to try the builder on', 'Over budget, Fail the checks')
   await expect(planCard()).toContainText('Plan · 0 of 5')
 
   const overrun = cards('overrun')
-  await expect(overrun).toContainText('Over budget needs more credits', { timeout: 8 * MINUTE })
+  await expect(overrun).toContainText('Over budget is bigger than planned', { timeout: 8 * MINUTE })
   expect((await appRow(trouble.id)).status).toBe('paused')
   await expect.poll(() => pods('bmslab-sandbox').length, { timeout: 2 * MINUTE }).toBe(0)
 
   await overrun.getByRole('button', { name: 'Decide' }).click()
   const dialog = owner.getByRole('dialog')
-  await expect(dialog.getByText('Planned for this step')).toBeVisible()
-  await expect(dialog.locator('.facts')).toContainText('50')
+  await expect(dialog.getByRole('radio', { name: /^Finish in full/ })).toBeVisible()
   await dialog.getByRole('radio', { name: /^Keep it simple/ }).click()
   await dialog.getByRole('button', { name: 'Continue' }).click()
   await expect(overrun).toContainText('You chose to keep it simple')
@@ -272,7 +269,7 @@ test('a step forced to fail stops after two attempts and charges nothing', async
   test.setTimeout(12 * MINUTE)
   const failed = cards('failed')
   await expect(failed).toContainText('Fail the checks didn’t pass its checks', { timeout: 9 * MINUTE })
-  await expect(failed).toContainText('No credits were used for the failed attempts.')
+  await expect(failed).toContainText('This failed try doesn’t count toward your build usage.')
   await expect(planCard()).toContainText('Fail the checks stopped')
   expect((await appRow(trouble.id)).status).toBe('attention')
 
@@ -287,11 +284,7 @@ test('a step forced to fail stops after two attempts and charges nothing', async
   const events = ops<{ type: string; data: { attempt?: number } }[]>('run:events', trouble.id, '--limit', '60')
   expect(events.filter((e) => e.type === 'checks').map((e) => e.data.attempt).slice(0, 2).sort()).toEqual([1, 2])
 
-  // The step that ran over was finished and charged; the failed one was not, and the last
-  // working version is still the one in Test.
-  const reasons = (await charges()).map((c) => c.reason)
-  expect(reasons).toContain('Over budget')
-  expect(reasons).not.toContain('Fail the checks')
+  // The last working version is still the one in Test.
   expect((await versions(trouble.id)).map((v) => v.label)).toEqual(['Sign-in'])
   await expect(preview().getByRole('link', { name: 'Book now' }).first()).toBeVisible({ timeout: MINUTE })
 

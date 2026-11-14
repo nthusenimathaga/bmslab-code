@@ -34,12 +34,9 @@ async function main() {
     .insert(schema.platformMeta)
     .values({ key: 'installed_at', value: new Date().toISOString() })
     .onConflictDoNothing()
-  // The plans people can be on: what each costs a month and allows. The price is a placeholder
-  // until it is set, and a change to this row is all it takes to set it.
-  await db
-    .insert(schema.plansCatalog)
-    .values({ key: 'starter', name: 'Starter', monthlyCredits: 2000, priceCents: 49_900, dailySms: 100, dailyEmails: 200 })
-    .onConflictDoNothing()
+  // The plan people are on: what it costs and allows. Its limits are the columns' defaults, and
+  // a change to this row is all it takes to change them.
+  await db.insert(schema.plansCatalog).values({ key: 'starter', name: 'BMS', priceCents: 39_900, yearlyPriceCents: 29_900 }).onConflictDoNothing()
   await pool.end()
   console.log('postgres: migrations applied')
 

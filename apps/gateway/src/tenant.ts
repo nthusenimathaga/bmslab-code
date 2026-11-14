@@ -20,8 +20,12 @@ export type Tenant = {
   manifest: Manifest | null
   /** Why the app may send nothing, when BMS or the gateway has stopped it. */
   stopped: string | null
-  /** How many texts and emails the app's plan lets it send in a day. */
-  daily: { sms: number; email: number }
+  /**
+   * How many texts and emails the plan lets all the workspace's apps send in a month, and the
+   * day its months are counted from.
+   */
+  allowance: { sms: number; email: number }
+  anchorAt: Date
 }
 
 const tenantColumns = {
@@ -36,8 +40,9 @@ const tenantColumns = {
   manifest: schema.appEnvs.manifest,
   stoppedAt: schema.apps.stoppedAt,
   stoppedReason: schema.apps.stoppedReason,
-  dailySms: schema.plansCatalog.dailySms,
-  dailyEmails: schema.plansCatalog.dailyEmails,
+  monthlySms: schema.plansCatalog.monthlySms,
+  monthlyEmails: schema.plansCatalog.monthlyEmails,
+  anchorAt: schema.workspaces.anchorAt,
 }
 
 async function loadTenant(db: Db, where: SQL | undefined): Promise<Tenant | null> {
@@ -62,8 +67,9 @@ async function loadTenant(db: Db, where: SQL | undefined): Promise<Tenant | null
     tokenHash: row.tokenHash,
     manifest: manifest.ok ? manifest.manifest : null,
     stopped: row.stoppedAt ? (row.stoppedReason ?? 'BMS has stopped this app from sending.') : null,
-    // An app an operator made has no workspace, and so the smallest plan's limits.
-    daily: { sms: row.dailySms ?? 100, email: row.dailyEmails ?? 200 },
+    // An app an operator made has no workspace: it gets the plan's usual allowance, by calendar month.
+    allowance: { sms: row.monthlySms ?? 100, email: row.monthlyEmails ?? 2000 },
+    anchorAt: row.anchorAt ?? new Date(0),
   }
 }
 

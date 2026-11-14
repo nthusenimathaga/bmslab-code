@@ -1,4 +1,6 @@
 import type { FastifyInstance } from 'fastify'
+import { cycles } from '@bms/shared/account'
+import { channels } from '@bms/shared/usage'
 import { z } from 'zod'
 import { member } from '../../core/http'
 import type { BillingService } from './service'
@@ -8,7 +10,17 @@ export function billingRoutes(app: FastifyInstance, billing: BillingService) {
   app.get('/api/billing', async (req) => billing.view(member(req)))
 
   // Paying is the owner's alone.
-  app.post('/api/billing/topup', async (req) => billing.topUp(member(req, 'owner'), z.object({ credits: z.number().int().positive() }).parse(req.body).credits))
+  app.post('/api/billing/plan', async (req) => billing.startPlan(member(req, 'owner'), z.object({ cycle: z.enum(cycles) }).parse(req.body).cycle))
+
+  app.post('/api/billing/cycle', async (req) => {
+    await billing.setCycle(member(req, 'owner'), z.object({ cycle: z.enum(cycles) }).parse(req.body).cycle)
+    return { ok: true }
+  })
+
+  app.post('/api/billing/topup', async (req) => {
+    const body = z.object({ channel: z.enum(channels), amount: z.number().int().positive() }).parse(req.body)
+    return billing.topUp(member(req, 'owner'), body.channel, body.amount)
+  })
 
   app.post<{ Params: { id: string } }>('/api/billing/invoices/:id/pay', async (req) => billing.payInvoice(member(req, 'owner'), z.uuid().parse(req.params.id)))
 

@@ -3,7 +3,6 @@ import { createFileRoute, useRouter } from '@tanstack/react-router'
 import { useState, type FormEvent } from 'react'
 import { Problem } from '../components/Problem'
 import { api } from '../lib/api'
-import { credits } from '../lib/format'
 import { useAction } from '../lib/hooks'
 
 export const Route = createFileRoute('/_app/admin/invites')({
@@ -23,7 +22,6 @@ function Invites() {
   const { invites, waitlist } = Route.useLoaderData()
   const [email, setEmail] = useState('')
   const [business, setBusiness] = useState('')
-  const [starting, setStarting] = useState('2,000')
   const [days, setDays] = useState<14 | 30>(14)
   const [made, setMade] = useState<InviteRow | null>(null)
   const [copied, setCopied] = useState(false)
@@ -33,10 +31,8 @@ function Invites() {
     e.preventDefault()
     setMade(null)
     setCopied(false)
-    const n = Number(starting.replace(/[\s,]/g, ''))
-    if (!Number.isInteger(n) || n < 0) return action.setError('Starting credits is a whole number, such as 2,000.')
     void action.run(async () => {
-      setMade(await api<InviteRow>('/admin/invites', { body: { email: email.trim() || undefined, business: business.trim() || undefined, credits: n, days } }))
+      setMade(await api<InviteRow>('/admin/invites', { body: { email: email.trim() || undefined, business: business.trim() || undefined, days } }))
       setEmail('')
       setBusiness('')
       await router.invalidate()
@@ -60,15 +56,17 @@ function Invites() {
         <form className="inline" style={{ marginTop: 14 }} onSubmit={create}>
           <label className="lab" style={{ flex: '2 1 220px' }}>
             Owner’s email
-            <input className="in" type="email" placeholder="Leave empty for an anyone-can-use invite" value={email} onChange={(e) => setEmail(e.target.value)} />
+            <input
+              className="in"
+              type="email"
+              placeholder="Leave empty for an anyone-can-use invite"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+            />
           </label>
           <label className="lab" style={{ flex: '2 1 200px' }}>
             Business name
             <input className="in" maxLength={120} value={business} onChange={(e) => setBusiness(e.target.value)} />
-          </label>
-          <label className="lab" style={{ flex: '1 1 110px' }}>
-            Starting credits
-            <input className="in" inputMode="numeric" value={starting} onChange={(e) => setStarting(e.target.value)} />
           </label>
           <label className="lab" style={{ flex: '1 1 110px' }}>
             Expires after
@@ -107,7 +105,6 @@ function Invites() {
             <tr>
               <th scope="col">Code</th>
               <th scope="col">For</th>
-              <th scope="col">Credits</th>
               <th scope="col">Status</th>
               <th scope="col">Created</th>
               <th scope="col">
@@ -123,7 +120,6 @@ function Invites() {
                   {i.business ?? (i.email ? '—' : 'Anyone-can-use invite')}
                   <small>{i.email ?? 'Anyone holding the code'}</small>
                 </td>
-                <td className="num">{credits(i.credits)}</td>
                 <td className="mut" style={{ whiteSpace: 'nowrap' }}>
                   <span className={state[i.status][1]} />
                   {state[i.status][0]}
@@ -133,7 +129,6 @@ function Invites() {
                   {i.status === 'waiting' && (
                     <button className="link danger small" disabled={action.busy} onClick={() => revoke(i.code)}>
                       Cancel invite
-
                     </button>
                   )}
                 </td>

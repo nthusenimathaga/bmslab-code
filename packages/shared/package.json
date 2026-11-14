@@ -11,6 +11,7 @@
     "./limits": "./src/limits.ts",
     "./publish": "./src/publish.ts",
     "./studio": "./src/studio.ts",
+    "./usage": "./src/usage.ts",
     "./workspace": "./src/workspace.ts"
   },
   "scripts": {

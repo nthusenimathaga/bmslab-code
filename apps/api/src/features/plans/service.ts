@@ -10,22 +10,27 @@ import { requireActive, type Safety } from '../safety/service'
 import { findApp, latestBrief, latestPlan } from '../briefs/service'
 import type { RunService } from '../builds/service'
 import { requireBuilding } from '../billing/service'
-import { balance } from '../credits/service'
+import { building, creditsShare, onPaidPlan, outOfRoom, terms, wontFit, type Credit } from '../usage/service'
 import { buildPlan, toggleProblem } from './planner'
 
 /**
  * The build plan: made from a finished brief by code, trimmed by the owner, then approved.
- * Approval locks the brief, gives every step its estimate as a credit budget, gives the app
- * its address and starts building the first step.
+ * Approval locks the brief, gives every step its estimate as its budget, gives the app its
+ * address and starts building the first step. The steps follow one another by themselves. On a
+ * paid plan they always finish. On the trial, if they reach a build usage limit, the one under
+ * way saves its work and pauses until the owner carries on, and the owner is told so up front.
  */
 
-export function createPlanService(deps: { db: Db; agent: BriefAgent; apps: AppService; runs: RunService; safety: Safety }) {
+export function createPlanService(deps: { db: Db; agent: BriefAgent; apps: AppService; runs: RunService; safety: Safety; credit: Credit }) {
   const { db } = deps
 
   async function view(appId: string, workspaceId: string) {
     const plan = await latestPlan(db, appId)
     if (!plan) throw refuse(404, 'no_plan', 'No build steps yet. Finish your summary, then create build steps.')
     const steps = await db.select().from(schema.planSteps).where(eq(schema.planSteps.planId, plan.id)).orderBy(asc(schema.planSteps.position))
+    const total = steps.filter((s) => !s.removed).reduce((sum, s) => sum + s.estimate, 0)
+    const { plan: terms_ } = await terms(db, workspaceId)
+    const used = await building(db, workspaceId)
     return {
       id: plan.id,
       status: plan.status,
@@ -39,8 +44,13 @@ export function createPlanService(deps: { db: Db; agent: BriefAgent; apps: AppSe
         estimate: s.estimate,
         budget: s.budget,
       })),
-      total: steps.filter((s) => !s.removed).reduce((sum, s) => sum + s.estimate, 0),
-      balance: await balance(db, workspaceId),
+      total,
+      // What the steps are expected to use, as a share of a month's building.
+      share: creditsShare(total, deps.credit, terms_.buildMonthCents),
+      // Why the build cannot start now, when a limit is used up.
+      blocked: outOfRoom(used),
+      // On the trial, when the steps look bigger than the build usage left, so they may pause part way.
+      tight: (await onPaidPlan(db, workspaceId)) ? null : wontFit(used, total * deps.credit.CREDIT_RAND * 100),
     }
   }
 
@@ -128,13 +138,7 @@ export function createPlanService(deps: { db: Db; agent: BriefAgent; apps: AppSe
       await requireBuilding(db, viewer.workspace.id)
       await requireActive(db, viewer.workspace.id)
       const current = await view(found.id, viewer.workspace.id)
-      if (current.total > current.balance) {
-        throw refuse(
-          402,
-          'credits',
-          `These build steps need ${current.total} credits and you have ${current.balance}. Remove a build step you can do without, or top up.`,
-        )
-      }
+      if (current.blocked) throw refuse(402, 'limit', current.blocked)
       // The app's address and its Test environment come first: with those in place the build can start.
       await deps.apps.prepare(found.id)
       await db.transaction(async (tx) => {

@@ -4,6 +4,9 @@
  * Nothing here touches Node, so the studio's pages use the same types as the API.
  */
 
+import type { MessageUsage } from './account'
+import type { Channel } from './usage'
+
 export type Env = 'test' | 'live'
 
 export const sections = ['overview', 'data', 'users', 'files', 'payments', 'messages', 'domain', 'connections', 'logs', 'settings'] as const
@@ -96,9 +99,8 @@ export type Messages = {
   /** What every text starts with. South African networks carry no sender names. */
   smsPrefix: string
   emailFrom: string
-  today: { sms: number; email: number }
-  /** How many of each the plan allows in a day. */
-  limit: { sms: number; email: number }
+  /** The whole workspace's texts and emails this month, all apps together, against the plan's allowance and top-ups. */
+  month: Record<Channel, MessageUsage>
   /** Why the app may send nothing, when BMS has stopped it. */
   stopped: string | null
   log: MessageEntry[]

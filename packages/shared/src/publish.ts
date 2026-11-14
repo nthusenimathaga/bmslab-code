@@ -11,8 +11,8 @@ export type Check = {
   id: string
   text: string
   state: 'pass' | 'warn' | 'block'
-  /** Where the owner puts it right: a dashboard section, or the builder. */
-  fix?: Section | 'builder'
+  /** Where the owner puts it right: a dashboard section, the builder, or the Billing page. */
+  fix?: Section | 'builder' | 'billing'
 }
 
 export type Preflight = {
@@ -26,6 +26,11 @@ export type Preflight = {
   review: boolean
   checks: Check[]
   canPublish: boolean
+  /**
+   * When this app would be one more Online app than the plan includes: what it costs a month,
+   * and for the rest of this month. Charged when it goes online; the owner agrees first.
+   */
+  extra: { monthlyCents: number; todayCents: number; included: number } | null
 }
 
 export type ReleaseState = 'review' | 'changes' | 'rejected' | 'cancelled' | 'rolling' | 'live' | 'failed'
