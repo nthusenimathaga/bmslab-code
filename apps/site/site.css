@@ -420,3 +420,12 @@ h2.center + :not(.sub) { margin-top: 40px; }
   .logos { overflow-x: auto; }
   .js .rv { opacity: 1; transform: none; }
 }
+
+/* Small phones: the header button is shorter so "Log in" fits, and the hero headline shrinks to stay on one line. */
+.nav .narrow { display: none; }
+.nav-signin { white-space: nowrap; }
+@media (max-width: 400px) {
+  .nav .wide { display: none; }
+  .nav .narrow { display: inline; }
+  .hero h1 { font-size: min(2.3rem, 9.6vw); white-space: nowrap; }
+}
