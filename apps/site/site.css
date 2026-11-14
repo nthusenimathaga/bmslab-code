@@ -186,6 +186,7 @@ h2.center + :not(.sub) { margin-top: 40px; }
 /* What is BMS: centred words, a little larger, with room around them. */
 .about { padding-top: clamp(104px, 13vw, 160px); }
 .about-text { margin-top: 24px; max-width: 38em; font-size: clamp(1.125rem, 1.9vw, 1.375rem); line-height: 1.6; }
+.about-text + .about-text { margin-top: 8px; }
 .about-text b { font-weight: 650; color: var(--ink); }
 .about-text .orange { color: var(--orange); }
 
@@ -209,14 +210,22 @@ h2.center + :not(.sub) { margin-top: 40px; }
 .card-grow { isolation: isolate; }
 .card-grow::before { content: ''; position: absolute; left: -60px; bottom: -90px; z-index: -1; width: 280px; height: 280px; opacity: 0.07; pointer-events: none; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23ff7300' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 20h17'/%3E%3Cpath d='M6 20v-4M10 20v-7M14 20v-5M18 20v-9'/%3E%3Cpath d='M4 12l5-5 4 3 7-6'/%3E%3Cpath d='M16 4h4v4'/%3E%3C/svg%3E") center / contain no-repeat; }
 
+/* Hosted in Cape Town: a large, faint orange outline of South Africa sits in the card's bottom-left corner, behind the text. */
+.card-map { isolation: isolate; }
+.card-map::before { content: ''; position: absolute; left: -12px; bottom: -48px; z-index: -1; width: 290px; height: 227px; opacity: 0.09; pointer-events: none; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-3 -3 92 72' fill='none' stroke='%23ff7300' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2.5 33.0L8.5 34.0L17.5 33.0L20.0 32.0L20.0 14.0L23.0 17.0L25.0 21.5L30.0 23.0L37.5 19.5L48.0 18.5L52.5 13.0L56.5 7.0L61.5 3.0L67.0 1.0L76.5 2.0L79.5 12.0L79.5 18.0L80.5 24.0L84.5 24.5L82.0 32.0L80.5 34.0L75.0 39.5L72.0 43.5L67.5 48.0L59.5 55.0L54.5 58.0L48.5 60.0L44.0 61.0L37.0 60.5L30.5 61.0L20.0 64.0L16.0 62.0L14.0 60.5L12.5 61.8L12.0 59.5L9.5 55.0L11.5 50.5L6.5 41.5L4.5 36.2Z'/%3E%3Cpath d='M55.0 38.0L59.5 33.0L65.0 34.5L67.0 39.0L63.0 42.5L57.5 42.0Z'/%3E%3C/svg%3E") center / contain no-repeat; }
+
 /* What you get */
 /* Its pictures have no frame: they run to the card's edges, right & bottom (and top on wide cards). */
 .quick .art { margin: auto -24px -24px; border-radius: 0; background: none; box-shadow: none; }
 .quick .art img { object-fit: contain; object-position: right bottom; }
 .quick .feat-bottom .art img { object-fit: cover; object-position: center; }
 .quick .bento-wide:not(.feat-bottom) .art { aspect-ratio: 25 / 24; }
-/* A faint glow fills the empty space under the text on the wide cards. */
-.quick .bento-wide:not(.feat-bottom) { background: radial-gradient(70% 60% at 0% 100%, rgba(0, 53, 96, 0.09), transparent 70%), radial-gradient(45% 40% at 30% 100%, rgba(255, 115, 0, 0.07), transparent 70%), #fff; }
+/* The wide cards are navy: a lighter blue rises from the bottom left, and the text is white. */
+.quick .bento-wide:not(.feat-bottom) { border-color: transparent; background: radial-gradient(80% 70% at 0% 100%, rgba(70, 150, 220, 0.35), transparent 70%), linear-gradient(150deg, var(--navy) 0%, var(--navy-dark) 55%, #001a33 100%); }
+.quick .bento-wide:not(.feat-bottom) h3 { color: #fff; }
+.quick .bento-wide:not(.feat-bottom) p { color: rgba(255, 255, 255, 0.78); }
+/* Built by AI in minutes stays white, with a light orange tint rising from the bottom left. */
+.quick .card-tint { background: radial-gradient(90% 75% at 0% 100%, rgba(255, 115, 0, 0.18), transparent 70%), linear-gradient(160deg, #fff 30%, #ffeedd 100%); }
 /* Kept compact: one-line titles, smaller text, a shorter Cape Town photo. */
 .quick .bento h3 { max-width: none; font-size: clamp(1.25rem, 1.8vw, 1.5rem); }
 .quick .bento p { font-size: 0.9375rem; }
@@ -285,6 +294,8 @@ h2.center + :not(.sub) { margin-top: 40px; }
 .price-top::after { content: ''; position: absolute; inset: 0; z-index: -1; background: linear-gradient(rgba(0, 40, 74, 0.35), rgba(0, 40, 74, 0.1)); }
 .price-top .price-name, .price-top .price-figure { color: #fff; }
 .price-top .price-figure span { color: rgba(255, 255, 255, 0.8); }
+/* The yearly saving: a green badge in the card's top corner. */
+.price-save { position: absolute; top: 22px; right: 22px; padding: 4px 10px; border-radius: 999px; background: #16a34a; color: #fff; font-size: 0.8125rem; font-weight: 600; line-height: 1.3; }
 
 .price-extra { margin-top: 28px; font-size: 0.9375rem; font-weight: 500; color: var(--ink); }
 .price-compare { margin-top: 6px; font-size: 0.875rem; color: var(--faint); }

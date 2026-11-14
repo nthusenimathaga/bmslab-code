@@ -9,6 +9,7 @@
     "./brief": "./src/brief.ts",
     "./dashboard": "./src/dashboard.ts",
     "./limits": "./src/limits.ts",
+    "./numbers": "./src/numbers.ts",
     "./publish": "./src/publish.ts",
     "./studio": "./src/studio.ts",
     "./usage": "./src/usage.ts",

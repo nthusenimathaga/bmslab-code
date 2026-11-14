@@ -1,5 +1,6 @@
 import { lookup } from 'node:dns/promises'
 import { connect, checkServerIdentity, type PeerCertificate } from 'node:tls'
+import { number } from '@bms/shared/numbers'
 import type { FastifyBaseLogger } from 'fastify'
 import type { Edge } from '../edge/service'
 
@@ -99,6 +100,6 @@ export function certificateLine(cert: Certificate, now = Date.now()): { text: st
 export function uptimeLine(uptime: Uptime | null): { text: string; ok: boolean | null } {
   if (!uptime) return { text: 'Not measured yet', ok: null }
   // 99.95 must not read as 100: only a perfect month says 100%.
-  const percent = uptime.percent === 100 ? '100' : (Math.floor(uptime.percent * 10) / 10).toFixed(1)
+  const percent = uptime.percent === 100 ? '100' : number(Math.floor(uptime.percent * 10) / 10, 1)
   return { text: `${percent}% over the last 30 days`, ok: uptime.percent >= 99 }
 }

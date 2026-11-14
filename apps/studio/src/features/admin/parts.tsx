@@ -1,4 +1,5 @@
 import { useState, type FormEvent, type ReactNode } from 'react'
+import { number } from '@bms/shared/numbers'
 import { Problem } from '../../components/Problem'
 import { useAction } from '../../lib/hooks'
 import { Popup } from '../workspace/components/Popup'
@@ -17,7 +18,7 @@ export function Meter({ share }: { share: number | null }) {
   )
 }
 
-export const percent = (share: number | null, digits = 1) => (share === null ? '—' : `${(share * 100).toFixed(digits)}%`)
+export const percent = (share: number | null, digits = 1) => (share === null ? '—' : `${number(share * 100, digits)}%`)
 
 /**
  * A popup that asks for one piece of text before something is done: a reason that goes in

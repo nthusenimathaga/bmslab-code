@@ -33,11 +33,11 @@ describe('uptimeLine', () => {
 
   it('never rounds up to a perfect month', () => {
     expect(uptimeLine({ percent: 100, checks: 8640 }).text).toBe('100% over the last 30 days')
-    expect(uptimeLine({ percent: 99.99, checks: 8640 }).text).toBe('99.9% over the last 30 days')
+    expect(uptimeLine({ percent: 99.99, checks: 8640 }).text).toBe('99,9% over the last 30 days')
   })
 
   it('is a problem under 99%', () => {
     expect(uptimeLine({ percent: 99, checks: 100 }).ok).toBe(true)
-    expect(uptimeLine({ percent: 98.9, checks: 100 })).toEqual({ text: '98.9% over the last 30 days', ok: false })
+    expect(uptimeLine({ percent: 98.9, checks: 100 })).toEqual({ text: '98,9% over the last 30 days', ok: false })
   })
 })

@@ -13,7 +13,7 @@ const widths = [
 export const PAGE = { width: 595, height: 842 }
 
 /** Only what the built-in font can draw. */
-export const plain = (text: string) => text.replace(/[‘’]/g, "'").replace(/[“”]/g, '"').replace(/[–—]/g, '-').replace(/·/g, '-').replace(/[^\x20-\x7e]/g, '')
+export const plain = (text: string) => text.replace(/\u00a0/g, ' ').replace(/[‘’]/g, "'").replace(/[“”]/g, '"').replace(/[–—]/g, '-').replace(/·/g, '-').replace(/[^\x20-\x7e]/g, '')
 export const widthOf = (text: string, size: number) => ([...text].reduce((sum, c) => sum + (widths[c.charCodeAt(0) - 32] ?? 556), 0) * size) / 1000
 
 /** Text at a point, in the regular font (F1) or the bold one (F2). x is the left edge, or the right one when `right` is set. */

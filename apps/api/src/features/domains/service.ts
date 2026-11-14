@@ -2,6 +2,7 @@ import { schema, type Db } from '@bms/db'
 import { dnsDriver, registrarDriver, type FakeDnsStore, type Resolved } from '@bms/providers'
 import { domainPrices, type Address, type DnsRecord, type DomainOffer, type Domains } from '@bms/shared/publish'
 import type { Paid } from '@bms/shared/account'
+import { rand } from '@bms/shared/numbers'
 import { and, eq, isNull, lt, sql } from 'drizzle-orm'
 import type { FastifyBaseLogger } from 'fastify'
 import type { AppsConfig } from '../../core/config'
@@ -318,7 +319,7 @@ export function createDomainService(deps: { db: Db; config: AppsConfig; apps: Ap
         const left = domain.expiresAt!.getTime() - now.getTime()
         if (!domain.nudgedAt) {
           await nudge(domain.host)
-          await tell(domain.appId, `${domain.host} renews on ${day(domain.expiresAt!)}`, `${domain.host} runs out on ${day(domain.expiresAt!)}. A week before, we renew it for another year on your saved card (R${((domain.priceCents ?? 0) / 100).toFixed(2)}). Nothing to do unless your card has changed.`)
+          await tell(domain.appId, `${domain.host} renews on ${day(domain.expiresAt!)}`, `${domain.host} runs out on ${day(domain.expiresAt!)}. A week before, we renew it for another year on your saved card (${rand(domain.priceCents ?? 0)}). Nothing to do unless your card has changed.`)
           continue
         }
         // One try at renewing, in the last week. nudgedAt inside that week means it was tried.

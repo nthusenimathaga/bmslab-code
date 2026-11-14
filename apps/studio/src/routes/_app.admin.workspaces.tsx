@@ -107,7 +107,7 @@ function Details({ workspace: w }: { workspace: WorkspaceRow }) {
   const give = (e: FormEvent) => {
     e.preventDefault()
     const rand = Number(amount.replace(/[\sR,]/gi, ''))
-    if (!Number.isInteger(rand) || rand < 1 || rand > 2000) return action.setError('Enter whole rand from 1 to 2,000, such as 50.')
+    if (!Number.isInteger(rand) || rand < 1 || rand > 2000) return action.setError('Enter whole rand from 1 to 2\u00a0000, such as 50.')
     void act(async () => {
       await api(`${at}/building`, { body: { rand, reason } })
       setReason('')

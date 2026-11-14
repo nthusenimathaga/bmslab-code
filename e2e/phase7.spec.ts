@@ -372,11 +372,11 @@ test('a top-up adds messages', async ({ request }) => {
   expect((await left()).sms.topUps).toBe(before.sms.topUps + 500)
   expect((await getJson<Billing>(owner, '/billing')).card.saved).toBe(true)
 
-  // With the card saved, the next top-up is one click: the slider starts on 20,000 emails.
+  // With the card saved, the next top-up is one click: the slider starts on 20 000 emails.
   await owner.goto('/billing?tab=messages')
   await owner.getByRole('button', { name: 'Top up emails' }).click()
   await owner.getByRole('dialog').getByRole('button', { name: 'Pay R440' }).click()
-  await expect(owner.getByRole('status')).toContainText('20k emails added.')
+  await expect(owner.getByRole('status')).toContainText(/20\s000 emails added\./)
   expect((await left()).email.topUps).toBe(before.email.topUps + 20_000)
   await expect(owner.getByTestId('messages-email')).toContainText('top-up emails left')
 
@@ -384,7 +384,7 @@ test('a top-up adds messages', async ({ request }) => {
   await owner.getByRole('tab', { name: 'Invoices' }).click()
   const invoices = owner.getByTestId('invoices')
   await expect(invoices.getByRole('row')).toHaveCount(2)
-  await expect(invoices).toContainText('20,000 emails top-up')
+  await expect(invoices).toContainText(/20\s000 emails top-up/)
   await expect(invoices).toContainText('R440')
   const [download] = await Promise.all([owner.waitForEvent('download'), invoices.getByRole('button', { name: /Download invoice/ }).first().click()])
   expect(readFileSync(await download.path(), 'latin1').startsWith('%PDF-1.4')).toBe(true)

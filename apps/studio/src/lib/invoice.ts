@@ -1,7 +1,8 @@
 import type { Invoice } from '@bms/shared/account'
+import { number } from '@bms/shared/numbers'
 import { PAGE, pdfPage, text } from './pdf'
 
-const amount = (cents: number) => `R ${(cents / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+const amount = (cents: number) => `R${number(cents / 100, 2)}`
 const date = (at: string) => new Date(at).toLocaleDateString('en-ZA', { day: 'numeric', month: 'long', year: 'numeric' })
 
 /** An invoice as a one-page PDF: who it is from and for, what was bought, and that it is paid. */

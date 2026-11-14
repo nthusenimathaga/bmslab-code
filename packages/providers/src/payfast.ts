@@ -60,11 +60,14 @@ export function payfastForm(keys: PayfastKeys, checkout: PayfastCheckout, sandbo
     ['notify_url', checkout.notifyUrl],
     ['m_payment_id', checkout.reference],
     ['amount', (checkout.amountCents / 100).toFixed(2)],
-    ['item_name', checkout.itemName.slice(0, 100)],
+    ['item_name', itemName(checkout.itemName)],
     ...(checkout.tokenize ? [['subscription_type', '2'] as [string, string]] : []),
   ]
   return { action: hosts(sandbox).process, fields: [...pairs, ['signature', signed(pairs, keys.passphrase)] as [string, string]] }
 }
+
+/** PayFast's item name: plain spaces (our figures use no-break ones) and at most 100 characters. */
+const itemName = (text: string) => text.replace(/\u00a0/g, ' ').slice(0, 100)
 
 const escapeHtml = (text: string) => text.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`)
 
@@ -199,7 +202,7 @@ export function payfastApi(keys: PayfastKeys, sandbox: boolean, fetcher: Fetch =
     async charge(token: string, charge: { amountCents: number; itemName: string; reference: string }): Promise<{ ok: true; paymentId: string } | { ok: false; reason: string }> {
       const { status, data } = await call('POST', `/subscriptions/${encodeURIComponent(token)}/adhoc`, {
         amount: String(charge.amountCents),
-        item_name: charge.itemName.slice(0, 100),
+        item_name: itemName(charge.itemName),
         m_payment_id: charge.reference,
         // The answer to this call says whether the card was charged, so no notification is needed as well.
         itn: 'false',

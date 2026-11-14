@@ -1,10 +1,10 @@
 import type { Overview as OverviewData } from '@bms/shared/dashboard'
-import { ago, bytes, rand, when } from '../../../lib/format'
+import { ago, bytes, number, rand, when } from '../../../lib/format'
 import type { SectionProps } from '../sections'
 import { useLoad } from '../useLoad'
 import { Dot, Head, Waiting } from './parts'
 
-const count = (n: number | null) => (n === null ? '—' : n.toLocaleString('en-US'))
+const count = (n: number | null) => (n === null ? '—' : number(n))
 const dayKey = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 const shortDay = (d: Date) => d.toLocaleDateString('en-ZA', { day: 'numeric', month: 'short' })
 export const logTone = (type: string) => (type === 'error' ? 'red' : type === 'payment' ? 'green' : type === 'sign-in' ? 'grey' : 'navy')

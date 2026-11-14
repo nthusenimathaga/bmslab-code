@@ -3,6 +3,7 @@ import { cardDriver, payfastCardUpdateUrl, payfastConfirm, payfastForm, payfastN
 import { open, seal } from '@bms/shared'
 import type { Billing, Cycle, Invoice, Paid } from '@bms/shared/account'
 import { GRACE_DAYS, storageLimits } from '@bms/shared/limits'
+import { number } from '@bms/shared/numbers'
 import { addMonths, channels, monthWindow, TOPUP_MONTHS, topUpPrice, validTopUp, WARN_PERCENT, windows, type Channel } from '@bms/shared/usage'
 import { and, desc, eq, gt, gte, inArray, isNotNull, isNull, lt, lte, ne, or, sql } from 'drizzle-orm'
 import type { FastifyBaseLogger } from 'fastify'
@@ -39,7 +40,7 @@ const dayOf = (at: Date) => new Date(at.getTime() + 2 * 60 * 60 * 1000).toISOStr
 /** "14 December 2026". */
 const longDay = (at: Date) => at.toLocaleDateString('en-ZA', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Africa/Johannesburg' })
 const shortDay = (at: Date) => at.toLocaleDateString('en-ZA', { day: 'numeric', month: 'long', timeZone: 'Africa/Johannesburg' })
-const count = (n: number, one: string, many = `${one}s`) => `${n.toLocaleString('en-US')} ${n === 1 ? one : many}`
+const count = (n: number, one: string, many = `${one}s`) => `${number(n)} ${n === 1 ? one : many}`
 
 /** What a plan payment costs: a month with any extra published apps, or twelve months at the yearly price. */
 export function planPrice(plan: Pick<Plan, 'priceCents' | 'yearlyPriceCents' | 'extraAppCents'>, cycle: Cycle, extras: number) {
@@ -518,7 +519,7 @@ export function createBilling(deps: {
           if (u.topUps > 0) continue
           if (u.used >= u.allowance) {
             await noticeOnce(workspaceId, month.start, `${channel}-100`, {
-              subject: `Your apps have used all ${u.allowance.toLocaleString('en-ZA')} ${name} this month`,
+              subject: `Your apps have used all ${number(u.allowance)} ${name} this month`,
               text:
                 channel === 'sms'
                   ? `SMS are paused until ${shortDay(month.end)}, or until you top up on the Billing page. Login codes go by email to people who have one.`
@@ -528,7 +529,7 @@ export function createBilling(deps: {
           } else if (u.used >= (u.allowance * WARN_PERCENT) / 100) {
             await noticeOnce(workspaceId, month.start, `${channel}-80`, {
               subject: `${WARN_PERCENT}% of this month’s ${name} used`,
-              text: `Your apps have sent ${u.used.toLocaleString('en-ZA')} of ${u.allowance.toLocaleString('en-ZA')} ${name} this month. Top up on the Billing page so nothing stops before ${shortDay(month.end)}.`,
+              text: `Your apps have sent ${number(u.used)} of ${number(u.allowance)} ${name} this month. Top up on the Billing page so nothing stops before ${shortDay(month.end)}.`,
               path: '/billing',
             })
           }

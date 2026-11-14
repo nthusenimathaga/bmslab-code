@@ -2,7 +2,7 @@ import type { BuildRow, Overview as OverviewData } from '@bms/shared/admin'
 import { Link, createFileRoute } from '@tanstack/react-router'
 import { Meter, percent } from '../features/admin/parts'
 import { api } from '../lib/api'
-import { ago, rand } from '../lib/format'
+import { ago, rand, randRate } from '../lib/format'
 
 export const Route = createFileRoute('/_app/admin/')({
   loader: () => api<OverviewData>('/admin/overview'),
@@ -51,8 +51,8 @@ export function BuildsTable({ builds }: { builds: BuildRow[] }) {
 /** The rand to the dollar AI costs count at, and where it came from. */
 const usdZar = (r: { rate: number; market: number | null; day: string | null; source: string }) =>
   r.source.startsWith('floor')
-    ? `R${r.rate.toFixed(2)} a dollar (the floor)`
-    : `R${r.rate.toFixed(2)} a dollar (market R${r.market!.toFixed(2)} on ${r.day}${r.source === 'operator' ? ', set by hand' : ''})`
+    ? `${randRate(r.rate)} a dollar (the floor)`
+    : `${randRate(r.rate)} a dollar (market ${randRate(r.market!)} on ${r.day}${r.source === 'operator' ? ', set by hand' : ''})`
 
 function Overview() {
   const o = Route.useLoaderData()

@@ -2,6 +2,10 @@ import { record } from './activity'
 import { listen, type PaymentEvent } from './events'
 import { gateway } from './gateway'
 
+/** Rand the South African way: R1 234,56, with a no-break space between thousands and a decimal comma. */
+const rand = (cents: number) =>
+  `R${(cents / 100).toFixed(2).replace('.', ',').replace(/\B(?=(\d{3})+(?!\d))/g, '\u00a0')}`
+
 export type CheckoutRequest = {
   /** The amount in cents. Always worked out on the server, never taken from the browser. */
   amountCents: number
@@ -49,7 +53,7 @@ export const payments: Payments = {
   },
   onPayment(handler) {
     listen('payment', async (payment) => {
-      if (payment.status === 'paid') record('payment', `Payment of R${(payment.amountCents / 100).toFixed(2)} received`)
+      if (payment.status === 'paid') record('payment', `Payment of ${rand(payment.amountCents)} received`)
       await handler(payment)
     })
   },

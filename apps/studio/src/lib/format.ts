@@ -1,4 +1,7 @@
+import { number } from '@bms/shared/numbers'
 import type { AppStatus } from '@bms/shared/workspace'
+
+export { number, percent, rand, randRate } from '@bms/shared/numbers'
 
 export function initials(person: { name: string | null; email: string }): string {
   const words = (person.name ?? person.email.split('@')[0] ?? '').split(/[\s._-]+/).filter(Boolean)
@@ -29,8 +32,8 @@ export function resets(at: string): string {
   return `Resets ${then.toLocaleDateString('en-ZA', { day: 'numeric', month: 'short', timeZone: 'Africa/Johannesburg' })}`
 }
 
-/** "950", "2k", "1.5k", "20k": a count, with thousands as k. */
-export const count = (n: number) => (n < 1000 ? String(n) : `${Math.round(n / 100) / 10}k`)
+/** "950", "2 000", "20 000": a count, the South African way. */
+export const count = (n: number) => number(n)
 
 /** The colour of the dot beside an app's status: orange when the owner is needed, navy while work is under way. */
 export const statusDot: Record<AppStatus, string> = {
@@ -45,12 +48,12 @@ export const statusDot: Record<AppStatus, string> = {
   live: 'dot green',
 }
 
-/** "412 KB", "2.4 MB", "1 GB". */
+/** "412 KB", "2,4 MB", "1 GB". */
 export function bytes(n: number): string {
   if (n < 1000) return `${n} B`
   if (n < 1_000_000) return `${Math.round(n / 1000)} KB`
-  if (n < 1_000_000_000) return `${(n / 1_000_000).toFixed(n < 10_000_000 ? 1 : 0)} MB`
-  return `${(n / 1_000_000_000).toFixed(n % 1_000_000_000 ? 1 : 0)} GB`
+  if (n < 1_000_000_000) return `${number(n / 1_000_000, n < 10_000_000 ? 1 : 0)} MB`
+  return `${number(n / 1_000_000_000, n % 1_000_000_000 ? 1 : 0)} GB`
 }
 
 /** "Today 10:12", "Yesterday 08:00", "8 Nov 13:02". */
@@ -63,11 +66,6 @@ export function when(at: string): string {
   return `${then.toLocaleDateString('en-ZA', { day: 'numeric', month: 'short' })} ${time}`
 }
 
-/** An amount held in cents, as "R4,860" or "R195.50". */
-export function rand(cents: number): string {
-  const whole = cents % 100 === 0
-  return `R${(cents / 100).toLocaleString('en-US', { minimumFractionDigits: whole ? 0 : 2, maximumFractionDigits: 2 })}`
-}
 
 /** What a table cell holds, as the dashboard shows it. Timestamps read as dates; long text is cut. */
 export function cellText(value: string | number | boolean | null): string {

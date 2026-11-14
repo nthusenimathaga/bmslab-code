@@ -2,6 +2,7 @@ import { createHmac, timingSafeEqual } from 'node:crypto'
 import { schema, type Db } from '@bms/db'
 import { bulksmsEvents, emailDriver, resendEvent, smsDriver, type EmailMessage } from '@bms/providers'
 import { BOUNCE_LIMIT, BULK_RECIPIENTS_PER_HOUR, COMPLAINT_LIMIT, RATE_MIN_EMAILS, isStop, marketingBlocked } from '@bms/shared/limits'
+import { number } from '@bms/shared/numbers'
 import { monthWindow } from '@bms/shared/usage'
 import { and, asc, desc, eq, gte, inArray, sql } from 'drizzle-orm'
 import type { FastifyBaseLogger, FastifyInstance } from 'fastify'
@@ -135,7 +136,7 @@ export function createMessages(deps: { db: Db; config: GatewayConfig; events: Ap
       if (rows[0]) return { topUpId: rows[0].id }
     }
     const name = channel === 'sms' ? 'SMS' : 'emails'
-    throw new Refused(402, `${channel}_used_up`, `This month’s ${tenant.allowance[channel].toLocaleString('en-US')} ${name} are used up. The owner can top up on the Billing page.`)
+    throw new Refused(402, `${channel}_used_up`, `This month’s ${number(tenant.allowance[channel])} ${name} are used up. The owner can top up on the Billing page.`)
   }
 
   /** Give back a top-up's message that was never sent. */

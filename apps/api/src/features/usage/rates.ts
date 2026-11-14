@@ -1,4 +1,5 @@
 import { schema, type Db } from '@bms/db'
+import { randRate } from '@bms/shared/numbers'
 import { desc, eq } from 'drizzle-orm'
 import type { FastifyBaseLogger } from 'fastify'
 import type { Audit } from '../audit/service'
@@ -70,7 +71,7 @@ export function createRates(deps: { db: Db; floor: number; audit: Audit; log: Fa
     await db.insert(schema.exchangeRates).values({ day, market, rate, source })
     const counted = Math.max(rate, floor)
     if (last && Math.abs(market - last.market) / last.market > BIG_MOVE) {
-      const text = `The rand moved from R${last.market.toFixed(2)} to R${market.toFixed(2)} to the dollar. AI costs now count at R${counted.toFixed(2)}${counted > rate ? ', the floor' : ''}.`
+      const text = `The rand moved from ${randRate(last.market)} to ${randRate(market)} to the dollar. AI costs now count at ${randRate(counted)}${counted > rate ? ', the floor' : ''}.`
       log.warn(text)
       await deps.audit.system('Exchange rate', text).catch((err: unknown) => log.error(err))
     }

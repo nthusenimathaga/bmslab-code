@@ -2,6 +2,7 @@ import { schema, type Db } from '@bms/db'
 import { newInviteCode } from '@bms/shared'
 import type { BuildDetail, BuildRow, InviteRow, Invites, Overview, WorkspaceRow } from '@bms/shared/admin'
 import { EMAIL_HOURLY_CAP } from '@bms/shared/limits'
+import { rand as randCents } from '@bms/shared/numbers'
 import { percentOf, WARN_PERCENT } from '@bms/shared/usage'
 import { and, asc, desc, eq, gt, gte, ilike, inArray, isNull, or, sql } from 'drizzle-orm'
 import type { FastifyRequest } from 'fastify'
@@ -227,7 +228,7 @@ export function createAdmin(deps: {
       const workspace = await workspaceNamed(workspaceId)
       const { windows } = await building(db, workspace.id)
       await db.insert(schema.buildingGrants).values({ workspaceId: workspace.id, amountCents: rand * 100, monthStart: windows.month.start, reason, createdBy: req.viewer!.user.id })
-      await audit.team(req, `Gave ${workspace.name} R${rand} more build usage this month · “${reason}”`, { workspaceId: workspace.id })
+      await audit.team(req, `Gave ${workspace.name} ${randCents(rand * 100)} more build usage this month · “${reason}”`, { workspaceId: workspace.id })
     },
 
     /** Make a workspace's free trial longer. One whose trial had ended gets its Online apps back. */
