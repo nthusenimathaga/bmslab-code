@@ -4,6 +4,10 @@
 
 **An AI app builder for South African small businesses: describe the app you need, and an AI agent builds it in a locked-down sandbox while code checks every release.**
 
+<img src="docs/portfolio/walkthrough.gif" alt="Tour: describe the app, choose a look, approve a costed plan, the AI builds it in a sandbox, nine gates check each version, a working app in Test, publish to Live, and the admin console" width="100%">
+
+<sub>The real product, from brief to Live. Every screen is from the running platform.</sub>
+
 <br>
 
 ![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?logo=typescript&logoColor=white)
@@ -16,60 +20,6 @@
 ![Playwright](https://img.shields.io/badge/Playwright-2EAD33?logo=playwright&logoColor=white)
 
 </div>
-
----
-
-## Walk through it
-
-From brief to Live in eight steps. **Click a step to open it.** Every screen is from the running platform.
-
-<details open>
-<summary><b>1 · Describe the app</b> · An owner says what they need in a sentence. The AI asks the rest.</summary>
-<br>
-<img src="docs/portfolio/slides/01.jpg" alt="Step 1: Describe the app" width="100%">
-</details>
-
-<details>
-<summary><b>2 · Choose a look</b> · Six styles, fonts and colours, previewed on a real dashboard.</summary>
-<br>
-<img src="docs/portfolio/slides/02.jpg" alt="Step 2: Choose a look" width="100%">
-</details>
-
-<details>
-<summary><b>3 · Approve a costed plan</b> · The brief becomes build steps, each with a credit budget.</summary>
-<br>
-<img src="docs/portfolio/slides/03.jpg" alt="Step 3: Approve a costed plan" width="100%">
-</details>
-
-<details>
-<summary><b>4 · The AI builds it in a sandbox</b> · One step at a time, in an isolated pod, against a Test database.</summary>
-<br>
-<img src="docs/portfolio/slides/04.jpg" alt="Step 4: The AI builds it in a sandbox" width="100%">
-</details>
-
-<details>
-<summary><b>5 · Nine gates check every version</b> · A step that fails is stopped, explained, and costs nothing.</summary>
-<br>
-<img src="docs/portfolio/slides/05.jpg" alt="Step 5: Nine gates check every version" width="100%">
-</details>
-
-<details>
-<summary><b>6 · A working app, in Test</b> · Real sign-in, data and rand totals, ready to try and share.</summary>
-<br>
-<img src="docs/portfolio/slides/06.jpg" alt="Step 6: A working app, in Test" width="100%">
-</details>
-
-<details>
-<summary><b>7 · Publish to Live</b> · Code checks the release; a person reviews the first one.</summary>
-<br>
-<img src="docs/portfolio/slides/07.jpg" alt="Step 7: Publish to Live" width="100%">
-</details>
-
-<details>
-<summary><b>8 · Run it safely</b> · Admin console: safety flags, reviews and a tamper-proof audit log.</summary>
-<br>
-<img src="docs/portfolio/slides/08.jpg" alt="Step 8: Run it safely" width="100%">
-</details>
 
 ---
 

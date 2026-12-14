@@ -1,4 +1,4 @@
-"""Builds docs/portfolio/slides/*.jpg, the eight steps of the click-through tour in the README.
+"""Builds docs/portfolio/walkthrough.gif, the tour at the top of the README.
 
 Run from the repo root:  python3 docs/portfolio/make_walkthrough.py
 Needs Pillow. The screenshots are in docs/portfolio/shots.
@@ -93,12 +93,20 @@ def slide(i):
 
 
 def main():
-    out = HERE / "slides"
-    out.mkdir(exist_ok=True)
-    for i in range(len(SLIDES)):
-        path = out / f"{i + 1:02d}.jpg"
-        slide(i).save(path, quality=86, optimize=True)
-        print(path)
+    slides = [slide(i) for i in range(len(SLIDES))]
+    frames, durations = [], []
+    hold, fade_steps, fade_ms = 2500, 4, 60  # 8 x (2500 + 240) = about 22 s a loop
+    for i, s in enumerate(slides):
+        frames.append(s)
+        durations.append(hold)
+        nxt = slides[(i + 1) % len(slides)]
+        for k in range(1, fade_steps + 1):
+            frames.append(Image.blend(s, nxt, k / (fade_steps + 1)))
+            durations.append(fade_ms)
+    pal = [f.quantize(colors=256, method=Image.MEDIANCUT, dither=Image.NONE) for f in frames]
+    out = HERE / "walkthrough.gif"
+    pal[0].save(out, save_all=True, append_images=pal[1:], duration=durations, loop=0, optimize=True, disposal=1)
+    print(out, round(out.stat().st_size / 1e6, 2), "MB", sum(durations) / 1000, "s")
 
 
 if __name__ == "__main__":
